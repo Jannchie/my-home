@@ -4583,7 +4583,7 @@ defineExpose({ resetView })
         </div>
         <WallEditor :key="wallKey(selectedWall.room.id, selectedWall.edge)" :room="selectedWall.room" :edge="selectedWall.edge" />
       </div>
-      <div v-if="!plan.rooms.length" class="empty">{{ t('还没有房间。先去 2D 平面图画一个，或者点「随机生成」。') }}</div>
+      <div v-if="!plan.rooms.length" class="empty">{{ t('还没有房间') }}</div>
       <div v-if="!device.compact" class="hud">
         <template v-if="blueprint.on">{{ device.coarse ? t('设计图 · 单指旋转 · 双指缩放 / 平移') : t('设计图 · 左键旋转 · 右键平移 · 滚轮缩放 · F 重置视角 · B 或 Esc 返回') }}</template>
         <template v-else-if="placing && !device.coarse">
@@ -4850,7 +4850,7 @@ defineExpose({ resetView })
           <span class="spacer" />
           <button class="mini" :title="t('重新推算住户并按新住户布置')" @click="rerollHousehold"><JIcon :icon="ICONS.rerollHousehold" :size="14" />{{ t('换一户人家') }}</button>
         </div>
-        <div v-if="!plan.household" class="meta">{{ t('还没有住户设定。点「换一户人家」按户型推算一户，或直接「一键布置」。') }}</div>
+        <div v-if="!plan.household" class="meta">{{ t('还没有住户设定') }}</div>
         <div v-for="m in plan.household?.members ?? []" :key="m.id" class="member">
           <div class="m-line">
             <b>{{ tSoft(m.name) }}</b>
@@ -4873,7 +4873,7 @@ defineExpose({ resetView })
           <button class="mini" @click="vrmInput?.click()"><JIcon :icon="ICONS.residentAdd" :size="14" />{{ t('添加 VRM') }}</button>
           <input ref="vrmInput" type="file" accept=".vrm" multiple hidden @change="onVrmPicked" />
         </div>
-        <div class="meta">{{ t('添加 VRM 模型后，人物会在家里走动、坐沙发、躺床。模型只保存在这台设备的浏览器里，不随户型导出或分享。') }}</div>
+        <div class="meta">{{ t('模型只存在这台设备的浏览器里，不随户型导出或分享') }}</div>
         <div v-for="r in residents.list" :key="r.id" class="member">
           <div class="m-line">
             <input class="vrm-name" :value="tSoft(r.name)" :aria-label="t('名字')" @change="updateResident(r.id, { name: ($event.target as HTMLInputElement).value.trim() || r.name })" />

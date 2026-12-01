@@ -99,7 +99,7 @@ async function confirmReplace(title: string): Promise<boolean> {
   const c = await ask({
     title,
     // 中日文句子之间不加空格，英文加
-    message: [m ? t('「{name}」有未保存的修改。', { name: m.name }) : t('当前户型还没有保存。'), t('直接打开也没关系：可以用「撤销」找回，自动快照里也会留一份。')].join(lang.value === 'en' ? ' ' : ''),
+    message: [m ? t('「{name}」有未保存的修改。', { name: m.name }) : t('当前户型还没有保存。'), t('可以用「撤销」找回，自动快照里也有一份。')].join(lang.value === 'en' ? ' ' : ''),
     ok: t('直接打开'),
     alt: t('先保存再打开'),
   })
@@ -199,7 +199,7 @@ const metaLine = (m: { area: number; layout: string; furniture: number; floors?:
         <section ref="root" class="sp" role="dialog" aria-modal="true" :aria-label="t('我的户型')" tabindex="-1">
           <header class="sp-head">
             <h2 class="ico-label"><JIcon :icon="ICONS.savedPlans" :size="20" />{{ t('我的户型') }}</h2>
-            <span class="sp-where">{{ t('保存在这个浏览器里，换浏览器或清除网站数据后会丢失；重要的户型请另外「导出 JSON」。') }}</span>
+            <span class="sp-where">{{ t('只存在这个浏览器里，换浏览器或清除网站数据会丢失；备份用「导出 JSON」') }}</span>
             <button class="icon-only sp-close" :title="t('关闭') + ' (Esc)'" :aria-label="t('关闭')" @click="close"><JIcon :icon="ICONS.close" :size="18" /></button>
           </header>
 
@@ -251,7 +251,6 @@ const metaLine = (m: { area: number; layout: string; furniture: number; floors?:
               <div v-if="saved.loaded && !saved.list.length" class="empty">
                 <JIcon :icon="VIEW_ICONS['2d']" :size="40" class="ico-muted" />
                 <p>{{ t('还没有保存的户型。') }}</p>
-                <p class="hint">{{ t('在上面起个名字点「保存」，或随时按 Ctrl / ⌘ + S。') }}</p>
               </div>
               <div v-else-if="saved.list.length && !filtered.length" class="empty">
                 <p>{{ t('没有找到匹配的户型') }}</p>
@@ -289,7 +288,7 @@ const metaLine = (m: { area: number; layout: string; furniture: number; floors?:
             </template>
 
             <template v-else>
-              <p class="snap-note">{{ t('编辑时每隔几分钟自动记一份（内容有变化才记），打开别的户型前也会先记一份；只保留最近 5 份。') }}</p>
+              <p class="snap-note">{{ t('编辑中有改动时每隔几分钟、打开别的户型前各记一份，保留最近 5 份。') }}</p>
               <div v-if="!saved.snapshots.length" class="empty">
                 <JIcon :icon="ICONS.restore" :size="36" class="ico-muted" />
                 <p>{{ t('还没有自动快照') }}</p>
@@ -662,10 +661,6 @@ const metaLine = (m: { area: number; layout: string; furniture: number; floors?:
 }
 .empty p {
   margin: 0;
-}
-.empty .hint {
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
 }
 
 /* 快照 */

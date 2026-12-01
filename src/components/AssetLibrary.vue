@@ -375,9 +375,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onSlash))
             @patterns="(p) => (customPatterns = p)"
           />
           <button class="primary go" @click="placeInSandbox"><JIcon :icon="ICONS.placeInSandbox" />{{ t('放进 3D 沙盘') }}</button>
-          <p v-if="def.prop" class="note">{{ t('摆件：放到桌子、柜子顶面上会自动落在台面上，拖动桌子时会跟着走。') }}</p>
         </template>
-        <p v-else class="note">{{ t('设备类：在 2D 平面图里放置对应设备（厨房、浴缸、马桶…），3D 沙盘会按实际尺寸自动生成。') }}</p>
+        <p v-else class="note">{{ t('设备在 2D 平面图里用「设备」工具放置') }}</p>
       </div>
     </BottomSheet>
   </div>

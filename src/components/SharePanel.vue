@@ -95,7 +95,7 @@ function onKey(e: KeyboardEvent) {
           <b class="ico-label"><JIcon :icon="ICONS.shareLink" class="ico-muted" />{{ t('分享链接') }}</b>
           <button class="icon-only sh-close" :aria-label="t('关闭')" @click="open = false"><JIcon :icon="ICONS.close" /></button>
         </header>
-        <p class="sh-note">{{ t('户型数据都写在链接里，不经过服务器。对方打开链接就能看到这套户型。') }}</p>
+        <p class="sh-note">{{ t('户型数据都写在链接里，不经过服务器。') }}</p>
 
         <div class="seg" role="radiogroup" :aria-label="t('分享内容')">
           <button role="radio" :aria-checked="mode === 'plan'" :class="{ on: mode === 'plan' }" @click="mode = 'plan'">
@@ -110,7 +110,7 @@ function onKey(e: KeyboardEvent) {
         <p class="sh-desc">{{ mode === 'plan' ? t('房间、门窗、设备、墙厚和朝向；不含家具、住户和墙纸。') : t('户型加上家具、配色、墙纸和住户设定。') }}</p>
 
         <p v-if="failed" class="sh-warn">{{ t('生成链接失败：这个浏览器不支持压缩。可以改用「导出 JSON」。') }}</p>
-        <p v-else-if="tooLong" class="sh-warn">{{ t('链接很长（超过 {n} 字符），部分聊天软件可能截断。建议改用「只户型」，或用「导出 JSON」发送文件。', { n: fmtLen(SHARE_WARN_LENGTH) }) }}</p>
+        <p v-else-if="tooLong" class="sh-warn">{{ t('链接超过 {n} 字符，部分聊天软件可能截断。可改用「只户型」，或用「导出 JSON」发送文件。', { n: fmtLen(SHARE_WARN_LENGTH) }) }}</p>
 
         <input ref="input" class="sh-link" readonly :value="busy ? '' : link" :placeholder="busy ? t('正在生成链接…') : ''" :aria-label="t('分享链接')" spellcheck="false" @focus="($event.target as HTMLInputElement).select()" />
 

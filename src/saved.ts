@@ -461,7 +461,7 @@ export async function openSharedPlan(p: Plan): Promise<boolean> {
     const canSave = !saved.unavailable
     const c = await ask({
       title: t('打开分享的户型「{name}」？', { name: p.name || t('未命名户型') }),
-      message: [m ? t('「{name}」有未保存的修改。', { name: m.name }) : t('当前户型还没有保存。'), canSave ? t('建议先存进「我的户型」，之后随时可以打开。') : t('直接打开也没关系：可以用「撤销」找回，自动快照里也会留一份。')].join(lang.value === 'en' ? ' ' : ''),
+      message: [m ? t('「{name}」有未保存的修改。', { name: m.name }) : t('当前户型还没有保存。'), ...(canSave ? [] : [t('可以用「撤销」找回，自动快照里也有一份。')])].join(lang.value === 'en' ? ' ' : ''),
       ok: canSave ? t('先存进「我的户型」再打开') : t('直接替换'),
       ...(canSave ? { alt: t('直接替换') } : {}),
     })
