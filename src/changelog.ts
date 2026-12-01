@@ -12,6 +12,39 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.23.0',
+    date: '2026-12-01',
+    notes: {
+      zh: [
+        '素材库新增约 190 件，总数超过 3400：阳台（小餐桌、栏杆花箱、吊椅、灯串、雨水桶）、儿童房（城堡帐篷、玩具收银台、蒙氏书架、房子床）、卧室（平台床、壁床、带镜衣柜、首饰柜）',
+        '书房、餐厅和乐器新品：写字台、翻板书桌、带梯子的书墙、郁金香桌、岛台、餐边柜；班卓琴、马头琴、唢呐、编钟、定音鼓、脚踏风琴',
+        '十六种室内绿植（白掌、红掌、金钱树、柠檬树、枫树盆景等），以及手作和节日物件：射箭靶、拉坯机、织布机、咖啡烘焙机；万圣节、感恩节、圣诞、复活节和生日派对的摆设',
+        '逐件检查全库，639 件素材里悬空几毫米的零件全部接上：盆土、盖子、桌腿、挂钩都贴合了；还修正了镜框离镜子太远、鞋跟开缝、钟表指针绕中心转等问题',
+        '关着的柜门、抽屉里的东西不再绘制，打开时才显示，布置好的家里约少画五分之一；近期新增素材的面数减少约三分之一',
+        '自动布置时摆件只会放在开放的隔层上，不会塞进关着门的柜子',
+        '精简了界面上的说明文字',
+      ],
+      ja: [
+        '素材を約 190 点追加し、合計 3400 点を超えました：ベランダ（ビストロセット、手すりプランター、ハンギングチェア、ストリングライト、雨水タンク）、子ども部屋（お城テント、おもちゃのレジ、モンテッソーリ棚、ハウスベッド）、寝室（ローベッド、壁収納ベッド、ミラー付きワードローブ、ジュエリーキャビネット）',
+        '書斎・ダイニング・楽器：ライティングデスク、折りたたみ壁掛けデスク、はしご付き本棚、チューリップテーブル、アイランドキッチン、サイドボード。バンジョー、馬頭琴、チャルメラ、編鐘、ティンパニ、足踏みオルガン',
+        '観葉植物 16 種（スパティフィラム、アンスリウム、ザミオクルカス、レモンの木、もみじの盆栽など）、ハンドメイドとイベントの小物：アーチェリーの的、電動ろくろ、卓上織機、コーヒー焙煎機。ハロウィン、感謝祭、クリスマス、イースター、誕生日パーティーの飾り',
+        '全素材を点検し、639 点で数ミリ浮いていた部品をすべてつなげました：鉢の土、ふた、脚、フックがきちんと接します。鏡から離れすぎた鏡枠、かかとの割れた靴、中心で回る時計の針なども直しました',
+        '閉じた扉や引き出しの中の物は描画せず、開けたときだけ表示します。家具を置いた家で描画量が約 5 分の 1 減りました。最近追加した素材のポリゴン数も約 3 分の 1 減らしました',
+        'おまかせ配置で小物が扉の閉じた棚に入らず、開いた段にだけ置かれるようになりました',
+        '画面上の説明文を減らしました',
+      ],
+      en: [
+        "About 190 new assets, bringing the library past 3,400: balcony (bistro set, rail planter, hanging egg chair, string lights, rain barrel), kids room (castle tent, toy checkout, Montessori shelf, house floor bed) and bedroom (platform bed, Murphy bed, mirrored armoire, jewelry armoire)",
+        "Study, dining and music: writing desk, wall fold desk, library wall with ladder, tulip table, kitchen island, sideboard; banjo, morin khuur, suona, bianzhong, timpani and pump organ",
+        "Sixteen houseplants (peace lily, anthurium, ZZ plant, lemon tree, maple bonsai and more), plus hobby and holiday pieces: archery target, potter's wheel, table loom, coffee roaster; Halloween, Thanksgiving, Christmas, Easter and birthday party decor",
+        "Every model was checked: parts hovering a few millimetres off what holds them are joined in 639 assets (soil, lids, legs, hooks), along with fixes such as a mirror frame far from its mirror, shoes split at the heel and clock hands turning about their middles",
+        "Things inside closed doors and drawers are not drawn until opened, about a fifth less to draw in a furnished home; recent assets have about a third fewer triangles",
+        "Auto-furnish only places props on open shelves, never inside closed cabinets",
+        "Less explanatory text in the interface",
+      ],
+    },
+  },
+  {
     version: '1.22.0',
     date: '2026-11-24',
     notes: {
