@@ -10,6 +10,9 @@
   <p align="center">
     <a href="https://github.com/Jannchie/my-home/releases/latest"><img src="https://img.shields.io/github/v/release/Jannchie/my-home" alt="release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=my-home"><img src="https://harl.jannchie.com/badge/jannchie/tokens.svg?project=my-home&amp;range=all&amp;lang=zh-CN" alt="Harness Tokens" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=my-home"><img src="https://harl.jannchie.com/badge/jannchie/cost.svg?project=my-home&amp;range=all&amp;lang=zh-CN" alt="Harness 费用" /></a>
+    <a href="https://harl.jannchie.com/u/jannchie?project=my-home"><img src="https://harl.jannchie.com/badge/jannchie/hours.svg?project=my-home&amp;range=all&amp;lang=zh-CN" alt="Harness 时长" /></a>
   </p>
 </p>
 
@@ -40,3 +43,5 @@ pnpm gen:dims   # 重新生成素材尺寸表
 ## License
 
 [MIT](LICENSE)
+
+[![harl models](https://harl.jannchie.com/card/jannchie/models.svg?project=my-home&range=all&lang=zh-CN)](https://harl.jannchie.com/u/jannchie?project=my-home)
