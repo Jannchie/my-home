@@ -129,7 +129,7 @@ export class PromoScene {
   constructor(canvas: HTMLCanvasElement) {
     this.stage = createStage(canvas, { preserve: true, shadowSize: 4096 })
     this.stage.renderer.setPixelRatio(1)
-    this.post = attachPost(this.stage, { low: false })
+    this.post = attachPost(this.stage)
     this.stage.scene.add(this.extra)
   }
 

@@ -16,7 +16,7 @@ import { FxLayer } from '../three/fx'
 import type { PatternSpec } from '../three/patterns'
 import ColorEditor from './ColorEditor.vue'
 import BottomSheet, { type SheetSnap } from './BottomSheet.vue'
-import { device, lowPower } from '../ui/device'
+import { activeQuality, device } from '../ui/device'
 import { useProgressive } from '../ui/progressive'
 import { JIcon } from '@jannchie/icons-vue'
 import { GROUP_ICONS, ICONS, STYLE_ICONS } from '../ui/icons'
@@ -163,7 +163,7 @@ function loop() {
 }
 
 onMounted(() => {
-  stage = createStage(canvas.value!, { low: lowPower() })
+  stage = createStage(canvas.value!, { quality: activeQuality() })
   stage.renderer.shadowMap.autoUpdate = false
   const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14 }))
   ground.receiveShadow = true

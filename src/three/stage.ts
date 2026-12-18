@@ -1,6 +1,7 @@
 // 渲染舞台：渲染器、暖色灯光、相机取景。沙盘、素材预览、缩略图共用。
 
 import * as THREE from 'three'
+import { profiles, renderRatio, type RenderQuality } from './graphics'
 import { outlineUniforms, setMaxAnisotropy } from './toon'
 import { beginReflectFrame, prerenderReflections } from './reflectFrame'
 
@@ -31,17 +32,17 @@ export interface PostHook {
 export const SHADOW_RADIUS = 4
 
 /**
- * low：省电画质（手机 / 低性能设备，见 src/ui/device.ts）——不开 MSAA、阴影贴图 1024。
+ * quality：画质档，像素比、MSAA、各向异性、阴影贴图尺寸都取 graphics.ts 的 profiles（不传按高画质）。
  * 阴影两档都用 PCFShadowMap（three r180 起 PCFSoftShadowMap 已移除，设了也会退回 PCF 并打警告）：
  * r186 的 PCF 按 shadow.radius 在圆盘上取样，toon.ts 又把采样改成固定分布 + 收成干净的两档，边缘柔和不起颗粒。
  * VSM 不用：它要把接收阴影的网格也画进阴影贴图（这里 draw call 是瓶颈），漏光也更明显。
- * 像素比上限两档都是 2：手机屏幕像素比多为 3，限到 1.5 等于半分辨率再拉伸，画面发虚；沙盘只在变化时重画，多出的像素可以接受。
  */
-export function createStage(canvas: HTMLCanvasElement, opts: { preserve?: boolean; shadowSize?: number; low?: boolean } = {}): Stage {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !opts.low, alpha: true, preserveDrawingBuffer: !!opts.preserve })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+export function createStage(canvas: HTMLCanvasElement, opts: { quality?: RenderQuality; preserve?: boolean; shadowSize?: number } = {}): Stage {
+  const profile = profiles[opts.quality ?? 'high']
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: profile.msaa, alpha: true, preserveDrawingBuffer: !!opts.preserve })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, profile.dpr))
   renderer.shadowMap.enabled = true
-  setMaxAnisotropy(opts.low ? 4 : Math.min(16, renderer.capabilities.getMaxAnisotropy()))
+  setMaxAnisotropy(Math.min(profile.anisotropy, renderer.capabilities.getMaxAnisotropy()))
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   // 透射（写实材质的磨砂玻璃门）每帧要把不透明的东西再画一张带 4× MSAA、mip 的半精度图：半分辨率，填充、多重采样解析和生成 mip 都省四分之三
@@ -60,7 +61,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: { preserve?: boolea
   scene.add(hemi)
   const sun = new THREE.DirectionalLight('#fff3df', 2.0)
   sun.castShadow = true
-  const shadow = opts.shadowSize ?? (opts.low ? 1024 : 2048)
+  const shadow = opts.shadowSize ?? profile.shadow
   sun.shadow.mapSize.set(shadow, shadow)
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.6
@@ -104,31 +105,29 @@ export function createStage(canvas: HTMLCanvasElement, opts: { preserve?: boolea
 }
 
 /** 运行中切换画质：像素比、阴影贴图尺寸（画布本身的 MSAA 建好后改不了，由后处理的 FXAA 兜底） */
-export function setStageQuality(stage: Stage, low: boolean) {
+export function setStageQuality(stage: Stage, quality: RenderQuality) {
+  const profile = profiles[quality]
   const { renderer, sun } = stage
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-  setMaxAnisotropy(low ? 4 : Math.min(16, renderer.capabilities.getMaxAnisotropy()))
-  const size = low ? 1024 : 2048
+  const s = renderer.getSize(new THREE.Vector2())
+  renderer.setPixelRatio(renderRatio(quality, window.devicePixelRatio, s.x * s.y))
+  setMaxAnisotropy(Math.min(profile.anisotropy, renderer.capabilities.getMaxAnisotropy()))
+  const size = profile.shadow
   if (sun.shadow.mapSize.x !== size) {
     sun.shadow.mapSize.set(size, size)
     sun.shadow.map?.dispose()
     sun.shadow.map = null
   }
   renderer.shadowMap.needsUpdate = true
-  const s = renderer.getSize(new THREE.Vector2())
   stage.resize(s.x, s.y)
 }
 
-/**
- * 动态分辨率（dynRes.ts）：像素比按 scale 缩小，最低 1（CSS 像素）。
- * 返回像素比是否真的变了——变了画布会被清空、后处理目标会重建，调用方要在这一帧重画
- */
-export function setStageScale(stage: Stage, scale: number) {
-  const base = Math.min(window.devicePixelRatio, 2)
-  const pr = Math.max(Math.min(1, base), base * scale)
+const viewport = new THREE.Vector2()
+
+export function setStageScale(stage: Stage, scale: number, quality: RenderQuality) {
+  const s = stage.renderer.getSize(viewport)
+  const pr = renderRatio(quality, window.devicePixelRatio, s.x * s.y, scale)
   if (Math.abs(stage.renderer.getPixelRatio() - pr) < 0.01) return false
   stage.renderer.setPixelRatio(pr)
-  const s = stage.renderer.getSize(new THREE.Vector2())
   stage.resize(s.x, s.y)
   return true
 }

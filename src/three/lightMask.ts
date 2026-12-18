@@ -410,9 +410,32 @@ function maskedLightsChunk() {
   }
   // 阳光：toon.ts 的补丁里乘阴影那一句，再乘上室内背光面的比例
   const SUN = 'directLight.color *= sunShade;'
-  patched = src
+  // Only shadow sampler indices must be compile-time constants. Keep one copy
+  // of the room mask and physical lighting code for the entire light pool.
+  const header = 'for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {'
+  const index = src.indexOf(header)
+  const start = src.lastIndexOf('#pragma unroll_loop_start', index)
+  const end = src.indexOf('#pragma unroll_loop_end', index)
+  const shadow = src.indexOf('#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS )', index)
+  const shadowEnd = src.indexOf('#endif', shadow)
+  let lights = src.replace(POINT, POINT + POINT_PASS)
+  if (start >= 0 && index > start && shadow > index && shadowEnd > shadow && end > shadowEnd) {
+    const sample = src.slice(shadow, shadowEnd + '#endif'.length)
+    const body = src.slice(index + header.length, end)
+      .replace('pointLight = pointLights[ i ];', 'pointLight = pointLights[ lightIndex ]; if ( !any( greaterThan( pointLight.color, vec3(0.0) ) ) ) continue;')
+      .replace(POINT, POINT + POINT_PASS.replace('lmLight[ i ]', 'lmLight[ lightIndex ]') + '\n if ( !directLight.visible || !any( greaterThan( directLight.color, vec3(0.0) ) ) ) continue;')
+      .replace(sample, `
+        #pragma unroll_loop_start
+        for ( int i = 0; i < NUM_POINT_LIGHT_SHADOWS; i ++ ) {
+          if ( lightIndex == UNROLLED_LOOP_INDEX ) {
+            ${sample}
+          }
+        }
+        #pragma unroll_loop_end`)
+    lights = src.slice(0, start) + 'for ( int lightIndex = 0; lightIndex < NUM_POINT_LIGHTS; lightIndex ++ ) {' + body + src.slice(end + '#pragma unroll_loop_end'.length)
+  }
+  patched = lights
     .replace(ANCHOR, `${LOOKUP}\n${ANCHOR}`)
-    .replace(POINT, `${POINT}\n${POINT_PASS}`)
     .replace(SUN, 'directLight.color *= sunShade * lmSunBackK( sunNL, geometryPosition, geometryNormal );')
   return patched
 }

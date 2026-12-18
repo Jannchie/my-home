@@ -1,4 +1,5 @@
 import { computed, reactive, ref, toRaw, watch } from 'vue'
+import { savedLook } from './three/graphics'
 import { orientDoors } from './doors'
 import { migrateAppliances } from './appliance'
 import { migrateCabinets, migrateOpenForms, setOpen } from './cabinet'
@@ -47,7 +48,7 @@ const FOV_KEY = 'my-home:fov'
 const FX_KEY = 'my-home:fx'
 const LOOK_ADJ_KEY = 'my-home:look-adjust'
 // 画面增强的默认值（loadFx 在 sandbox 初始化时就会调用，常量要放在它前面）
-const FX_DEFAULT: SandboxFx = { ao: 'walk', reflect: 'walk', volumetric: true }
+const FX_DEFAULT: SandboxFx = { ao: 'auto', reflect: 'walk', volumetric: true }
 const isFxMode = (v: unknown): v is FxMode => v === 'off' || v === 'walk' || v === 'always'
 
 /** 校验并补全旧版本数据（早期没有 fixtures / furniture） */
@@ -506,7 +507,7 @@ watch(
 function loadLook() {
   try {
     const v = localStorage.getItem(LOOK_KEY)
-    return !v || v === 'game' ? 'anime' : v
+    return savedLook(v)
   } catch {
     return 'anime'
   }
@@ -528,7 +529,7 @@ watch(
  */
 export type FxMode = 'off' | 'walk' | 'always'
 export interface SandboxFx {
-  ao: FxMode
+  ao: FxMode | 'auto'
   reflect: FxMode
   volumetric: boolean
 }
@@ -536,7 +537,7 @@ function loadFx(): SandboxFx {
   try {
     const v = JSON.parse(localStorage.getItem(FX_KEY) || '{}') as Partial<SandboxFx>
     return {
-      ao: isFxMode(v.ao) ? v.ao : FX_DEFAULT.ao,
+      ao: v.ao === 'auto' || isFxMode(v.ao) ? v.ao : FX_DEFAULT.ao,
       reflect: isFxMode(v.reflect) ? v.reflect : FX_DEFAULT.reflect,
       volumetric: typeof v.volumetric === 'boolean' ? v.volumetric : FX_DEFAULT.volumetric,
     }

@@ -56,7 +56,7 @@ export const SEO: Record<SeoLang, SeoText> = {
     features: [
       '日式（1K–3LDK）、中式（几室几厅）、欧美三种户型生成，也可手绘',
       '按家庭构成、职业、性格与兴趣一键布置家具与生活小物',
-      '3D 卡通沙盘：五种墙体显示、按时刻 / 日期 / 城市计算日照与昼夜、15 种画面效果',
+      '3D 卡通沙盘：五种墙体显示、按时刻 / 日期 / 城市计算日照与昼夜、8 种画面效果',
       '3200+ 程序化素材、9 种风格、布艺花纹可换',
       '支持触屏与 PWA 离线使用，中日英三语',
       '数据保存在浏览器本地，免费无需注册',
@@ -75,7 +75,7 @@ export const SEO: Record<SeoLang, SeoText> = {
     features: [
       '日本（1K〜3LDK）・中国・欧米の間取り生成、手描きにも対応',
       '家族構成・職業・性格・趣味に合わせて家具と生活小物を自動配置',
-      '3D ジオラマ：5 種類の壁表示、時刻・日付・都市から計算する日照と昼夜、15 種類の画面エフェクト',
+      '3D ジオラマ：5 種類の壁表示、時刻・日付・都市から計算する日照と昼夜、8 種類の画面エフェクト',
       '素材 3200 点以上・9 つのテイスト・布の柄を変更可能',
       'タッチ操作と PWA のオフライン利用、日中英の 3 言語',
       'データはブラウザ内に保存、無料・登録不要',
@@ -94,7 +94,7 @@ export const SEO: Record<SeoLang, SeoText> = {
     features: [
       'Japanese (1K–3LDK), Chinese and Western floor plan generators, or draw by hand',
       'One-click furnishing based on household, jobs, personalities and hobbies',
-      'Toon-shaded 3D diorama: five wall display modes, sunlight and day/night from time, date and city, 15 visual looks',
+      'Toon-shaded 3D diorama: five wall display modes, sunlight and day/night from time, date and city, 8 visual looks',
       '3,200+ procedural assets, 9 styles, swappable fabric patterns',
       'Touch and offline PWA support; Chinese, Japanese and English',
       'Stored locally in your browser; free, no sign-up',

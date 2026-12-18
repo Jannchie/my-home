@@ -126,7 +126,7 @@ Everything runs locally in the browser (Vue + three.js). There is no backend: pl
 - Modes: arrange (select, drag, rotate, recolor furniture), preview, blueprint (axonometric line drawing with dimensions, PNG export), exterior view (roofs and full facades) and **first-person walk** (key V).
 - Walk mode: FPS-style controls (click to lock the mouse, WASD to move, Shift to run, Esc to release / exit), climbs stairs between floors, steps out onto balconies, shows a minimap and the name of the item under the crosshair; touch devices get a joystick.
 - Wall display modes (full, front walls transparent, front walls lowered, half-height inner walls, all lowered), floor stacking / exploded view for multi-storey homes.
-- Sun position by time of day, date and city; indoor lights switch on at dusk; 15 screen looks (tilt-shift, warm, cool, film, pastel, watercolor, comic, four black-and-white manga looks, mono, sepia, pixel, sketch).
+- Sun position by time of day, date and city; indoor lights switch on at dusk; 8 looks (anime, realistic, illustration, figure, watercolor, sketch, manga, pixel) with separate rendering quality settings.
 - Exterior editing for houses: roof shape (gable, hip, shed, flat), roof covering (kawara, Spanish tile, flat tile, asphalt shingle, slate, standing-seam metal, membrane, gravel, green roof), facade material and colors, entrance porch, fence style / color / height, and a car per parking space.
 - Furniture colors can be customized per slot, fabrics can get patterns, cabinets can be opened, sticky notes rotate within their surface.
 

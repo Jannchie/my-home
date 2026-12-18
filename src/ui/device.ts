@@ -47,8 +47,10 @@ if (typeof document !== 'undefined') {
 
 // ---------- 渲染画质：手机 / 低性能设备自动降级 ----------
 
+import { profiles, type QualityProfile, type RenderQuality } from '../three/graphics'
+
 const QUALITY_KEY = 'my-home:quality'
-export type Quality = 'auto' | 'high' | 'low'
+export type Quality = 'auto' | RenderQuality
 
 /** 低性能设备的粗略判断：触屏、内存 ≤ 4GB 或 CPU ≤ 4 核 */
 function weakDevice() {
@@ -60,7 +62,7 @@ function weakDevice() {
 function loadQuality(): Quality {
   try {
     const v = localStorage.getItem(QUALITY_KEY)
-    if (v === 'high' || v === 'low' || v === 'auto') return v
+    if (v === 'auto' || (v !== null && Object.hasOwn(profiles, v))) return v as Quality
   } catch {
     /* 读不到就自动 */
   }
@@ -69,8 +71,10 @@ function loadQuality(): Quality {
 
 export const gfx = reactive({ quality: loadQuality(), weak: weakDevice() })
 
-/** 当前是否走省电画质（低像素比、无 MSAA 改 FXAA、小阴影贴图、动画 30fps） */
-export const lowPower = () => (gfx.quality === 'auto' ? gfx.weak : gfx.quality === 'low')
+/** 当前生效的画质档：自动时低性能设备用省电，其余用均衡 */
+export const activeQuality = (): RenderQuality => (gfx.quality === 'auto' ? (gfx.weak ? 'low' : 'balanced') : gfx.quality)
+/** 当前画质档的能力（graphics.ts 的 profiles） */
+export const activeProfile = (): QualityProfile => profiles[activeQuality()]
 
 export function setQuality(q: Quality) {
   gfx.quality = q

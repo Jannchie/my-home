@@ -5,10 +5,10 @@
 /** 最低缩放：像素比 2 的屏上降到 1（CSS 像素），再低就糊得明显了 */
 export const DYN_MIN = 0.5
 const STEP = 0.125
-/** 动着时平均帧间隔高于它（低于 45fps）就降一档 */
-const SLOW_MS = 1000 / 45
-/** 低于它（高于 56fps）就升回一档 */
-const FAST_MS = 1000 / 56
+/** 动着时平均帧间隔高于它（低于 54fps）就降一档 */
+const SLOW_MS = 1000 / 54
+/** 低于它（高于 59fps）就升回一档 */
+const FAST_MS = 1000 / 59
 /** 至少攒这么多帧再判断（换分辨率后的第一帧要重建渲染目标，不算） */
 const SAMPLES = 10
 /** 镜头停下多久后恢复满分辨率（阻尼收尾时一直有很小的移动，不要来回切） */
@@ -20,8 +20,12 @@ export class DynRes {
   /** 当前缩放（1 = 满分辨率） */
   scale = 1
   private lastMove = -Infinity
+  private fastWindows = 0
   private sum = 0
   private n = -1
+
+  /** min：这一档画质的最低缩放（graphics.ts 的 profiles[q].min），再往下降画面也不会变 */
+  constructor(private readonly min = DYN_MIN) {}
 
   /** 每个 rAF 调一次（dtMs：距上一帧的间隔），返回这一帧该用的缩放 */
   update(now: number, dtMs: number, moving: boolean) {
@@ -36,8 +40,12 @@ export class DynRes {
     this.sum += dtMs
     if (this.n < SAMPLES) return this.scale
     const avg = this.sum / this.n
-    if (avg > SLOW_MS && this.motionScale > DYN_MIN) this.motionScale = Math.max(DYN_MIN, this.motionScale - STEP)
-    else if (avg < FAST_MS && this.motionScale < 1) this.motionScale = Math.min(1, this.motionScale + STEP)
+    this.fastWindows = avg < FAST_MS ? this.fastWindows + 1 : 0
+    if (avg > SLOW_MS && this.motionScale > this.min) this.motionScale = Math.max(this.min, this.motionScale - STEP)
+    else if (this.fastWindows >= 5 && this.motionScale < 1) {
+      this.motionScale = Math.min(1, this.motionScale + STEP)
+      this.fastWindows = 0
+    }
     this.sum = 0
     this.n = 0
     this.setScale(this.motionScale)

@@ -31,9 +31,8 @@ export { CEILING, LAMP_GLOW, fixtureModel, styleSpec, type FixtureShape } from '
 export * from './lightSettings'
 import { DEFAULT_KELVIN, type LightMode } from './lightSettings'
 
-/** 真实点光源数量池（固定，避免重编译） */
+/** 真实点光源数量池的上限（固定，避免重编译）；每档画质用多少见 graphics.ts 的 profiles[q].lights */
 export const POOL_HIGH = 16
-export const POOL_LOW = 6
 
 
 /**

@@ -29,13 +29,14 @@ import { dentDepth, dentDuvets, duvetsIn, restHeight } from '../three/bedding'
 import { RESIZE_SIDES, dragSize, handleLocal, type ResizeDrag, type ResizeSide } from '../furnitureResize'
 import { tubGuides } from '../tubTop'
 import { SHADOW_RADIUS, createStage, fitSun, frameCamera, setStageQuality, setStageScale, type Stage } from '../three/stage'
+import { savedLook, type QualityProfile } from '../three/graphics'
 import { DynRes } from '../three/dynRes'
 import { attachPost, hueSwatch, LOOKS, LOOK_MAP, lookValue, REAL_LIGHTING, resolveLook, type LookAdjust, type LookAdjustKey, type LookId, type Post } from '../three/post'
 import { CITIES, MONTH_DAYS, compassAxes, skyState, type SkyState } from '../three/sky'
 import { setReflectInterval } from '../three/reflectFrame'
 import { CULL_MARGIN, CullCache, walkVisibility } from '../walkCull'
 import { furnitureRoom } from '../restyle'
-import { DEFAULT_KELVIN, DEFAULT_OUTDOOR, DEFAULT_POWER, DEFAULT_RANGE, IndoorLights, KELVIN_MAX, KELVIN_MIN, LIGHT_MODES, OUTDOOR_MAX, OUTDOOR_MIN, POOL_HIGH, POOL_LOW, POWER_MAX, POWER_MIN, RANGE_MAX, RANGE_MIN, autoLevel, diningKey, isLampAsset, lightColor, lum, ceilingHidden, ownedLightKey, takeOverRoomLights, type LightMode } from '../three/lights'
+import { DEFAULT_KELVIN, DEFAULT_OUTDOOR, DEFAULT_POWER, DEFAULT_RANGE, IndoorLights, KELVIN_MAX, KELVIN_MIN, LIGHT_MODES, OUTDOOR_MAX, OUTDOOR_MIN, POWER_MAX, POWER_MIN, RANGE_MAX, RANGE_MIN, autoLevel, diningKey, isLampAsset, lightColor, lum, ceilingHidden, ownedLightKey, takeOverRoomLights, type LightMode } from '../three/lights'
 import { disposeUnshared } from '../three/toon'
 import { isWallMounted, poseDoors } from '../three/kit'
 import { triCount } from '../three/geo'
@@ -69,7 +70,7 @@ import BlueprintBar from './BlueprintBar.vue'
 import { BlueprintView } from '../three/blueprint'
 import { blueprint, unitOf } from '../blueprintPrefs'
 import BottomSheet, { type SheetSnap } from './BottomSheet.vue'
-import { device, gfx, layout, lowPower, setQuality, LONG_PRESS_MS, TAP_SLOP, type Quality } from '../ui/device'
+import { activeProfile, activeQuality, device, gfx, layout, setQuality, LONG_PRESS_MS, TAP_SLOP, type Quality } from '../ui/device'
 import { useProgressive } from '../ui/progressive'
 import { overlays } from '../ui/feedback'
 import { sandboxBridge } from '../ui/sandboxBridge'
@@ -148,6 +149,7 @@ import {
   furnitureRev,
   planRev,
   type FxMode,
+  type SandboxFx,
 } from '../store'
 import type { Selection as PlanSelection } from '../store'
 
@@ -2100,6 +2102,11 @@ const reflSize = new THREE.Vector2()
 const bufSize = new THREE.Vector2()
 
 /** 画面增强的某一项在当前模式下开不开（关 / 仅漫游 / 始终） */
+/** 只有环境光遮蔽有「自动」（跟着效果走） */
+function setFxMode(key: 'ao' | 'reflect', m: SandboxFx['ao']) {
+  if (key === 'ao') sandbox.fx.ao = m
+  else if (m !== 'auto') sandbox.fx.reflect = m
+}
 const fxOn = (m: FxMode) => m === 'always' || (m === 'walk' && walking.value)
 
 /** 拆掉反射（地面、镜子 / 水面一起） */
@@ -2119,8 +2126,8 @@ function dropReflections() {
 function syncFx() {
   // 体积光只在漫游时成立：鸟瞰时没有天花板，满屋都照得到太阳
   // 浮尘跟着体积光的开关走，但鸟瞰时也有（落在照得到太阳的房间里）
-  post.setFx({ ao: fxOn(sandbox.fx.ao), volumetric: walking.value && sandbox.fx.volumetric, dust: sandbox.fx.volumetric })
-  const refl = !lowPower() && fxOn(sandbox.fx.reflect)
+  post.setFx({ ao: sandbox.fx.ao === 'auto' ? (walking.value || undefined) : fxOn(sandbox.fx.ao), volumetric: walking.value && sandbox.fx.volumetric, dust: sandbox.fx.volumetric })
+  const refl = activeProfile().reflections && fxOn(sandbox.fx.reflect)
   if (!refl) dropReflections()
   else if (!floorRefl || !mirrors) {
     floorRefl ??= new FloorReflections(toRaw(plan.value), liftOf)
@@ -3170,7 +3177,7 @@ function loop() {
     dirty = true
   }
   // 省电画质：只有动画（粒子、走动的角色）在变时，最多 30fps 重画
-  const low = lowPower()
+  const low = activeProfile().powerSave
   // 每一层都要更新（不能短路）
   let actorsBusy = false
   for (const l of characters) actorsBusy = l.update(dt) || actorsBusy
@@ -3233,7 +3240,7 @@ function loop() {
     updateCompass()
   }
   // 动态分辨率：镜头在动时按帧率降像素比，停下后恢复满分辨率重画一帧
-  if (setStageScale(stage, dynRes.update(now, dt * 1000, moved))) {
+  if (setStageScale(stage, dynRes.update(now, dt * 1000, moved), activeQuality())) {
     applySheetOffset()
     dirty = true
   }
@@ -3261,7 +3268,7 @@ function loop() {
   }
 }
 let lastRender = 0
-const dynRes = new DynRes()
+let dynRes = new DynRes(activeProfile().min)
 /** 重画一帧（交给 perfFrame 计时；不每帧新建闭包） */
 const renderStage = () => stage.render()
 /** 墙体渐变改过投影，等渐变结束后重画阴影 */
@@ -3281,24 +3288,28 @@ function onVisibility() {
 
 /** 画质切换（场景页的「画质」或设备变化）：像素比、阴影、抗锯齿方式 */
 function applyQuality() {
-  const low = lowPower()
-  setStageQuality(stage, low)
+  const q = activeQuality()
+  const profile = activeProfile()
+  dynRes = new DynRes(profile.min)
+  setStageQuality(stage, q)
   // setStageQuality 里的 resize 会重设宽高比，重新套上抽屉偏移
   applySheetOffset()
-  post.setLow(low)
+  post.setQuality(q)
+  applyLights()
   syncFx()
   // 灯数池大小跟画质：只在切换画质时重编译一次着色器
-  lights.setPoolSize(low ? POOL_LOW : POOL_HIGH)
+  lights.setPoolSize(profile.lights)
   dirty = true
 }
 
 onMounted(() => {
-  stage = createStage(canvas.value!, { low: lowPower() })
-  post = attachPost(stage, { low: lowPower() })
+  const q = activeQuality()
+  stage = createStage(canvas.value!, { quality: q })
+  post = attachPost(stage, { quality: q })
   stage.scene.add(animeSky.mesh)
   post.setLook(effectiveLook.value)
   syncFx()
-  lights = new IndoorLights(lowPower() ? POOL_LOW : POOL_HIGH)
+  lights = new IndoorLights(activeProfile().lights)
   stage.scene.add(lights.group, lights.fixtures)
   setReflectInterval(4)
   if (import.meta.env.DEV) Object.assign(window, { __myhomeStage: stage, __myhomeSky: animeSky })
@@ -3479,7 +3490,7 @@ function applyLights() {
   // 影子边缘利落：阴影的过渡宽度跟着半径走（toon.ts）；写实要柔和的半影
   stage.sun.shadow.radius = anime ? 1.2 : real ? (look.softShadow ?? REAL_SHADOW_RADIUS) : SHADOW_RADIUS
   animeSky.mesh.visible = look.sky !== false
-  animeSky.setVolume(look.clouds === 'volume')
+  animeSky.setVolume(activeProfile().volumeClouds && look.clouds === 'volume')
   animeSky.setSun(s.lightDir, s.altitude, s.night, s.bg)
   if (anime) {
     // 暗面几乎只受天光（两档色阶的暗面不再接收阳光）：天光加亮一些，画面保持高调、干净，暗面不发闷
@@ -3613,8 +3624,16 @@ const effectiveLook = computed(() => resolveLook(sandbox.look, sandbox.lookAdj))
 const lookCustom = computed(() => Object.keys(sandbox.lookAdj).length > 0)
 const lookAdjOpen = ref(false)
 /** 选一个预设：调整清空，从这个预设重新开始 */
-function pickLook(id: LookId) {
-  sandbox.look = id
+const preparingLook = ref<LookId>()
+async function pickLook(id: LookId) {
+  preparingLook.value = id
+  // Keep the previous scene interactive while the driver links PBR shaders.
+  if (LOOK_MAP.get(id)?.material === 'real' && effectiveLook.value.material !== 'real') {
+    await post.prepareLook(id).catch(() => {})
+    if (unmounted || preparingLook.value !== id) return
+  }
+  preparingLook.value = undefined
+  sandbox.look = savedLook(id)
   sandbox.lookAdj = {}
 }
 /** 改一个参数：和预设本身的值一样就不记（不算自定义） */
@@ -3650,8 +3669,8 @@ const LOOK_STYLIZE: { id: string; label: string }[] = [
   { id: 'comic', label: '网点' },
   { id: 'sketch', label: '素描' },
 ]
-/** 当前能起作用的滑杆：转折线省电画质不画 */
-const lookSliders = computed(() => LOOK_SLIDERS.filter((sl) => sl.k !== 'crease' || !lowPower()))
+/** 当前能起作用的滑杆：画质不画转折线时不给它的滑杆 */
+const lookSliders = computed(() => LOOK_SLIDERS.filter((sl) => sl.k !== 'crease' || activeProfile().crease))
 const numStr = (v: unknown) => (typeof v === 'number' ? (Math.abs(v) < 10 ? v.toFixed(2) : String(v)) : '')
 const lookOpen = ref(false)
 /** 选择器里每种效果的小图：预先生成好的静态图（public/looks，用 scripts/gen-look-thumbs.mjs 生成），不再按当前视角实时渲染 */
@@ -3663,10 +3682,10 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
  */
 let looksWarm = false
 async function warmLooks() {
-  if (looksWarm) return
+  if (looksWarm || !activeProfile().prewarm) return
   looksWarm = true
   for (const l of LOOKS) {
-    if (!house) return
+    if (unmounted || !house || !activeProfile().prewarm) return
     await post.prepareLook(l.id)
     await nextFrame()
   }
@@ -3686,6 +3705,7 @@ if (import.meta.env.DEV) {
     while (performance.now() - t0 < min || (post.wantsFrame() && performance.now() - t0 < min + 6000)) await nextFrame()
   }
   ;(window as unknown as Record<string, unknown>).__myhomeLookThumbs = {
+    pickLook,
     ids: LOOKS.map((l) => l.id),
     // 调光照用的截图脚本：改时刻、进漫游、取户型
     sandbox,
@@ -3707,7 +3727,7 @@ if (import.meta.env.DEV) {
       await settle(1500)
     },
     async shot(id: LookId, w: number, h: number) {
-      sandbox.look = id
+      sandbox.look = savedLook(id)
       sandbox.lookAdj = {}
       await post.prepareLook(id)
       await nextTick()
@@ -3715,7 +3735,7 @@ if (import.meta.env.DEV) {
       await settle(1200)
       const cv = captureView(w, h)
       if (!cv) return null
-      // 「自然」画布是透明的（底色来自 CSS），垫上同色底
+      // Match the CSS backdrop on transparent canvases.
       const ctx = cv.getContext('2d')!
       ctx.globalCompositeOperation = 'destination-over'
       ctx.fillStyle = '#f1f3ef'
@@ -3874,7 +3894,7 @@ watch(
   () => updateCompass(),
 )
 
-watch(lowPower, applyQuality)
+watch(activeQuality, applyQuality)
 
 // ---------- 侧栏 / 底部抽屉：标签页 ----------
 // 原来一条长侧栏（设置 + 住户 + 墙纸 + 清单 + 1500 件家具）拆成几页；选中家具时自动切到「属性」页，取消选中回到原来那页。
@@ -4297,8 +4317,9 @@ function onDblClick(e: MouseEvent) {
 /** 画质选择 */
 const QUALITIES: { id: Quality; label: string }[] = [
   { id: 'auto', label: '自动' },
-  { id: 'high', label: '高画质' },
   { id: 'low', label: '省电' },
+  { id: 'balanced', label: '均衡' },
+  { id: 'high', label: '高画质' },
 ]
 
 /** 画面增强：关 / 仅漫游 / 始终 */
@@ -4307,10 +4328,12 @@ const FX_MODES: { id: FxMode; label: string }[] = [
   { id: 'walk', label: '仅漫游' },
   { id: 'always', label: '始终' },
 ]
-const FX_ROWS: { key: 'ao' | 'reflect'; label: string }[] = [
-  { key: 'ao', label: '环境光遮蔽' },
-  { key: 'reflect', label: '反射' },
+const FX_ROWS: { key: 'ao' | 'reflect'; label: string; modes: { id: SandboxFx['ao']; label: string }[]; on: (p: QualityProfile) => boolean }[] = [
+  { key: 'ao', label: '环境光遮蔽', modes: [{ id: 'auto', label: '自动' }, ...FX_MODES], on: (p) => !!p.ao },
+  { key: 'reflect', label: '反射', modes: FX_MODES, on: (p) => p.reflections },
 ]
+/** 这档画质能开的画面增强 */
+const fxRows = computed(() => FX_ROWS.filter((r) => r.on(activeProfile())))
 
 /** 底部提示：触屏和鼠标的操作说法不一样 */
 const hudText = computed(() => {
@@ -4770,9 +4793,9 @@ defineExpose({ resetView })
             <JIcon :icon="lookOpen ? ICONS.collapse : ICONS.expand" :size="14" class="ico-muted" />
           </button>
           <div v-if="lookOpen" class="look-grid">
-            <button v-for="l in LOOKS" :key="l.id" class="look-card" :class="{ on: sandbox.look === l.id }" :title="t(l.desc)" @click="pickLook(l.id)">
+            <button v-for="l in LOOKS" :key="l.id" class="look-card" :class="{ on: sandbox.look === l.id }" :aria-pressed="sandbox.look === l.id" :aria-busy="preparingLook === l.id" :title="t(l.desc)" @click="pickLook(l.id)">
               <img :src="lookThumb(l.id)" alt="" loading="lazy" />
-              <span class="look-name">{{ t(l.label) }}</span>
+              <span class="look-name">{{ t(l.label) }}{{ preparingLook === l.id ? '…' : '' }}</span>
             </button>
           </div>
           <!-- 调整：在预设上改参数（分层组合：光照、风格化、镜头、调色） -->
@@ -4808,21 +4831,22 @@ defineExpose({ resetView })
           </div>
         </div>
         <label class="row check" :title="device.coarse ? undefined : t('按住 Alt 临时关闭')"><input v-model="sandbox.snap" type="checkbox" /><JIcon :icon="ICONS.snap" class="ico-muted" />{{ t('贴墙 / 对齐吸附') }}</label>
-        <div class="row" :title="gfx.quality === 'auto' ? (lowPower() ? t('已按设备自动切到省电画质') : t('已按设备自动使用高画质')) : undefined">
+        <div class="row fx-row" :title="gfx.quality === 'auto' ? (activeQuality() === 'low' ? t('已按设备自动切到省电画质') : t('已按设备自动使用均衡画质')) : undefined">
           <span>{{ t('画质') }}</span>
           <div class="seg seg-text" role="radiogroup" :aria-label="t('画质')">
             <button v-for="q in QUALITIES" :key="q.id" role="radio" :aria-checked="gfx.quality === q.id" :class="{ on: gfx.quality === q.id }" @click="setQuality(q.id)">{{ t(q.label) }}</button>
           </div>
         </div>
-        <!-- 画面增强：高画质才生效；体积光只在漫游里成立 -->
-        <div v-for="r in FX_ROWS" :key="r.key" class="row fx-row">
-          <span>{{ t(r.label) }}</span>
-          <div class="seg seg-text" role="radiogroup" :aria-label="t(r.label)">
-            <button v-for="m in FX_MODES" :key="m.id" role="radio" :aria-checked="sandbox.fx[r.key] === m.id" :class="{ on: sandbox.fx[r.key] === m.id }" @click="sandbox.fx[r.key] = m.id">{{ t(m.label) }}</button>
+        <p v-if="!fxRows.length" class="q-note">{{ t('省电画质下不开环境光遮蔽、反射和体积光') }}</p>
+        <template v-else>
+          <div v-for="r in fxRows" :key="r.key" class="row fx-row">
+            <span>{{ t(r.label) }}</span>
+            <div class="seg seg-text" role="radiogroup" :aria-label="t(r.label)">
+              <button v-for="m in r.modes" :key="m.id" role="radio" :aria-checked="sandbox.fx[r.key] === m.id" :class="{ on: sandbox.fx[r.key] === m.id }" @click="setFxMode(r.key, m.id)">{{ t(m.label) }}</button>
+            </div>
           </div>
-        </div>
-        <label class="row check" :title="t('漫游时窗口照进来的光柱')"><input v-model="sandbox.fx.volumetric" type="checkbox" />{{ t('体积光') }}</label>
-        <p v-if="lowPower()" class="q-note">{{ t('省电画质下不开环境光遮蔽、反射和体积光') }}</p>
+          <label v-if="activeProfile().volumetric" class="row check" :title="t('漫游时窗口照进来的光柱')"><input v-model="sandbox.fx.volumetric" type="checkbox" />{{ t('体积光') }}</label>
+        </template>
         <label class="row">
           <span>{{ t('布置风格') }}</span>
           <select v-model="sandbox.style" class="sel-style">
@@ -5800,7 +5824,7 @@ h3 {
 .look-grid {
   display: grid;
   /* minmax(0, 1fr)：长名字（日文、英文）不会把某一列撑宽 */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-top: 8px;
 }
@@ -5830,6 +5854,7 @@ h3 {
   color: var(--accent-strong);
 }
 .look-name {
+  overflow-wrap: anywhere;
   /* 最多两行（日文、英文的名字长），再长才省略；两行的高度固定，卡片一样高 */
   text-align: center;
   white-space: normal;

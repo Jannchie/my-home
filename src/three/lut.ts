@@ -1,4 +1,4 @@
-// 3D LUT 调色（画面效果 LookDef.lut；目前没有预设在用，留给调色类预设）：参数式调色（post.ts 的 Grade）只能整体调曝光、对比、饱和、冷暖，
+// The anime look uses a perceptual LUT to grade wood, foliage and sky separately.
 // 游戏的调色还会按色相分别处理——天空的蓝更饱和、往青偏一点，草木的绿往黄绿偏、更鲜，木头和皮肤的暖色更暖，
 // 暗部带一点蓝紫、亮部带一点暖。这些写成一个 sRGB → sRGB 的函数，烘成 32³ 的 3D 贴图，Grade 里查一次表。
 // 在 OKLab（感知均匀的色彩空间）里调：亮度、色度、色相分开动，调色相不会顺带改亮度。

@@ -1,4 +1,4 @@
-// 3D 沙盘的「画面效果」：一组可选的后处理风格（移轴微缩、暖阳、夜晚、胶片、水彩、漫画网点……）。
+// Appearance presets and post-processing for the 3D view.
 //
 // 结构：
 //   RenderPass（4× MSAA 半浮点目标，描边不起锯齿）
@@ -13,8 +13,8 @@
 //   黑白漫画例外：材质输出编码（manga.ts），Manga pass 直接读 RenderPass 的结果出网点，替代 Base
 //   → [移轴模糊：横、竖两遍]
 //   → Grade：调色（曝光、对比、饱和、分离色调、褪色、单色 / 棕褐、雾感、暗角、色差、纸纹、颗粒）
-// 选「无」时不建 composer，直接 renderer.render，零额外开销。
-// 省电画质（setLow(true)，手机 / 低性能设备）：画布不开 MSAA，改为始终走 composer（目标不开多重采样），
+// 效果什么都不做时（plainLook）不建 composer，直接 renderer.render，零额外开销。
+// 省电画质（setQuality('low')，手机 / 低性能设备）：画布不开 MSAA，改为始终走 composer（目标不开多重采样），
 // 末尾加一遍 FXAA；泛光（效果自带的、入夜灯光的）都关掉：泛光的 mip 链很吃填充率，各效果的泛光本来就很淡。
 // 所有效果都是静态的（颗粒按像素坐标固定），沿用沙盘的按需渲染：画面没变就不重画。
 
@@ -44,7 +44,8 @@ import { HASH_NOISE } from './glslNoise'
 import { isAdditive } from './blend'
 import type { Stage } from './stage'
 
-export type LookId = 'none' | 'anime' | 'real' | 'figure' | 'crt' | 'tiltshift' | 'warm' | 'cool' | 'film' | 'pastel' | 'watercolor' | 'comic' | 'manga' | 'manga-coarse' | 'manga-hatch' | 'manga-ink' | 'mono' | 'sepia' | 'pixel' | 'sketch' | 'illust'
+import { profiles, type LookId, type QualityProfile, type RenderQuality } from './graphics'
+export type { LookId } from './graphics'
 
 interface Grade {
   exposure: number
@@ -251,7 +252,7 @@ const GRADE_KEYS = ['exposure', 'contrast', 'saturation', 'vignette', 'grain'] a
 
 /** 预设 id + 用户调整 → 交给后处理的完整参数。没有调整时就是预设本身 */
 export function resolveLook(id: string, adj: LookAdjust = {}): LookDef {
-  const base = LOOK_MAP.get(id as LookId) ?? LOOK_MAP.get('none')!
+  const base = LOOK_MAP.get(id as LookId) ?? neutral
   if (!Object.keys(adj).length) return base
   const out: LookDef = { ...base, grade: { ...base.grade } }
   if (adj.material !== undefined) {
@@ -269,7 +270,7 @@ export function resolveLook(id: string, adj: LookAdjust = {}): LookDef {
   }
   if (adj.sky !== undefined) out.sky = adj.sky
   if (adj.stylize !== undefined && base.stylize !== 'manga') out.stylize = adj.stylize === 'none' ? undefined : adj.stylize
-  if (adj.tilt !== undefined) out.tilt = adj.tilt ? (base.tilt ?? LOOK_MAP.get('tiltshift')!.tilt) : undefined
+  if (adj.tilt !== undefined) out.tilt = adj.tilt ? (base.tilt ?? DEFAULT_TILT) : undefined
   if (adj.crt !== undefined) out.crt = adj.crt
   if (adj.bloom !== undefined) out.bloom = adj.bloom > 0 ? { radius: base.bloom?.radius ?? 0.5, threshold: base.bloom?.threshold, strength: adj.bloom } : undefined
   if (adj.outline !== undefined) out.outline = adj.outline
@@ -334,15 +335,19 @@ function lookKey(d: LookDef) {
 /** 转折线浓度：预设没写时，动画感光照下默认 0.6（倒角、门缝、台面转角也有线），原来的光照（黑白漫画）下不画 */
 const creaseOf = (d: LookDef) => d.crease ?? (d.material ? 0 : 0.6)
 
-/** 这套效果什么都不做（不用建后处理）；low：省电画质不开泛光、转折线，只带这两样的效果也算 */
-const plainLook = (d: LookDef, low = false) =>
-  !d.stylize && !d.crt && !d.tilt && (low || (!d.bloom && !creaseOf(d))) && !d.bg && (d.outline ?? 1) === 1 && Object.entries(d.grade ?? {}).every(([k, v]) => JSON.stringify(v) === JSON.stringify(NEUTRAL[k as keyof Grade]))
+/** 这套效果在这档画质下什么都不做（不用建后处理）：画质不开泛光、转折线时，只带这两样的效果也算 */
+const plainLook = (d: LookDef, q: QualityProfile) =>
+  !d.stylize && !d.crt && !d.tilt && (!q.bloom || !d.bloom) && (!q.crease || !creaseOf(d)) && !d.bg && (d.outline ?? 1) === 1 && Object.entries(d.grade ?? {}).every(([k, v]) => JSON.stringify(v) === JSON.stringify(NEUTRAL[k as keyof Grade]))
 
 const DEFAULT_BG: [string, string, string] = ['#fdfdfb', '#f1f3ef', '#e3e9e5']
 
+/** 调整里打开移轴、预设本身没有时用的参数 */
+const DEFAULT_TILT = { focus: 0.45, band: 0.06, fall: 0.3, max: 12 }
+
+// Neutral baseline for promo rendering and color adjustments only.
+const neutral: LookDef = { id: 'none', label: '', desc: '', bloom: { strength: 0.1, radius: 0.5 } }
+
 export const LOOKS: LookDef[] = [
-  // 自然：不调色、不描粗，只有一点很轻的泛光（灯泡、屏幕这些发光的东西晕开一点）
-  { id: 'none', label: '自然', desc: '清楚干净，只有一点柔和的泛光', bloom: { strength: 0.1, radius: 0.5 } },
   // 动画感：参考新海诚、京阿尼的室内背景美术。赛璐璐光照（两档明暗、带颜色的阴影，anime.ts），窗口的光斑、光柱和浮尘（volumetric.ts），
   // 深色线条（描边 + 转折线），亮部偏暖、暗部偏冷紫，灯具带暖晕；背景是蓝天白云（animeSky.ts）。
   // 以前用写实光照（PBR 上收两档明暗）：明暗还是连续的渐变，看起来不像画出来的
@@ -353,8 +358,9 @@ export const LOOKS: LookDef[] = [
     // 遮蔽按赛璐璐的画法：贴着的一圈收成一块淡淡的阴影色，不是写实的灰色渐变
     ao: true,
     // 线条：外轮廓和物体内部的转折都描上清楚的深色线（参考手绘的室内背景，线是画面的骨架）
-    outline: 1.1,
-    crease: 0.9,
+    outline: 0.95,
+    crease: 0.72,
+    lut: 0.38,
     // 远处的线变细到没有：窗外的栏杆、鸟瞰时院子后头不糊成一团黑
     line: { start: 600, end: 1600, lift: 0 },
     // 冷暖：天光照朝上的面（地板、台面）偏暖、朝下的面（天花板）偏冷紫，阳光偏金橙；亮度不另加（赛璐璐光照自己会提亮天光）。
@@ -366,7 +372,7 @@ export const LOOKS: LookDef[] = [
     // 泛光只取发光的东西（灯泡、屏幕、金属高光），阳光照亮的白墙不晕
     bloom: { strength: 0.16, radius: 0.5 },
     // 墙面是奶油色而不是橘色：整体饱和度略压，暗部的淡紫保留
-    grade: { exposure: 1.06, contrast: 1.04, saturation: 0.96, shadowTint: [0.0, -0.008, 0.025], highTint: [0.016, 0.006, -0.012], vignette: 0.2, vignetteColor: '#2e2440' },
+    grade: { exposure: 1.02, contrast: 1.03, saturation: 0.94, shadowTint: [0.0, -0.008, 0.025], highTint: [0.016, 0.006, -0.012], vignette: 0.2, vignetteColor: '#2e2440' },
   },
   // 插画：参考手绘的等距插画（一种墨色的线、外粗内细，按朝向分三档的平涂，纯色的蓝紫落影，纸纹贴在表面上，anime.ts）。
   // 背景是干净的米色纸，不要天空
@@ -392,12 +398,10 @@ export const LOOKS: LookDef[] = [
     outline: 0,
     crease: 0,
     clouds: 'volume',
-    // 间接光（gi.ts）：按房间烘焙的球谐探针替换屋里的半球光，靠窗亮、深处暗、地板的颜色反到墙上；
-    // 大气雾（fog.ts）：鸟瞰时房子后半截、院子退进空气里，漫游时屋里不起雾
     gi: 1,
     fog: { density: 0.03, height: 350, sun: 0.12, max: 0.5 },
     bloom: { strength: 0.1, radius: 0.5 },
-    grade: { exposure: 1.12, contrast: 1.06, saturation: 1.05, vignette: 0.18 },
+    grade: { exposure: 1.09, contrast: 1.09, saturation: 1.02, shadowTint: [-0.008, 0, 0.014], highTint: [0.012, 0.004, -0.009], vignette: 0.16 },
     lighting: { hemi: 1.05, sun: 1.45 },
   },
   // 手办 / 粘土：光滑的半光泽漆面、又软又宽的明暗过渡（交界带一点透光的暖色）、轮廓上一圈柔光；
@@ -441,15 +445,6 @@ export const LOOKS: LookDef[] = [
     grade: { paper: 0.35, vignette: 0.12, vignetteColor: '#6a5a40' },
   },
   {
-    id: 'comic',
-    label: '网点',
-    desc: '阴影换成网点，描边加粗',
-    bg: ['#ffffff', '#fbfbf8', '#f2f2ec'],
-    stylize: 'comic',
-    outline: 1.7,
-    grade: { saturation: 1.1, contrast: 1.05 },
-  },
-  {
     id: 'manga',
     label: '漫画',
     desc: '按固有色和明暗分档，细网点加转折线',
@@ -460,94 +455,11 @@ export const LOOKS: LookDef[] = [
     grade: { paper: 0.12 },
   },
   {
-    id: 'manga-coarse',
-    label: '粗网',
-    desc: '大颗网点、只描外轮廓，像放大印刷的旧漫画',
-    stylize: 'manga',
-    material: 'none',
-    manga: { cell: 7, crease: false, tone: 'dot' },
-    outline: 1.5,
-    grade: { paper: 0.12 },
-  },
-  {
-    id: 'manga-hatch',
-    label: '排线',
-    desc: '斜排线代替网点，暗部交叉排线',
-    stylize: 'manga',
-    material: 'none',
-    manga: { cell: 5, crease: true, tone: 'line' },
-    outline: 1.4,
-    grade: { paper: 0.12 },
-  },
-  {
-    id: 'manga-ink',
-    label: '墨稿',
-    desc: '只留墨线与实黑，像上网点前的原稿',
-    stylize: 'manga',
-    material: 'none',
-    manga: { cell: 5, crease: true, tone: 'ink' },
-    outline: 1.3,
-    grade: { paper: 0.12 },
-  },
-  {
-    id: 'warm',
-    label: '暖阳',
-    desc: '整体偏暖橙，柔和泛光与暗角',
-    bloom: { strength: 0.2, radius: 0.5, threshold: 0.9 },
-    grade: { gain: '#fff3e2', exposure: 1.03, saturation: 1.08, contrast: 1.04, shadowTint: [0.02, 0.0, -0.025], highTint: [0.025, 0.01, -0.018], vignette: 0.32, vignetteColor: '#3a1e08' },
-  },
-  {
-    id: 'cool',
-    label: '冷雾',
-    desc: '清冷的蓝灰、低对比，带一层薄雾',
-    grade: { gain: '#f2f7ff', contrast: 0.88, saturation: 0.86, exposure: 1.03, shadowTint: [-0.01, 0.005, 0.03], haze: 0.22, hazeColor: '#e9f1f7', fade: 0.06, fadeColor: '#cfdce6' },
-  },
-  {
-    id: 'pastel',
-    label: '粉彩',
-    desc: '提亮、降饱和，一层柔光',
-    bloom: { strength: 0.16, radius: 0.8, threshold: 0.78 },
-    grade: { exposure: 1.03, contrast: 0.86, saturation: 0.78, gain: '#fff8fb', highTint: [0.015, 0.0, 0.02], fade: 0.1, fadeColor: '#f4e4ee' },
-  },
-  {
-    id: 'film',
-    label: '胶片',
-    desc: '褪色、偏暖绿，带颗粒和一点色差',
-    grade: { contrast: 0.92, saturation: 0.8, gain: '#fff6e6', shadowTint: [-0.015, 0.02, 0.01], highTint: [0.03, 0.015, -0.03], fade: 0.12, fadeColor: '#2a2620', ca: 1.4, vignette: 0.5, vignetteColor: '#1a120a', grain: 0.075 },
-  },
-  {
-    id: 'mono',
-    label: '黑白',
-    desc: '只留明暗，像一张黑白照片',
-    grade: { mono: 1, contrast: 1.1, exposure: 1.02, vignette: 0.3, grain: 0.03 },
-  },
-  {
-    id: 'sepia',
-    label: '旧照',
-    desc: '暖棕单色、褪色暗角，像旧相册',
-    grade: { sepia: 1, contrast: 0.95, fade: 0.08, fadeColor: '#3a2a1a', vignette: 0.55, vignetteColor: '#2a1808', grain: 0.05 },
-  },
-  {
-    id: 'tiltshift',
-    label: '微缩',
-    desc: '上下虚化、颜色更鲜，像拍桌上的模型',
-    tilt: { focus: 0.45, band: 0.06, fall: 0.3, max: 12 },
-    grade: { saturation: 1.22, contrast: 1.06, exposure: 1.03, vignette: 0.22 },
-  },
-  {
     id: 'pixel',
     label: '像素',
     desc: '降低分辨率、限制色阶，像老游戏',
     stylize: 'pixel',
     grade: { saturation: 1.12, contrast: 1.04 },
-  },
-  {
-    id: 'crt',
-    label: '荧屏',
-    desc: '老电视的弯曲屏幕、扫描线和荧光栅格',
-    crt: true,
-    outline: 1.3,
-    grade: { saturation: 1.22, contrast: 1.1, exposure: 0.98 },
   },
 ]
 
@@ -1088,6 +1000,7 @@ const GradeShader = {
     uRes: { value: new THREE.Vector2(1, 1) },
     uScale: { value: 1 },
     uExposure: { value: 1 },
+    uDetail: { value: 0 },
     uContrast: { value: 1 },
     uSaturation: { value: 1 },
     uGain: { value: new THREE.Color(1, 1, 1) },
@@ -1117,7 +1030,7 @@ const GradeShader = {
     uniform highp sampler3D uLut;
     uniform float uLutMix, uSCurve, uShoulder;
     uniform vec2 uRes;
-    uniform float uScale, uExposure, uContrast, uSaturation, uFade, uMono, uSepia, uHaze, uVignette, uCA, uPaper, uGrain;
+    uniform float uDetail, uScale, uExposure, uContrast, uSaturation, uFade, uMono, uSepia, uHaze, uVignette, uCA, uPaper, uGrain;
     uniform vec3 uGain, uShadowTint, uHighTint, uFadeColor, uHazeColor, uVigColor;
     varying vec2 vUv;
     ${COMMON}
@@ -1129,6 +1042,18 @@ const GradeShader = {
         vec2 off = d * dot(d, d) * uCA * uScale / uRes;
         c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
       } else c = texture2D(tDiffuse, uv).rgb;
+      // Recover fine surface detail after accumulation without outlining silhouettes.
+      if (uDetail > 0.0) {
+        vec2 px = 1.0 / uRes;
+        vec3 a = texture2D(tDiffuse, uv + vec2(px.x, 0.0)).rgb;
+        vec3 b = texture2D(tDiffuse, uv - vec2(px.x, 0.0)).rgb;
+        vec3 d = texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb;
+        vec3 e = texture2D(tDiffuse, uv - vec2(0.0, px.y)).rgb;
+        vec3 lo = min(min(a,b), min(d,e)), hi = max(max(a,b), max(d,e));
+        float detail = luma(c - (a+b+d+e)*0.25);
+        float edge = max(luma(hi-lo), abs(detail));
+        c += uDetail * clamp(detail, -0.045, 0.045) * (1.0-smoothstep(0.09,0.32,edge));
+      }
       c *= uExposure;
       if (uSCurve > 0.5 && uContrast > 1.0) {
         // 直线的对比（绕 0.5 拉开）两头都会剪切：亮部顶成死白、暗部压成死黑。换成 S 曲线（smoothstep，中点斜率 1.5）
@@ -1202,6 +1127,12 @@ function glowOnlyHighPass(bloom: UnrealBloomPass) {
     varying vec2 vUv;
     void main() {
       vec4 texel = texture2D(tDiffuse, vUv);
+      // A single non-finite highlight would spread through every bloom mip.
+      if (any(isnan(texel)) || any(isinf(texel))) {
+        gl_FragColor = vec4(0.0);
+        return;
+      }
+      texel = clamp(texel, 0.0, 64.0);
       float l = dot(texel.rgb, vec3(0.2126, 0.7152, 0.0722));
       float glow = clamp(max(texel.a - 2.0, 0.0) / max(l, 1e-3), 0.0, 1.0);
       float soft = smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l);
@@ -1225,7 +1156,7 @@ export interface Post {
    */
   prepareLook: (look: string | LookDef) => Promise<void>
   /** 省电画质：无 MSAA + FXAA、不加入夜泛光 */
-  setLow: (low: boolean) => void
+  setQuality: (quality: RenderQuality) => void
   /** 室内灯光（three/lights.ts）：窗户夜光的颜色（跟色温）和亮灯程度 0–1 */
   setIndoor: (color: THREE.Color, level: number) => void
   /** 画面增强（省电画质都不开）：环境光遮蔽、体积光（体积光借遮蔽那一遍的深度图）。开不开由沙盘按模式决定 */
@@ -1233,7 +1164,7 @@ export interface Post {
    * 画面增强（省电画质都不开）：环境光遮蔽、体积光（漫游时的光柱，借遮蔽那一遍的深度图）、浮尘（漫游、鸟瞰都有；漫游时才飘）。
    * 开不开由沙盘按模式决定
    */
-  setFx: (fx: { ao: boolean; volumetric: boolean; dust: boolean }) => void
+  setFx: (fx: { ao: boolean | undefined; volumetric: boolean; dust: boolean }) => void
   /** 鸟瞰时浮尘围绕的焦点（轨道控制的 target，传引用，跟着变） */
   setFocus: (v: THREE.Vector3) => void
   /** 漫游中（后处理描线的远近淡出按人眼的距离算） */
@@ -1262,11 +1193,11 @@ const WINDOW_GLOW = new THREE.Color('#ffcf8a')
 /** 室内灯光模块自己控制的发光材质（userData 标记，见 three/lights.ts 的 LAMP_GLOW） */
 const LAMP_GLOW = 'lampGlow'
 
-export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
+export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {}): Post {
   const { renderer, scene, camera } = stage
-  let low = !!opts.low
-  // 省电画质没有 MSAA：像素比够高（≥2）时锯齿不明显，不再叠 FXAA（FXAA 会把描边抹糊）
-  const needFxaa = () => low && renderer.getPixelRatio() < 2
+  let quality = opts.quality ?? 'high'
+  /** 这档画质的能力（graphics.ts）：下面只看能力，不看档位名 */
+  let profile = profiles[quality]
 
   let composer: EffectComposer | null = null
   let passes: {
@@ -1300,8 +1231,8 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
   /** 间接光探针（gi.ts），效果要它时才建 */
   let gi: GI | null = null
   // 写实（PBR）和赛璐璐（「动画」：探针收成一档一档，gi.ts GI_APPLY_CEL）都能用；原来的三档色阶不用
-  const giOn = () => !low && !!current.gi && current.material !== 'none' && current.stylize !== 'manga'
-  let current: LookDef = LOOK_MAP.get('none')!
+  const giOn = () => profile.gi && !!current.gi && current.material !== 'none' && current.stylize !== 'manga'
+  let current: LookDef = neutral
   let sky: { bg: [string, string, string]; night: number } = { bg: DEFAULT_BG, night: 0 }
   /** 雾的颜色（线性）：天色往淡天蓝偏（白天的背景色接近白，直接用会像起了白雾），入夜就是夜色 */
   const fogColor = new THREE.Color()
@@ -1310,7 +1241,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
   /** 窗户夜光：颜色跟色温，亮度跟室内亮灯程度（没接室内灯光时按全亮） */
   const windowGlow = WINDOW_GLOW.clone()
   let indoor = 1
-  let fx = { ao: false, volumetric: false, dust: false }
+  let fx = { ao: undefined as boolean | undefined, volumetric: false, dust: false }
   let focus = new THREE.Vector3()
   /** 上次写进 uniform 的状态（效果或天色变了才重设） */
   let appliedKey = ''
@@ -1323,7 +1254,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     const s = cssSize()
     // 4× MSAA：后处理目标默认没有抗锯齿，toon 描边会出明显锯齿
     // 省电画质不开多重采样，末尾用 FXAA
-    const rt = new THREE.WebGLRenderTarget(Math.max(1, s.x * pr), Math.max(1, s.y * pr), { type: THREE.HalfFloatType, samples: low ? 0 : 4 })
+    const rt = new THREE.WebGLRenderTarget(Math.max(1, s.x * pr), Math.max(1, s.y * pr), { type: THREE.HalfFloatType, samples: profile.fxaa ? 0 : 4 })
     composer = new EffectComposer(renderer, rt)
     composer.setPixelRatio(pr)
     composer.setSize(s.x, s.y)
@@ -1351,7 +1282,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
       accum: new AccumPass(),
     }
     passes.tiltV.uniforms.uDir.value.set(0, 1)
-    passes.fxaa.enabled = needFxaa()
+    passes.fxaa.enabled = profile.fxaa
     const p = passes
     // manga 紧跟 RenderPass（读线性的编码，不能先过 Base）；泛光后插在下标 1，漫画模式下不开
     for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.pixel, p.sketch, p.tiltH, p.tiltV, p.grade, p.crt, p.smaa, p.fxaa]) composer.addPass(ps)
@@ -1391,7 +1322,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
   function apply() {
     if (!passes || !composer) return
     const look = current
-    const key = lookKey(look) + '|' + sky.bg.join() + '|' + sky.night.toFixed(3) + '|' + low + '|' + fx.ao + '|' + fx.volumetric
+    const key = lookKey(look) + '|' + sky.bg.join() + '|' + sky.night.toFixed(3) + '|' + quality + '|' + fx.ao + '|' + fx.volumetric
     if (key === appliedKey) return
     appliedKey = key
     const p = passes
@@ -1400,15 +1331,15 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     // 黑白漫画读的是编码不是颜色，不能泛光
     const manga = look.stylize === 'manga'
     // 夜里的泛光比效果自己的强、会接管：柔光阈值沿用效果自己的（没有就只晕发光的东西，灯下的浅色地板不会晕成一团白）
-    const nightBloom = sky.night > 0.02 && !low && !manga ? { strength: 0.28 * sky.night, radius: 0.3, threshold: look.bloom?.threshold } : undefined
-    const bloom = low ? undefined : nightBloom && (!look.bloom || nightBloom.strength > look.bloom.strength) ? nightBloom : look.bloom
+    const nightBloom = sky.night > 0.02 && profile.bloom && !manga ? { strength: 0.28 * sky.night, radius: 0.3, threshold: look.bloom?.threshold } : undefined
+    const bloom = !profile.bloom ? undefined : nightBloom && (!look.bloom || nightBloom.strength > look.bloom.strength) ? nightBloom : look.bloom
     // 遮蔽、体积光、转折线：漫画读的是编码，不能乘、不能加
-    const ao = (fx.ao || !!look.ao) && !low && !manga
-    const vol = fx.volumetric && !low && !manga
-    const crease = creaseOf(look) > 0 && !low && !manga
-    const fog = !!look.fog && !low && !manga
+    const ao = (fx.ao ?? !!look.ao) && !!profile.ao && !manga
+    const vol = fx.volumetric && profile.volumetric && !manga
+    const crease = creaseOf(look) > 0 && profile.crease && !manga
+    const fog = !!look.fog && profile.fog && !manga
     if ((ao || vol || crease || fog) && !p.ao) {
-      p.ao = createAO(renderer, scene, camera, () => sceneVersion)
+      p.ao = createAO(renderer, scene, camera, () => sceneVersion, profile.ao!)
       p.vol = createVolumetric()
       p.fog = createFog()
       p.crease = createCrease()
@@ -1431,7 +1362,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     if (p.vol) p.vol.enabled = vol
     if (p.fog) p.fog.enabled = fog
     if (p.crease) p.crease.enabled = crease
-    p.smaa.enabled = crease
+    p.smaa.enabled = crease && !profile.fxaa
     if (bloom && !p.bloom) {
       // 用到才建（mip 链占显存）；排在遮蔽、体积光后面
       const s = cssSize()
@@ -1487,6 +1418,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     u.uExposure.value = look.tone ? 1 : g.exposure
     u.uSCurve.value = look.tone ? 1 : 0
     u.uShoulder.value = manga ? 0 : 1
+    u.uDetail.value = !profile.detail || look.stylize || look.tilt || look.crt ? 0 : look.tone ? 0.48 : 0.32
     u.uContrast.value = g.contrast
     u.uSaturation.value = g.saturation
     u.uGain.value.set(g.gain)
@@ -1503,8 +1435,8 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     u.uCA.value = g.ca
     u.uPaper.value = g.paper
     u.uGrain.value = g.grain
-    u.uLutMix.value = look.lut ?? 0
-    u.uLut.value = look.lut ? lutTexture('vivid') : BLANK_LUT
+    u.uLutMix.value = profile.lut ? (look.lut ?? 0) : 0
+    u.uLut.value = profile.lut && look.lut ? lutTexture('vivid') : BLANK_LUT
     syncSize()
   }
 
@@ -1538,7 +1470,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
       figure: real && current.figure ? 1 : 0,
       rim: real ? (current.rim ?? 0) : 0,
       term: real ? (current.term ?? 0) : 0,
-      flatFur: real && current.flatFur ? 1 : 0,
+      flatFur: real && (!profile.fur || current.flatFur) ? 1 : 0,
       cel: real ? (current.cel ?? 0) : 0,
     })
     // 环境反射（固定的一张贴图）跟着屋里现在的光：天光（已经带着时间、室外光滑杆、夜里开灯的补光）+ 室内灯（色温色）。
@@ -1628,7 +1560,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     if (manga) scene.traverseVisible(visit)
     else for (const o of patchTargets()) if (o.visible) visit(o)
     // 写实：材质换成 PBR（在入夜加亮之后换，PBR 材质从原材质同步加亮后的值）
-    const restore = real ? swapToPbr(renderer, scene, (o) => !!o.userData.isOutline) : null
+    const restore = real ? swapToPbr(renderer, scene, (o) => !!o.userData.isOutline, profile.transmission) : null
     try {
       draw()
     } finally {
@@ -1747,7 +1679,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
   }
 
   /** 多帧累积开不开：省电画质、黑白漫画（编码不能平均）、像素风（要硬边）不开 */
-  const accumOn = () => !!passes && !low && current.stylize !== 'manga' && current.stylize !== 'pixel'
+  const accumOn = () => !!passes && profile.accum && current.stylize !== 'manga' && current.stylize !== 'pixel'
 
   /** 投影抖动亚像素（Halton 2 / 3），叠在已有的 view offset（手机底部面板让出的位置）上，画完还原 */
   function jittered(draw: () => void) {
@@ -1821,14 +1753,13 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
         if (walk || dustTime === 0) dustTime = performance.now() / 1000
         dustOn =
           fx.dust &&
-          !low &&
+          profile.dust &&
           current.stylize !== 'manga' &&
           !!(dust ??= createDust()) &&
           updateDust(dust, camera, stage.sun, stage.hemi, renderer.getDrawingBufferSize(bufRes).y, dustTime, DUST_STRENGTH * (current.shafts ?? 1) * (1 - sky.night) * (walk ? 1 : DUST_ORBIT), walk ? camera.position : focus, walk ? DUST_BOX_WALK : DUST_BOX_ORBIT)
         if (dustOn) scene.add(dust!)
         try {
           renderPatched(() => {
-            // 间接光探针：用这一帧换好的材质采几个（gi.ts）；探针更新了，累积退回到少量帧，新的间接光很快显出来
             if (giOn()) gi ??= createGI(renderer, scene, camera, stage.sun, stage.hemi)
             // 夜里灯光的多次反弹在小房间里叠得很快（整屋发白）：入夜时间接光收弱
             // 赛璐璐漫游：屋里只从窗户进光，照实算偏暗；动画的室内是高调的（暗部明亮、干净），间接光提亮
@@ -1865,7 +1796,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
   /** 按当前效果与天色决定走不走 composer；keep 为真时不拆（生成缩略图途中） */
   function update(keep = false) {
     stage.outlineScale = current.outline ?? 1
-    const need = !plainLook(current, low) || sky.night > 0.02 || needFxaa() || (!low && (fx.ao || fx.volumetric || fx.dust))
+    const need = !plainLook(current, profile) || sky.night > 0.02 || profile.fxaa || (!!profile.ao && !!fx.ao) || (profile.volumetric && fx.volumetric) || (profile.dust && fx.dust)
     if (need && !composer) build()
     if (!need && !keep) teardown()
     // 白天「原样」：不接管，直接 renderer.render；夜里即使不走 composer 也要接管来调整材质
@@ -1884,7 +1815,7 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
     },
     prepareLook(look) {
       const keep = current
-      current = typeof look === 'string' ? (LOOK_MAP.get(look as LookId) ?? LOOK_MAP.get('none')!) : look
+      current = typeof look === 'string' ? (LOOK_MAP.get(look as LookId) ?? neutral) : look
       update(true)
       apply()
       const jobs: Promise<unknown>[] = []
@@ -1936,9 +1867,10 @@ export function attachPost(stage: Stage, opts: { low?: boolean } = {}): Post {
       appliedKey = ''
       update()
     },
-    setLow(v) {
-      if (v === low) return
-      low = v
+    setQuality(v) {
+      if (v === quality) return
+      quality = v
+      profile = profiles[v]
       // 多重采样数和 FXAA 都在建 composer 时决定：拆掉按新画质重建
       teardown()
       update()
@@ -2012,6 +1944,12 @@ class AccumPass extends Pass {
             return;
           }
           vec4 hist = texture2D(tHist, vUv);
+          // Reject invalid history even after the camera has stopped.
+          if (any(isnan(hist)) || any(isinf(hist))) hist = cur;
+          if (any(isnan(cur)) || any(isinf(cur))) {
+            gl_FragColor = vec4(0.0);
+            return;
+          }
           if ( moving() ) {
             vec4 lo = cur;
             vec4 hi = cur;
@@ -2035,7 +1973,10 @@ class AccumPass extends Pass {
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse;
         varying vec2 vUv;
-        void main() { gl_FragColor = texture2D(tDiffuse, vUv); }`,
+        void main() {
+          vec4 c = texture2D(tDiffuse, vUv);
+          gl_FragColor = any(isnan(c)) || any(isinf(c)) ? vec4(0.0) : c;
+        }`,
       depthTest: false,
       depthWrite: false,
     })
@@ -2137,10 +2078,10 @@ function versionedList(scene: THREE.Object3D, version: () => number, keep: (o: T
 /** 法线那一遍不画的小物件半径（cm）：后处理描线时外轮廓也从这张图里来，只省掉最小的那些 */
 const SMALL_R = 3
 
-function createAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, version: () => number) {
+function createAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, version: () => number, q: NonNullable<QualityProfile['ao']>) {
   const pass = new GTAOPass(scene, camera, 1, 1)
-  pass.updateGtaoMaterial({ radius: 12, distanceExponent: 1.5, thickness: 12, distanceFallOff: 0.7, scale: 1.4, samples: 24, screenSpaceRadius: false })
-  pass.updatePdMaterial({ lumaPhi: 20, depthPhi: 2, normalPhi: 3, radius: 10, rings: 4, samples: 32 })
+  pass.updateGtaoMaterial({ radius: 12, distanceExponent: 1.5, thickness: 12, distanceFallOff: 0.7, scale: 1.4, samples: q.samples, screenSpaceRadius: false })
+  pass.updatePdMaterial({ lumaPhi: 20, depthPhi: 2, normalPhi: 3, radius: 10, rings: 4, samples: q.denoise })
   pass.blendIntensity = AO_INTENSITY
   // 高像素比屏按 CSS 像素算（最多减半）：再低的话放大后墙顶、柱子边上会出现一格一格的光晕
   const setSize = pass.setSize.bind(pass)
@@ -2180,7 +2121,7 @@ function createAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THR
   }
   const blend = pass.blendMaterial
   // 线性空间的乘数：比 toon 暗部那一档浅得多，只压一层淡淡的冷紫，提示「这里是角落」而不抢画面
-  blend.uniforms.uShade = { value: new THREE.Vector3(0.85, 0.83, 0.9) }
+  blend.uniforms.uShade = { value: new THREE.Vector3(0.79, 0.77, 0.86) }
   // 写实：不分档，按遮蔽量连续压暗（中性偏暖的灰）
   blend.uniforms.uReal = { value: 0 }
   blend.uniforms.uRealShade = { value: new THREE.Vector4(...REAL_AO_SHADE) }
@@ -2249,7 +2190,7 @@ function createAO(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THR
         gl_FragColor = vec4(mix(vec3(1.0), uRealShade.rgb, clamp(occ * uRealShade.a, 0.0, 1.0)), 1.0);
         return;
       }
-      float k = smoothstep(0.22, 0.4, occ);
+      float k = smoothstep(0.15, 0.42, occ);
       gl_FragColor = vec4(mix(vec3(1.0), uShade, k), 1.0);
     }`
   blend.needsUpdate = true

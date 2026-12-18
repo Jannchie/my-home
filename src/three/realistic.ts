@@ -206,13 +206,13 @@ vec3 rPerturb(vec3 pos, vec3 n, float h, float faceDir) {
 function injectDetail(sh: THREE.WebGLProgramParametersWithUniforms, perVertex: boolean, id: number) {
   if (!sh.vertexShader.includes('#include <begin_vertex>') || !sh.fragmentShader.includes('#include <color_fragment>')) return
   Object.assign(sh.uniforms, realUniforms, giUniforms)
-  // 类别：合并的家具逐顶点（varying）；其余网格整个材质只有一种，写成编译期常量——按类别查表的 if 链、各类别细节的分支（rIs）
-  // 都被编译器折叠掉，每个片元不再逐个比较（程序缓存键里本来就带着类别，不多出程序）
+  // Share a single shader across non-batched surface categories.
+  if (!perVertex) sh.uniforms.vMat = { value: id }
   sh.vertexShader =
     (perVertex ? 'attribute float mat;\nvarying float vMat;\n' : '') +
     'varying vec3 vRP;\nvarying vec3 vRN;\n' +
     sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vRP = position;\n  vRN = normal;${perVertex ? '\n  vMat = mat;' : ''}`)
-  const pars = perVertex ? PARS_FRAG : PARS_FRAG.replace('varying float vMat;', `#define vMat ${id.toFixed(1)}`)
+  const pars = perVertex ? PARS_FRAG : PARS_FRAG.replace('varying float vMat;', 'uniform float vMat;')
   let f = sh.fragmentShader
     .replace('#include <common>', '#include <common>\n' + pars)
     .replace(
@@ -402,7 +402,7 @@ function toPbr(src: LitSource, key: MatKey, env: THREE.Texture) {
     before.call(this, sh, r)
     if (detail) injectDetail(sh, key === 'attr', id)
   }
-  p.customProgramCacheKey = () => `${baseKey}|real-${detail ? key : 'plain'}`
+  p.customProgramCacheKey = () => `${baseKey}|real-${!detail ? 'plain' : key === 'attr' ? 'attr' : 'surface'}`
   byKey.set(key, p)
   return p
 }
@@ -526,11 +526,13 @@ function restorePbr() {
   activeFur.length = 0
 }
 
-export function swapToPbr(renderer: THREE.WebGLRenderer, scene: THREE.Scene, skip: (o: THREE.Object3D) => boolean) {
+export function swapToPbr(renderer: THREE.WebGLRenderer, scene: THREE.Scene, skip: (o: THREE.Object3D) => boolean, transmission = true) {
   const env = realEnvironment(renderer)
   synced.clear()
   const conv = (mesh: THREE.Mesh, m: LitSource) => {
     const key = keyOf(mesh, m)
+    // 不开透射：磨砂玻璃留着原来的半透明材质，省掉每帧多画的那一遍场景
+    if (!transmission && key === 'frosted' && m.transparent) return m
     const p = toPbr(m, key, env)
     if (!synced.has(p)) {
       synced.add(p)
