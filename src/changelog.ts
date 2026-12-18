@@ -12,6 +12,42 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.24.0',
+    date: '2026-12-19',
+    notes: {
+      zh: [
+        '画面效果精简为 8 种：动画、写实、插画、手办、水彩、素描、漫画、像素。之前选中的已下架效果会换成最接近的一种（网点和几种黑白漫画换成漫画，微缩换成手办，黑白、旧照换成素描，粉彩换成水彩，其余换成动画）',
+        '画质新增「均衡」档，自动画质在普通设备上用它；每档都限制渲染的像素总数，4K 和高像素比的屏幕不再按满分辨率渲染',
+        '转动视角时的动态分辨率在帧率略低时就降档，回升前要求帧率持续稳定，不再来回跳',
+        '环境光遮蔽新增「自动」（默认）：漫游时开启，鸟瞰时跟随所选效果',
+        '切换到写实效果时先在后台准备着色器，准备期间画面照常可以操作',
+        '动画效果的线条更细、调色更柔和，并按色相分别调整木色、草木和天空',
+        '室内灯多时点光源的着色器更小、编译更快；省电画质下不开体积云和写实效果的磨砂玻璃透射',
+        '后处理遇到无效的像素值时不再扩散成一片黑块',
+      ],
+      ja: [
+        '画面エフェクトを 8 種類に整理しました：アニメ、リアル、イラスト、フィギュア、水彩、素描、モノクロ漫画、ドット。廃止したエフェクトを選んでいた場合は最も近いものに切り替わります（トーンや白黒マンガ系はモノクロ漫画、ミニチュアはフィギュア、モノクロとセピアは素描、パステルは水彩、その他はアニメ）',
+        '画質に「バランス」を追加し、自動では一般的な端末でこれを使います。各画質で描画ピクセル数に上限を設け、4K や高解像度の画面でフル解像度のまま描画しなくなりました',
+        '視点を回すときの動的解像度は、フレームレートが少し落ちた時点で下げ、安定してから戻すため、行ったり来たりしなくなりました',
+        '環境光遮蔽に「自動」（既定）を追加：ウォーク時はオン、俯瞰時は選んだエフェクトに従います',
+        'リアルに切り替えるときはシェーダーを裏で準備し、その間も操作できます',
+        'アニメの線を細く、色調をやわらかくし、木・植物・空を色相ごとに調整するようにしました',
+        '照明が多い部屋で点光源のシェーダーが小さくなり、コンパイルが速くなりました。省電力画質では立体的な雲とリアルのすりガラス透過を使いません',
+        'ポストエフェクトで不正な画素値が出ても黒いかたまりに広がらなくなりました',
+      ],
+      en: [
+        "Looks are trimmed to eight: anime, realistic, illustration, figurine, watercolor, sketch, manga and pixel. A retired look you had picked switches to the closest one (screentone and the black-and-white manga looks to manga, tilt-shift to figurine, mono and sepia to sketch, pastel to watercolor, the rest to anime)",
+        "New Balanced quality, used by Auto on most devices; every quality level caps the number of rendered pixels, so 4K and high-density screens no longer render at full resolution",
+        "Adaptive resolution while turning the camera steps down as soon as the frame rate dips and waits for a steady rate before stepping back up, so it no longer flips back and forth",
+        "Ambient occlusion has a new Auto setting (the default): on while walking, and in the overview it follows the chosen look",
+        "Switching to the realistic look prepares its shaders in the background, and the scene stays usable meanwhile",
+        "The anime look has thinner lines, a softer grade, and adjusts wood, foliage and sky by hue",
+        "Rooms with many lamps get a smaller point-light shader that compiles faster; battery-saver quality skips volumetric clouds and frosted-glass transmission in the realistic look",
+        "Invalid pixel values in post-processing no longer spread into black patches",
+      ],
+    },
+  },
+  {
     version: '1.23.0',
     date: '2026-12-01',
     notes: {
