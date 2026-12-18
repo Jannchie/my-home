@@ -12,3 +12,5 @@ coverage
 Thumbs.db
 dist-promo
 .review-shots/
+.claude/worktrees/
+.claude/scheduled_tasks.lock
