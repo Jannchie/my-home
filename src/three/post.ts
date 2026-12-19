@@ -45,6 +45,7 @@ import { isAdditive } from './blend'
 import type { Stage } from './stage'
 import type { SkyGrade } from './sky'
 import { ADAPT_SETTLE, AdaptPass } from './adapt'
+import { PIXEL_OUTLINE, PixelPass, PixelUpShader, pixelGrid, pixelView } from './pixel'
 
 import { profiles, type LookId, type QualityProfile, type RenderQuality } from './graphics'
 export type { LookId } from './graphics'
@@ -844,126 +845,6 @@ const MangaShader = {
 }
 
 /**
- * 像素风一格的边长（CSS 像素）。像素风时 composer 按每格 2×2 个采样的分辨率渲染（不开多重采样），
- * Pixel 在每格的 4 个采样里挑一个代表色、量化到色阶，PixelUp 最后按整数格放大上屏
- */
-const PIXEL_CELL = 2.5
-/** 像素风的描边粗细倍数：线要盖住至少一个采样，挑色时才不会断 */
-const PIXEL_OUTLINE = 1.15
-
-/** OKLab 互转（输入输出都是 sRGB 编码的 0..1） */
-const OKLAB_GLSL = /* glsl */ `
-    vec3 srgbToLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-    vec3 linToSrgb(vec3 c) { c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
-    vec3 toOklab(vec3 srgb) {
-      vec3 c = srgbToLin(srgb);
-      vec3 lms = vec3(
-        0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b,
-        0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b,
-        0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
-      lms = pow(max(lms, 0.0), vec3(1.0 / 3.0));
-      return vec3(
-        0.2104542553 * lms.x + 0.7936177850 * lms.y - 0.0040720468 * lms.z,
-        1.9779984951 * lms.x - 2.4285922050 * lms.y + 0.4505937099 * lms.z,
-        0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.8086757660 * lms.z);
-    }
-    vec3 fromOklab(vec3 o) {
-      vec3 lms = vec3(
-        o.x + 0.3963377774 * o.y + 0.2158037573 * o.z,
-        o.x - 0.1055613458 * o.y - 0.0638541728 * o.z,
-        o.x - 0.0894841775 * o.y - 1.2914855480 * o.z);
-      lms = lms * lms * lms;
-      return linToSrgb(vec3(
-        4.0767416621 * lms.x - 3.3077115913 * lms.y + 0.2309699292 * lms.z,
-        -1.2684380046 * lms.x + 2.6097574011 * lms.y - 0.3413193965 * lms.z,
-        -0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.7076147010 * lms.z));
-    }`
-
-/**
- * 像素：每格 2×2 个采样里挑一个代表色，再在 OKLCh 里量化成色阶。
- * 挑色：有明显更暗的采样（描边、门缝）就用它，1 格宽的线不会断；否则取和其余采样色差总和最小的那个（中心点），
- * 是这一格占多数的颜色，不会挑到边缘上的过渡色。
- * 量化：亮度分 uLevels 档（交界处用 4×4 Bayer 抖动一点，渐变的天色、墙面成一级一级的色带）；
- * 暗的档往冷（蓝紫）偏、亮的档往暖（黄）偏，像像素画的色阶；彩度按比例分档、色相分 36 格，近灰色收成纯灰。
- * 同一格的 4 个片元算出同一个颜色（PixelUp 只读每格左下角那个）
- */
-const PixelShader = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    uRes: { value: new THREE.Vector2(1, 1) },
-    uLevels: { value: 12 },
-  },
-  vertexShader: VERT,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform vec2 uRes;
-    uniform float uLevels;
-    varying vec2 vUv;
-    ${OKLAB_GLSL}
-    float bayer(ivec2 p) {
-      int i = (p.x & 3) + (p.y & 3) * 4;
-      float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-      return (m[i] + 0.5) / 16.0 - 0.5;
-    }
-    const float TAU = 6.2831853;
-    void main() {
-      ivec2 cell = ivec2(gl_FragCoord.xy) / 2;
-      ivec2 hi = ivec2(uRes) - 1;
-      vec3 lab[4];
-      for (int i = 0; i < 4; i++) lab[i] = toOklab(texelFetch(tDiffuse, min(cell * 2 + ivec2(i & 1, i >> 1), hi), 0).rgb);
-      int dk = 0;
-      float sumL = 0.0;
-      for (int i = 0; i < 4; i++) {
-        sumL += lab[i].x;
-        if (lab[i].x < lab[dk].x) dk = i;
-      }
-      int pick = 0;
-      if ((sumL - lab[dk].x) / 3.0 - lab[dk].x > 0.25) pick = dk;
-      else {
-        float best = 1e9;
-        for (int i = 0; i < 4; i++) {
-          float d = 0.0;
-          for (int j = 0; j < 4; j++) d += distance(lab[i], lab[j]);
-          if (d < best - 1e-5) { best = d; pick = i; }
-        }
-      }
-      vec3 c = lab[pick];
-      float dith = bayer(cell);
-      float L = clamp(floor(c.x * uLevels + 0.5 + dith * 0.14) / uLevels, 0.0, 1.0);
-      float C = length(c.yz);
-      float h = atan(c.z, c.y);
-      // 彩度：近灰色收成纯灰；其余按比例分档（每档约 1.35 倍，米色墙不会跳成橙色），暗部略提一点（暗色不发灰）
-      const float CSTEP = 0.3;
-      float Cq = C < 0.012 ? 0.0 : exp(floor(log(C) / CSTEP + 0.5) * CSTEP);
-      Cq *= 1.0 + 0.15 * smoothstep(0.55, 0.2, L);
-      float hq = floor(h / (TAU / 36.0) + 0.5) * (TAU / 36.0);
-      vec2 ab = vec2(cos(hq), sin(hq)) * Cq;
-      // 色阶的冷暖：暗档偏蓝紫、亮档偏黄（OKLab 的 -b 是蓝、+b 是黄）
-      ab += vec2(0.006, 0.02) * (L - 0.6);
-      gl_FragColor = vec4(clamp(fromOklab(vec3(L, ab)), 0.0, 1.0), 1.0);
-    }`,
-}
-
-/** 像素风上屏：每 uCell 个设备像素一格，读这一格在 composer 里的代表色（最近邻，不插值） */
-const PixelUpShader = {
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    uSrc: { value: new THREE.Vector2(1, 1) },
-    uCell: { value: 4 },
-  },
-  vertexShader: VERT,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform vec2 uSrc;
-    uniform float uCell;
-    varying vec2 vUv;
-    void main() {
-      ivec2 cell = ivec2(floor(gl_FragCoord.xy / uCell));
-      gl_FragColor = vec4(texelFetch(tDiffuse, min(cell * 2, ivec2(uSrc) - 1), 0).rgb, 1.0);
-    }`,
-}
-
-/**
  * CRT 显像管：屏幕弯曲（桶形）+ 圆角黑框、低分辨率的扫描线（亮的地方光束更粗）、RGB 荧光栅格、
  * 一点色差（红蓝错开）、扫描线之间透出的辉光、暗角。分辨率按 CSS 像素算（uScale），高清屏上格子不会变小
  */
@@ -1312,7 +1193,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     pigment: ShaderPass
     comic: ShaderPass
     manga: ShaderPass
-    pixel: ShaderPass
+    /** 像素风的挑色、量化（pixel.ts） */
+    pixel: PixelPass
     /** 像素风上屏（最近邻放大），排在最后 */
     pixelUp: ShaderPass
     crt: ShaderPass
@@ -1376,7 +1258,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       pigment: mk(PigmentShader),
       comic: mk(ComicShader),
       manga: mk(MangaShader),
-      pixel: mk(PixelShader),
+      pixel: new PixelPass(),
       pixelUp: mk(PixelUpShader),
       crt: mk(CrtShader),
       sketch: mk(SketchShader),
@@ -1394,6 +1276,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     passes.grade.uniforms.uAdapt = passes.adapt.result
     const p = passes
     // manga 紧跟 RenderPass（读线性的编码，不能先过 Base）；泛光后插在下标 1，漫画模式下不开
+    // 像素风：场景一画完就把深度拷给 PixelPass（重投影到上一帧用）
+    const scenePass = p.render
+    const drawScene = scenePass.render.bind(scenePass)
+    scenePass.render = (r, write, read, dt, mask) => {
+      drawScene(r, write, read, dt, mask)
+      p.pixel.captureDepth(r, read)
+    }
     // 像素：调色之后再挑色、量化（调色的雾感、暗角、色调不会把色阶又抹成渐变），上屏放大在最后
     for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.sketch, p.tiltH, p.tiltV, p.adapt, p.grade, p.pixel, p.crt, p.pixelUp, p.smaa, p.fxaa]) composer.addPass(ps)
     appliedKey = ''
@@ -1406,22 +1295,26 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
    * 不开多重采样（边缘不混出过渡色，由 Pixel 在 4 个采样里挑）
    */
   function sizeComposer() {
-    if (!composer) return
+    if (!composer || !passes) return
     const pr = renderer.getPixelRatio()
     const pix = current.stylize === 'pixel'
-    const cell = pix ? Math.max(2, Math.round(PIXEL_CELL * pr)) : 0
     const samples = pix || profile.fxaa ? 0 : 4
+    // 像素风要场景的深度图（重投影到上一帧，pixel.ts）
     for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
-      if (rt.samples === samples) continue
+      if (rt.samples === samples && !!rt.depthTexture === pix) continue
       rt.samples = samples
+      rt.depthTexture?.dispose()
+      rt.depthTexture = pix ? new THREE.DepthTexture(rt.width, rt.height) : null
       rt.dispose()
     }
-    pixelCell = cell
+    passes.pixel.reset()
     if (pix) {
-      const buf = renderer.getDrawingBufferSize(bufRes)
+      const grid = pixelGrid(pr, renderer.getDrawingBufferSize(bufRes))
+      pixelCell = grid.cell
       composer.setPixelRatio(1)
-      composer.setSize(Math.ceil(buf.x / cell) * 2, Math.ceil(buf.y / cell) * 2)
+      composer.setSize(grid.cols * 2, grid.rows * 2)
     } else {
+      pixelCell = 0
       const s = cssSize()
       composer.setPixelRatio(pr)
       composer.setSize(s.x, s.y)
@@ -1444,7 +1337,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     if (!passes) return
     const pr = targetRatio()
     const res = targetRes(new THREE.Vector2())
-    for (const ps of [passes.kuwahara, passes.pigment, passes.comic, passes.manga, passes.pixel, passes.crt, passes.sketch, passes.tiltH, passes.tiltV, passes.grade]) {
+    for (const ps of [passes.kuwahara, passes.pigment, passes.comic, passes.manga, passes.crt, passes.sketch, passes.tiltH, passes.tiltV, passes.grade]) {
       const u = ps.uniforms
       u.uRes?.value.copy(res)
       if (u.uScale) u.uScale.value = pr
@@ -1869,6 +1762,15 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     }
   }
 
+  const pixelBuf = new THREE.Vector2()
+  /** 像素风：四周多画一格、漫游时朝向按格吸附（pixel.ts pixelView）；不是像素风时照常画 */
+  function pixelFrame(draw: () => void) {
+    if (!passes || pixelCell <= 0) return draw()
+    const p = passes
+    const buf = renderer.getDrawingBufferSize(pixelBuf)
+    pixelView(camera, buf, pixelGrid(renderer.getPixelRatio(), buf), walking, p.pixelUp.uniforms.uShift.value, p.pixel.viewProj, draw)
+  }
+
   const hook = {
     render() {
       if (!composer)
@@ -1906,7 +1808,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       setReflectReuse(p.accum.frame > 0 && !sceneChanged)
       sceneChanged = false
       tick++
-      jittered(() => {
+      jittered(() => pixelFrame(() => {
         if (p.crease?.enabled) {
           setInk(p.crease.uniforms.uInk.value as THREE.Vector4, !!current.illust)
           updateCrease(p.crease, camera, p.ao?.normalTexture ?? null, p.ao?.depthTexture ?? null, targetRes(bufRes), creaseOf(current), targetRatio(), false, walking ? WALK_LINE_FOCUS : camera.position.distanceTo(focus), (current.outline ?? 1) > 0)
@@ -1956,7 +1858,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
         } finally {
           if (dust) scene.remove(dust)
         }
-      })
+      }))
     },
     resize(w: number, h: number) {
       if (!composer) return
