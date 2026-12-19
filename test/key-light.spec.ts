@@ -44,7 +44,7 @@ describe('构图光 composeSun', () => {
 
   it('月亮（地平线以下）不抬高', () => {
     expect(altOf(composeSun(dirOf(90, -10), view, 1, undefined, KEY_WINDOW).dir)).toBeCloseTo(-10, 3)
-    expect(KEY_ORBIT.minAlt).toBe(0)
+    expect(altOf(composeSun(dirOf(90, -10), view, 1, undefined, KEY_ORBIT).dir)).toBeCloseTo(-10, 3)
   })
 })
 

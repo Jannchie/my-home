@@ -36,7 +36,7 @@ import { CITIES, KEY_ORBIT, KEY_WINDOW, MONTH_DAYS, compassAxes, composeSun, sky
 import { setReflectInterval } from '../three/reflectFrame'
 import { CULL_MARGIN, CullCache, walkVisibility } from '../walkCull'
 import { furnitureRoom } from '../restyle'
-import { DEFAULT_KELVIN, DEFAULT_OUTDOOR, DEFAULT_POWER, DEFAULT_RANGE, IndoorLights, KELVIN_MAX, KELVIN_MIN, LIGHT_MODES, OUTDOOR_MAX, OUTDOOR_MIN, POWER_MAX, POWER_MIN, RANGE_MAX, RANGE_MIN, autoLevel, diningKey, isLampAsset, lightColor, lum, ceilingHidden, ownedLightKey, takeOverRoomLights, type LightMode } from '../three/lights'
+import { IndoorLights, KELVIN_MAX, KELVIN_MIN, LIGHT_MODES, OUTDOOR_MAX, OUTDOOR_MIN, POWER_MAX, POWER_MIN, RANGE_MAX, RANGE_MIN, autoLevel, diningKey, isLampAsset, lightColor, lum, ceilingHidden, ownedLightKey, takeOverRoomLights, type LightMode } from '../three/lights'
 import { disposeUnshared } from '../three/toon'
 import { isWallMounted, poseDoors } from '../three/kit'
 import { triCount } from '../three/geo'
@@ -147,6 +147,7 @@ import {
   setFloor,
   replacePlan,
   furnitureRev,
+  LIGHT_DEFAULTS,
   planRev,
   type FxMode,
   type SandboxFx,
@@ -788,7 +789,6 @@ function setHover(id: string | null) {
 // 灯光师的做法：观众该看的东西多给一点光。从镜头这边的左上方照过来，正面亮、侧面有明暗，脚下也亮一圈；
 // 夜里周围暗，给得多一点。切换选中时淡入淡出
 const HERO_K = 1.4
-const HERO_COLOR = new THREE.Color('#fff0dc')
 let heroK = 0
 let heroId: string | null = null
 const heroBox = new THREE.Box3()
@@ -800,7 +800,7 @@ function stepHero(dt: number, edited: boolean) {
   const U = lightMaskUniforms
   const sel = selection.value?.type === 'furniture' && !walking.value ? selection.value.id : null
   const o = sel ? objs.get(sel)?.obj : undefined
-  if (o && sel && (sel !== heroId || edited)) {
+  if (o && (sel !== heroId || edited)) {
     heroBox.setFromObject(o)
     if (!heroBox.isEmpty()) {
       heroBox.getBoundingSphere(heroSphere)
@@ -809,7 +809,7 @@ function stepHero(dt: number, edited: boolean) {
     heroId = sel
   }
   const goal = o ? HERO_K * (1 + (skyNow.value?.night ?? 0)) : 0
-  heroK = Math.abs(goal - heroK) < 0.004 ? goal : heroK + (goal - heroK) * (1 - Math.exp(-dt * 10))
+  heroK = Math.abs(goal - heroK) < 0.004 ? goal : THREE.MathUtils.damp(heroK, goal, 10, dt)
   if (heroK > 0) {
     // 镜头那边、偏左、从上往下 50° 左右
     heroView.copy(stage.camera.position).sub(heroSphere.center).setY(0)
@@ -819,7 +819,6 @@ function stepHero(dt: number, edited: boolean) {
     const d = heroView.multiplyScalar(0.55).addScaledVector(heroRight, -0.4).setY(0.8).normalize()
     U.lmHeroLight.value.set(d.x, d.y, d.z, heroK)
   } else U.lmHeroLight.value.w = 0
-  U.lmHeroColor.value.copy(HERO_COLOR)
   return heroK !== goal
 }
 
@@ -2165,7 +2164,7 @@ function dropReflections() {
 function syncFx() {
   // 体积光只在漫游时成立：鸟瞰时没有天花板，满屋都照得到太阳
   // 浮尘跟着体积光的开关走，但鸟瞰时也有（落在照得到太阳的房间里）
-  post.setFx({ ao: sandbox.fx.ao === 'auto' ? (walking.value || undefined) : fxOn(sandbox.fx.ao), volumetric: walking.value && sandbox.fx.volumetric, dust: sandbox.fx.volumetric, exposure: walking.value && sandbox.fx.exposure })
+  post.setFx({ ao: sandbox.fx.ao === 'auto' ? (walking.value || undefined) : fxOn(sandbox.fx.ao), volumetric: walking.value && sandbox.fx.volumetric, dust: sandbox.fx.volumetric, exposure: sandbox.fx.exposure })
   const refl = activeProfile().reflections && fxOn(sandbox.fx.reflect)
   if (!refl) dropReflections()
   else if (!floorRefl || !mirrors) {
@@ -3215,17 +3214,23 @@ function loop() {
     shadowDirty = true
     dirty = true
   }
-  // 构图光：镜头停稳后太阳缓缓转到新位置（约 0.6s），转动期间阴影每帧重画
+  // 构图光：镜头停稳后太阳缓缓转到新位置（约 0.6s）。只有太阳的阴影要重画（室内灯的立方体阴影不受影响），
+  // 和拖滑杆一样节流到 100ms 一次，转完补一次；云也等转完才重新烘
   // 漫游时目标只在换房间时变，边走边转
+  let sunShadow = false
   if (moved && !walker) lastCamMove = now
   else if (skyNow.value && now - lastCamMove > 350) {
     const goal = keyLightGoal(skyNow.value)
     if (sunDir.angleTo(goal) > 0.004) {
       sunDir.lerp(goal, 1 - Math.exp(-dt * 7)).normalize()
-      if (sunDir.angleTo(goal) < 0.004) sunDir.copy(goal)
+      const done = sunDir.angleTo(goal) < 0.004
+      if (done) sunDir.copy(goal)
       if (houseBox) fitSun(stage.sun, houseBox, sunDir)
-      animeSky.setSun(sunDir, skyNow.value.altitude, skyNow.value.night, skyNow.value.bg)
-      shadowDirty = true
+      animeSky.setSun(sunDir, skyNow.value.altitude, skyNow.value.night, skyNow.value.bg, done)
+      if (done || now - lastSunShadow > 100) {
+        sunShadow = true
+        lastSunShadow = now
+      }
       dirty = true
     }
   }
@@ -3308,7 +3313,7 @@ function loop() {
     floors.syncFades()
     // 场景变了：太阳和顶灯的阴影一起重画（唯一的入口）；顶灯换了一盏（lights.ts）时它自己标了要重画
     if (shadowDirty) lights.refreshShadows()
-    if (shadowDirty || lights.shadowPending()) stage.renderer.shadowMap.needsUpdate = true
+    if (shadowDirty || sunShadow || lights.shadowPending()) stage.renderer.shadowMap.needsUpdate = true
     stepReflections()
     if (animeSky.mesh.visible) animeSky.follow(stage.camera)
     // 要重画阴影的这一帧：剔除掉的东西临时放回来（three 画阴影贴图时按主镜头的层判断画不画，
@@ -3493,11 +3498,35 @@ let lastCamMove = 0
 function keyLightGoal(s: SkyState) {
   if (!sandbox.sunFollow || !controls) return sunGoalTmp.copy(s.lightDir)
   // 漫游：白天让阳光从所在房间的外窗照进来（没有外窗的房间、夜里照真实方位）
-  const win = walking.value ? (s.altitude > 0 ? post.roomWindow(stage.camera.position, viewTmp) : null) : viewTmp.copy(stage.camera.position).sub(controls.target)
+  const win = walking.value ? (s.altitude > 0 ? walkWindowOut() : null) : viewTmp.copy(stage.camera.position).sub(controls.target)
   if (!win) return sunGoalTmp.copy(s.lightDir)
   const r = composeSun(s.lightDir, win, sunSide, sunGoalTmp, walking.value ? KEY_WINDOW : KEY_ORBIT)
   sunSide = r.side
   return r.dir
+}
+/** walkWindowOut 的缓存：房间、户型版本（cullVersion）没变就不重算 */
+let walkWin: { key: string; out: THREE.Vector3 | null } = { key: '', out: null }
+/**
+ * 漫游所在房间最大的一扇外窗朝外的水平方向（世界坐标；平面图的 y 是 3D 的 z）。外窗 = 在外墙上，或者开向阳台；
+ * 窗挂在别的房间（阳台）的边上时，朝外是它的反方向。没有外窗的房间（走廊、卫生间）返回 null
+ */
+function walkWindowOut() {
+  if (!walker) return null
+  const raw = toRaw(plan.value)
+  const room = roomAt(raw, walker.pos, roomFloorArg(raw, walker.floor))
+  const key = `${cullVersion}|${room?.id ?? ''}`
+  if (key === walkWin.key) return walkWin.out
+  let best: { area: number; x: number; y: number } | null = null
+  if (room)
+    for (const i of openingInfos(raw)) {
+      if (i.o.kind !== 'window') continue
+      const area = i.width * (i.y1 - i.y0)
+      if (best && area <= best.area) continue
+      if (i.owner === room && (i.outer || i.sash)) best = { area, x: i.out.x, y: i.out.y }
+      else if (i.owner.kind === 'balcony' && pointInPolygon({ x: i.center.x + i.out.x * (i.wall / 2 + 15), y: i.center.y + i.out.y * (i.wall / 2 + 15) }, room.points)) best = { area, x: -i.out.x, y: -i.out.y }
+    }
+  walkWin = { key, out: best ? new THREE.Vector3(best.x, 0, best.y) : null }
+  return walkWin.out
 }
 /** 太阳方向变了、阴影贴图待重画（loop 里节流） */
 let sunMoved = false
@@ -3785,7 +3814,7 @@ if (import.meta.env.DEV) {
     enterWalk,
     exitWalk,
     resetView,
-    keyLight: () => ({ sun: sunDir.toArray(), real: skyNow.value?.lightDir.toArray(), win: post.roomWindow(stage.camera.position, new THREE.Vector3())?.toArray() ?? null }),
+    keyLight: () => ({ sun: sunDir.toArray(), real: skyNow.value?.lightDir.toArray(), win: walkWindowOut()?.toArray() ?? null }),
     /** 绕视角焦点把镜头水平转 deg 度（看构图光在各个方位的样子） */
     orbit(deg: number) {
       const off = stage.camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (deg * Math.PI) / 180)
@@ -4306,7 +4335,6 @@ function pickTab(id: Tab) {
 // ---------- 室内灯光：开关与色温 ----------
 
 /** 全局灯光设置（开关、色温、亮度、范围、室外光）恢复默认；房间、灯具单独设的开关不动 */
-const LIGHT_DEFAULTS = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR, sunFollow: true }
 const lightsAreDefault = computed(() => (Object.keys(LIGHT_DEFAULTS) as (keyof typeof LIGHT_DEFAULTS)[]).every((k) => sandbox[k] === LIGHT_DEFAULTS[k]))
 function resetLights() {
   Object.assign(sandbox, LIGHT_DEFAULTS)

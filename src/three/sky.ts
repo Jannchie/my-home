@@ -78,14 +78,13 @@ interface SkyKey {
   sky: string
   ground: string
   hemi: number
-  /** 太阳光：贴地平线 / 金色时刻里的颜色（白天统一是 SUN_DAY） */
-  sunLow: string
-  sunGold: string
   grade: SkyGrade
 }
 
 /** 白天的阳光 */
 const SUN_DAY = '#fff3df'
+/** 清晨、傍晚的阳光：贴着地平线 / 金色时刻里的颜色（按太阳在东边还是西边混合） */
+const SUN_LOW = { dawn: { low: '#ff9c86', gold: '#ffd0a8' }, dusk: { low: '#ff7a4a', gold: '#ffb070' } }
 
 /**
  * 关键状态（调色师按时段手调的几组参数，中间按太阳高度插值）：白天 / 金色时刻 / 蓝调时刻 / 夜晚。
@@ -94,23 +93,23 @@ const SUN_DAY = '#fff3df'
  */
 const KEYS: Record<'day' | 'dawn' | 'dusk' | 'blue' | 'night', SkyKey> = {
   day: {
-    bg: ['#fdfdfb', '#f1f3ef', '#e3e9e5'], sky: '#fff6e8', ground: '#e8dfd2', hemi: 1.5, sunLow: SUN_DAY, sunGold: SUN_DAY,
+    bg: ['#fdfdfb', '#f1f3ef', '#e3e9e5'], sky: '#fff6e8', ground: '#e8dfd2', hemi: 1.5,
     grade: { shadow: [-0.002, 0, 0.008], high: [0.004, 0.002, -0.003], saturation: 0 },
   },
   dawn: {
-    bg: ['#fdf7f4', '#f5e6e6', '#dcd6e8'], sky: '#f6e6ee', ground: '#dccfd2', hemi: 1.35, sunLow: '#ff9c86', sunGold: '#ffd0a8',
+    bg: ['#fdf7f4', '#f5e6e6', '#dcd6e8'], sky: '#f6e6ee', ground: '#dccfd2', hemi: 1.35,
     grade: { shadow: [-0.004, -0.002, 0.022], high: [0.014, 0.006, 0.002], saturation: 0.02 },
   },
   dusk: {
-    bg: ['#fff5ea', '#fbe3cf', '#ecc9b9'], sky: '#ffe4c8', ground: '#dcc4b2', hemi: 1.3, sunLow: '#ff7a4a', sunGold: '#ffb070',
+    bg: ['#fff5ea', '#fbe3cf', '#ecc9b9'], sky: '#ffe4c8', ground: '#dcc4b2', hemi: 1.3,
     grade: { shadow: [0.002, -0.008, 0.026], high: [0.02, 0.006, -0.016], saturation: 0.05 },
   },
   blue: {
-    bg: ['#d6d2e6', '#aeb0cf', '#7f88ad'], sky: '#9c9cc4', ground: '#5c5c74', hemi: 0.8, sunLow: '#ff7a4a', sunGold: '#ffb070',
+    bg: ['#d6d2e6', '#aeb0cf', '#7f88ad'], sky: '#9c9cc4', ground: '#5c5c74', hemi: 0.8,
     grade: { shadow: [-0.008, -0.004, 0.03], high: [0.01, 0.002, -0.004], saturation: -0.04 },
   },
   night: {
-    bg: ['#2d3a57', '#1f2840', '#141a2b'], sky: '#56669a', ground: '#262c40', hemi: 0.5, sunLow: '#ff7a4a', sunGold: '#ffb070',
+    bg: ['#2d3a57', '#1f2840', '#141a2b'], sky: '#56669a', ground: '#262c40', hemi: 0.5,
     grade: { shadow: [-0.014, -0.004, 0.034], high: [0.016, 0.005, -0.012], saturation: -0.03 },
   },
 }
@@ -131,14 +130,14 @@ const KEY_SIDE = 55 * RAD
 const KEY_KNEE = 38 * RAD
 const KEY_KNEE_K = 0.4
 
-/** 构图光的摆法：sideAngle = 偏离参考方向的水平角；minAlt / maxAlt = 太阳在地平线以上时的高度范围（弧度） */
+/** 构图光的摆法：sideAngle = 偏离参考方向的水平角；minAlt / maxAlt = 太阳在地平线以上时的高度范围（弧度，不填不限） */
 export interface KeyRig {
   sideAngle: number
-  minAlt: number
-  maxAlt: number
+  minAlt?: number
+  maxAlt?: number
 }
 /** 鸟瞰：参考方向是视线，从侧前方照 */
-export const KEY_ORBIT: KeyRig = { sideAngle: KEY_SIDE, minAlt: 0, maxAlt: Math.PI / 2 }
+export const KEY_ORBIT: KeyRig = { sideAngle: KEY_SIDE }
 /** 漫游：参考方向是当前房间外窗的朝外方向，阳光斜着从窗户照进来，光斑铺进房间深处（压低到 34° 以下） */
 export const KEY_WINDOW: KeyRig = { sideAngle: 30 * RAD, minAlt: 20 * RAD, maxAlt: 34 * RAD }
 
@@ -156,9 +155,9 @@ export function composeSun(dir: THREE.Vector3, view: THREE.Vector3, side: number
   if (Math.abs(cross) > 0.25) side = Math.sign(cross)
   const az = Math.atan2(view.x, view.z) + side * rig.sideAngle
   let alt = Math.atan2(dir.y, dLen)
-  if (alt > 0) alt = Math.max(rig.minAlt, alt)
+  if (alt > 0 && rig.minAlt) alt = Math.max(rig.minAlt, alt)
   if (alt > KEY_KNEE) alt = KEY_KNEE + (alt - KEY_KNEE) * KEY_KNEE_K
-  alt = Math.min(rig.maxAlt, alt)
+  if (rig.maxAlt) alt = Math.min(rig.maxAlt, alt)
   out.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt))
   return { dir: out, side }
 }
@@ -189,8 +188,8 @@ export function skyState(time: number, month: number, day: number, geo: Geo, nor
   if (sunUp) {
     const alt = Math.max(altitude, 2 * RAD) // 贴地时别让阴影拉到无限长
     lightDir = n.clone().multiplyScalar(Math.cos(bearing)).addScaledVector(e, Math.sin(bearing)).multiplyScalar(Math.cos(alt)).setY(Math.sin(alt)).normalize()
-    const low = mixHex(KEYS.dawn.sunLow, KEYS.dusk.sunLow, tDusk)
-    const gold = mixHex(KEYS.dawn.sunGold, KEYS.dusk.sunGold, tDusk)
+    const low = mixHex(SUN_LOW.dawn.low, SUN_LOW.dusk.low, tDusk)
+    const gold = mixHex(SUN_LOW.dawn.gold, SUN_LOW.dusk.gold, tDusk)
     lightColor = new THREE.Color(mixHex(mixHex(low, gold, smooth(-2, 4, h)), SUN_DAY, smooth(4, 28, h)))
     lightIntensity = 2.0 * smooth(-3, 12, h)
   } else {

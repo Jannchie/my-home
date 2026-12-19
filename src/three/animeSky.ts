@@ -229,7 +229,8 @@ export class AnimeSky {
    * 太阳和时间：dir 指向太阳（世界）；altitude 太阳高度角（度）；night 入夜程度；
    * bg 是 sky.ts 的背景渐变（中心 / 中段 / 边缘），入夜时用它当夜空色
    */
-  setSun(dir: THREE.Vector3, altitude: number, night: number, bg: [string, string, string]) {
+  /** rebake = false：只换天空的 uniform，云先不重新烘（太阳还在转，转完再烘） */
+  setSun(dir: THREE.Vector3, altitude: number, night: number, bg: [string, string, string], rebake = true) {
     const u = this.mat.uniforms
     u.uSunDir.value.copy(dir)
     // 太阳 25° 以下开始有黄昏色，贴着地平线最浓
@@ -239,6 +240,7 @@ export class AnimeSky {
     u.uNightTop.value.set(bg[2])
     const golden = u.uGolden.value as number
     const b = this.baked
+    if (!rebake) return
     if (b.golden >= 0 && b.dir.dot(dir) > Math.cos(THREE.MathUtils.degToRad(1)) && Math.abs(b.golden - golden) < 0.02 && Math.abs(b.night - night) < 0.02) return
     b.dir.copy(dir)
     b.golden = golden

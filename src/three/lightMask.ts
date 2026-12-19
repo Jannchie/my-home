@@ -279,7 +279,8 @@ export const lightMaskUniforms = {
   lmHero: { value: new THREE.Vector4(0, 0, 0, 1) },
   /** 主角光：世界坐标里指向光源的方向, 强度（0 = 关） */
   lmHeroLight: { value: new THREE.Vector4(0, 1, 0, 0) },
-  lmHeroColor: { value: new THREE.Color(1, 1, 1) },
+  /** 主角光的颜色：偏暖的白 */
+  lmHeroColor: { value: new THREE.Color('#fff0dc') },
 }
 
 /**

@@ -49,6 +49,8 @@ const FX_KEY = 'my-home:fx'
 const LOOK_ADJ_KEY = 'my-home:look-adjust'
 // 画面增强的默认值（loadFx 在 sandbox 初始化时就会调用，常量要放在它前面）
 const FX_DEFAULT: SandboxFx = { ao: 'auto', reflect: 'walk', volumetric: true, exposure: true }
+/** 全局灯光设置的默认值（「恢复默认」也用它） */
+export const LIGHT_DEFAULTS = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR, sunFollow: true }
 const isFxMode = (v: unknown): v is FxMode => v === 'off' || v === 'walk' || v === 'always'
 
 /** 校验并补全旧版本数据（早期没有 fixtures / furniture） */
@@ -398,8 +400,8 @@ watch(
  * 室内灯光的全局设置：lightMode 自动（按太阳高度渐亮渐灭）/ 开 / 关，lightK 色温（K），lightPower 亮度（%），lightOutdoor 室外光（%），sunFollow 构图光（鸟瞰时太阳跟着视角，漫游时从所在房间的窗户照进来）。单独存一个键，不进户型数据；
  * 单个房间、单个灯具的开关和色温覆盖存在户型里（Room.light / lightK、Furniture.light）。
  */
-function loadLights(): { lightMode: LightMode; lightK: number; lightPower: number; lightRange: number; lightOutdoor: number; sunFollow: boolean } {
-  const d = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR, sunFollow: true }
+function loadLights(): typeof LIGHT_DEFAULTS {
+  const d = { ...LIGHT_DEFAULTS }
   try {
     const raw = JSON.parse(localStorage.getItem(LIGHTS_KEY) || 'null')
     if (raw && typeof raw === 'object') {

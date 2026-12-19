@@ -39,12 +39,12 @@ import { createFog, updateFog } from './fog'
 import { LUT_SIZE, lutTexture } from './lut'
 import { outlineUniforms } from './toon'
 import { animeUniforms, MAX_WIN } from './anime'
-import { LM_OUTDOOR, currentLightMask, lightMaskUniforms, maskAt } from './lightMask'
+import { currentLightMask, lightMaskUniforms, maskAt } from './lightMask'
 import { HASH_NOISE } from './glslNoise'
 import { isAdditive } from './blend'
 import type { Stage } from './stage'
 import type { SkyGrade } from './sky'
-import { AdaptPass } from './adapt'
+import { ADAPT_SETTLE, AdaptPass } from './adapt'
 
 import { profiles, type LookId, type QualityProfile, type RenderQuality } from './graphics'
 export type { LookId } from './graphics'
@@ -151,6 +151,11 @@ export interface LookDef {
    * 线性转 sRGB 之前做色调映射（写实：高光柔和地压下来，不再一片死白）。true = Khronos PBR Neutral（保色）
    */
   tone?: boolean
+  /**
+   * 时段调色（sky.ts 的关键状态：清晨粉紫、傍晚橙紫、夜里冷暗暖亮）叠多少，默认 1。
+   * 带色调映射的（写实、手办）暗部本来就更深，推一半就够，再多家具、衣物会被染紫；读编码的（漫画）不加
+   */
+  skyGrade?: number
   /**
    * 大气雾（fog.ts）：密度（每米）、高度衰减（cm）、朝太阳那一侧带多少阳光色、最浓到多少。
    * 起雾的距离按镜头定：漫游时在房间尺度之外（屋里不起雾），鸟瞰时从视角焦点附近开始
@@ -345,6 +350,7 @@ const DEFAULT_BG: [string, string, string] = ['#fdfdfb', '#f1f3ef', '#e3e9e5']
 /** 自动曝光的目标（显示空间的平均亮度，测光时亮处封顶，见 adapt.ts）、夜里目标压低的比例 */
 const ADAPT_KEY = 0.46
 const ADAPT_NIGHT = 0.25
+const tintTmp = new THREE.Vector3()
 const NO_SKY_GRADE: SkyGrade = { shadow: [0, 0, 0], high: [0, 0, 0], saturation: 0 }
 
 /** 调整里打开移轴、预设本身没有时用的参数 */
@@ -398,6 +404,7 @@ export const LOOKS: LookDef[] = [
     id: 'real',
     label: '写实',
     desc: 'PBR 材质、柔和的明暗与反光，接近照片',
+    skyGrade: 0.5,
     material: 'real',
     ao: true,
     tone: true,
@@ -416,6 +423,7 @@ export const LOOKS: LookDef[] = [
     id: 'figure',
     label: '手办',
     desc: '柔和的漆面与透光感，像桌上的手办、粘土模型',
+    skyGrade: 0.5,
     material: 'real',
     figure: true,
     rim: 0.6,
@@ -454,6 +462,7 @@ export const LOOKS: LookDef[] = [
     id: 'manga',
     label: '漫画',
     desc: '按固有色和明暗分档，细网点加转折线',
+    skyGrade: 0,
     stylize: 'manga',
     material: 'none',
     manga: { cell: 4.5, crease: true, tone: 'dot' },
@@ -1029,11 +1038,9 @@ const GradeShader = {
     uSCurve: { value: 0 },
     /** 过曝处保色相（黑白漫画读的是编码，不开） */
     uShoulder: { value: 0 },
-    /** 自动曝光（adapt.ts）：适应到的 log2 平均亮度（1×1）；开的程度、目标亮度、跟随的比例、增益的上下限 */
+    /** 自动曝光（adapt.ts）：测光那一遍写的 1×1（g = 增益）、开的程度 */
     uAdapt: { value: null as THREE.Texture | null },
     uAdaptOn: { value: 0 },
-    // 压暗最多一成（夜里开着灯的屋子不该被调成白天），提亮最多 1.8 倍
-    uAdaptK: { value: new THREE.Vector4(0.46, 0.6, 0.9, 1.8) },
   },
   vertexShader: VERT,
   fragmentShader: /* glsl */ `
@@ -1042,7 +1049,6 @@ const GradeShader = {
     uniform float uLutMix, uSCurve, uShoulder;
     uniform sampler2D uAdapt;
     uniform float uAdaptOn;
-    uniform vec4 uAdaptK;
     uniform vec2 uRes;
     uniform float uDetail, uScale, uExposure, uContrast, uSaturation, uFade, uMono, uSepia, uHaze, uVignette, uCA, uPaper, uGrain;
     uniform vec3 uGain, uShadowTint, uHighTint, uFadeColor, uHazeColor, uVigColor;
@@ -1069,11 +1075,8 @@ const GradeShader = {
         c += uDetail * clamp(detail, -0.045, 0.045) * (1.0-smoothstep(0.09,0.32,edge));
       }
       c *= uExposure;
-      // 自动曝光：平均亮度比目标暗就提、亮就压，只跟一部分（uAdaptK.y），屋里还是比窗外暗一些
-      if (uAdaptOn > 0.0) {
-        float al = exp2(texture2D(uAdapt, vec2(0.5)).r);
-        c *= mix(1.0, clamp(pow(uAdaptK.x / max(al, 1e-3), uAdaptK.y), uAdaptK.z, uAdaptK.w), uAdaptOn);
-      }
+      // 自动曝光：平均亮度比目标暗就提、亮就压（增益在 adapt.ts 里算好）
+      if (uAdaptOn > 0.0) c *= mix(1.0, texture2D(uAdapt, vec2(0.5)).g, uAdaptOn);
       if (uSCurve > 0.5 && uContrast > 1.0) {
         // 直线的对比（绕 0.5 拉开）两头都会剪切：亮部顶成死白、暗部压成死黑。换成 S 曲线（smoothstep，中点斜率 1.5）
         // 按比例混进来，中点的斜率还是 uContrast，两头贴着 0 和 1 收住；超过 1.5 的那一点再按直线补
@@ -1167,8 +1170,8 @@ export interface Post {
   /** 切换画面效果（预设 id，或 resolveLook 合好的完整参数）；什么都不做的效果且不在夜里时拆掉 composer */
   setLook: (look: string | LookDef) => void
   /** 时间光照给的天色与入夜程度（见 sky.ts） */
-  /** grade：这个时段的调色（sky.ts 的关键状态插值出来的），不给 = 不加 */
-  setSky: (bg: [string, string, string], night: number, grade?: SkyGrade) => void
+  /** grade：这个时段的调色（sky.ts 的关键状态插值出来的） */
+  setSky: (bg: [string, string, string], night: number, grade: SkyGrade) => void
   /**
    * 在后台编译某个效果要用的着色器（场景材质按这个效果换好之后的样子、后处理各遍），编好后 resolve。
    * 第一次画某个效果时 three 要同步等着色器链接完（M1 上一个效果能卡几百毫秒）；先用它编好再画就不卡。
@@ -1184,12 +1187,10 @@ export interface Post {
    * 画面增强（省电画质都不开）：环境光遮蔽、体积光（漫游时的光柱，借遮蔽那一遍的深度图）、浮尘（漫游、鸟瞰都有；漫游时才飘）。
    * 开不开由沙盘按模式决定
    */
-  /** exposure：自动曝光（漫游时才开，调用方按是否在漫游给） */
+  /** exposure：自动曝光的开关（只在漫游时起作用，见 setWalking） */
   setFx: (fx: { ao: boolean | undefined; volumetric: boolean; dust: boolean; exposure: boolean }) => void
   /** 鸟瞰时浮尘围绕的焦点（轨道控制的 target，传引用，跟着变） */
   setFocus: (v: THREE.Vector3) => void
-  /** p 所在房间最大的一扇外窗朝外的水平方向（漫游时的构图光：阳光从这扇窗照进来）；不在房间里、房间没有外窗时 null */
-  roomWindow: (p: THREE.Vector3, out: THREE.Vector3) => THREE.Vector3 | null
   /** 漫游中（后处理描线的远近淡出按人眼的距离算） */
   setWalking: (on: boolean) => void
   /**
@@ -1350,7 +1351,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   function apply() {
     if (!passes || !composer) return
     const look = current
-    const key = lookKey(look) + '|' + sky.bg.join() + '|' + sky.night.toFixed(3) + '|' + quality + '|' + fx.ao + '|' + fx.volumetric
+    const key = lookKey(look) + '|' + sky.bg.join() + '|' + sky.night.toFixed(3) + '|' + sky.grade.shadow.join() + sky.grade.high.join() + '|' + quality + '|' + fx.ao + '|' + fx.volumetric
     if (key === appliedKey) return
     appliedKey = key
     const p = passes
@@ -1448,14 +1449,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     u.uShoulder.value = manga ? 0 : 1
     u.uDetail.value = !profile.detail || look.stylize || look.tilt || look.crt ? 0 : look.tone ? 0.48 : 0.32
     u.uContrast.value = g.contrast
-    // 时段调色（调色师按时段调的分离色调，sky.ts 的关键状态）：清晨偏粉紫、傍晚暗部推紫亮部推橙、夜里暗部冷蓝灯下暖，单色的效果不加。
-    // 带色调映射的（写实、手办）暗部本来就更深，推一半就够，再多家具、衣物会被染紫
-    const tk = manga || g.mono > 0 || g.sepia > 0 ? 0 : look.tone ? 0.5 : 1
+    // 时段调色（调色师按时段调的分离色调，sky.ts 的关键状态）叠在效果自己的调色上，叠多少看效果（LookDef.skyGrade）
+    const tk = look.skyGrade ?? 1
     const sg = sky.grade
     u.uSaturation.value = g.saturation * (1 + tk * sg.saturation)
     u.uGain.value.set(g.gain)
-    u.uShadowTint.value.set(g.shadowTint[0] + tk * sg.shadow[0], g.shadowTint[1] + tk * sg.shadow[1], g.shadowTint[2] + tk * sg.shadow[2])
-    u.uHighTint.value.set(g.highTint[0] + tk * sg.high[0], g.highTint[1] + tk * sg.high[1], g.highTint[2] + tk * sg.high[2])
+    u.uShadowTint.value.set(...g.shadowTint).addScaledVector(tintTmp.set(...sg.shadow), tk)
+    u.uHighTint.value.set(...g.highTint).addScaledVector(tintTmp.set(...sg.high), tk)
     u.uFade.value = g.fade
     u.uFadeColor.value.set(g.fadeColor)
     u.uMono.value = g.mono
@@ -1622,8 +1622,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   const winBox = new THREE.Box3()
   const winC = new THREE.Vector3()
   const winS = new THREE.Vector3()
-  /** 场景里的窗（户型重建才重算） */
-  function windowList() {
+  function updateWindows() {
     const list = glassList()
     const m = currentLightMask()
     if (winVersion !== sceneVersion || wins.length === 0) {
@@ -1648,10 +1647,6 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
         wins.push({ c: winC.clone(), alongX, hu, hv, a: side(30), b: side(-30) })
       }
     }
-    return wins
-  }
-  function updateWindows() {
-    const wins = windowList()
     const cam = camera.position
     const near = wins.slice().sort((p, q) => p.c.distanceToSquared(cam) - q.c.distanceToSquared(cam)).slice(0, MAX_WIN)
     const A = animeUniforms.uWinA.value
@@ -1685,14 +1680,15 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
    */
   let walking = false
   /**
-   * 自动曝光（adapt.ts）：测光那一遍在鸟瞰时也跑（几张很小的图），进漫游时眼睛从鸟瞰的亮度慢慢适应到屋里；
-   * adaptMix 是开的程度（进出漫游时渐变），镜头动过之后再接着画 ADAPT_SETTLE 毫秒，让适应走完
+   * 自动曝光（adapt.ts）：漫游、开关开着、画质支持、效果输出的是颜色（漫画读的是编码）时才开。
+   * adaptMix 是开的程度（进出漫游时约半秒渐变）；画面亮度可能变了（镜头动、天色、亮灯、换效果）之后，
+   * 接着画 ADAPT_SETTLE 毫秒让适应走完（kickAdapt）
    */
   let adaptMix = 0
   let adaptLast = 0
   let adaptUntil = 0
-  const ADAPT_SETTLE = 3000
-  const adaptGoal = () => (profile.exposure && fx.exposure && current.stylize !== 'manga' ? 1 : 0)
+  const adaptGoal = () => (walking && fx.exposure && profile.exposure && current.stylize !== 'manga' ? 1 : 0)
+  const kickAdapt = () => (adaptUntil = performance.now() + ADAPT_SETTLE)
   /** 动着的角色（setMovers）；投影成屏幕矩形交给累积那一遍 */
   let movers: THREE.Box3[] = []
   const moverPt = new THREE.Vector3()
@@ -1772,20 +1768,20 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       const now = performance.now()
       if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) {
         p.accum.frame = 0
-        adaptUntil = now + ADAPT_SETTLE
+        kickAdapt()
       }
-      // 自动曝光：画质、效果不支持时整遍跳过；进出漫游时开的程度约半秒渐变过去
-      p.adapt.enabled = profile.exposure && current.stylize !== 'manga'
-      if (!p.adapt.enabled) p.adapt.pause()
+      // 自动曝光：开的程度渐变；完全关着时测光那一遍跳过，再开时直接取当时的亮度
       const goal = adaptGoal()
       const adt = adaptLast ? Math.min(0.1, (now - adaptLast) / 1000) : 0
       adaptLast = now
-      if (goal !== adaptMix) adaptUntil = now + ADAPT_SETTLE
+      if (goal !== adaptMix) kickAdapt()
       adaptMix = goal > adaptMix ? Math.min(goal, adaptMix + adt * 2) : Math.max(goal, adaptMix - adt * 2)
-      const gu = p.grade.uniforms
-      gu.uAdaptOn.value = p.adapt.enabled ? adaptMix : 0
+      p.adapt.enabled = adaptMix > 0
+      if (!p.adapt.enabled) p.adapt.reset = true
+      p.adapt.dt = adt
       // 夜里目标压低：屋里提亮，但夜还是夜
-      gu.uAdaptK.value.x = ADAPT_KEY * (1 - ADAPT_NIGHT * sky.night)
+      p.adapt.key = ADAPT_KEY * (1 - ADAPT_NIGHT * sky.night)
+      p.grade.uniforms.uAdaptOn.value = adaptMix
       lastView.copy(camera.matrixWorld)
       lastProj.copy(camera.projectionMatrix)
       p.accum.enabled = accumOn()
@@ -1868,10 +1864,12 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   return {
     setLook(look) {
       current = typeof look === 'string' ? resolveLook(look) : look
+      kickAdapt()
       update()
     },
-    setSky(bg, night, grade = NO_SKY_GRADE) {
+    setSky(bg, night, grade) {
       sky = { bg, night, grade }
+      kickAdapt()
       syncFogColor()
       update()
     },
@@ -1916,32 +1914,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     setIndoor(color, level) {
       windowGlow.copy(WINDOW_GLOW).lerp(color, 0.6)
       indoor = level
+      kickAdapt()
     },
     setWalking(on) {
       walking = on
     },
     setFocus(v) {
       focus = v
-    },
-    roomWindow(pos, out) {
-      const m = currentLightMask()
-      if (!m) return null
-      const fy = lightMaskUniforms.lmFloorY.value
-      let f = 0
-      for (let k = 1; k < m.floors; k++) if (pos.y >= fy[k] - 2) f = k
-      const room = maskAt(m, f, { x: pos.x, y: pos.z }).id
-      if (room <= LM_OUTDOOR) return null
-      let best: (typeof wins)[number] | null = null
-      for (const w of windowList()) {
-        // 一侧是这个房间、另一侧是户外（阳台也编号成别的房间，算外窗；墙里的不算）
-        const other = w.a === room ? w.b : w.b === room ? w.a : -1
-        if (other < LM_OUTDOOR || other === room) continue
-        if (!best || w.hu * w.hv > best.hu * best.hv) best = w
-      }
-      if (!best) return null
-      // a 是 +30cm 那一侧：房间在 a 侧时窗外朝负方向
-      const s = best.a === room ? -1 : 1
-      return out.set(best.alongX ? s : 0, 0, best.alongX ? 0 : s)
     },
     setFx(v) {
       if (v.ao === fx.ao && v.volumetric === fx.volumetric && v.dust === fx.dust && v.exposure === fx.exposure) return
