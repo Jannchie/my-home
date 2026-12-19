@@ -474,7 +474,10 @@ export const LOOKS: LookDef[] = [
     label: '像素',
     desc: '降低分辨率、限制色阶，像老游戏',
     stylize: 'pixel',
-    grade: { saturation: 1.12, contrast: 1.04 },
+    // 光照沿用「动画」的赛璐璐：冷暖分明的天光、间接光提亮室内（不开的话室内的家具压成一片近黑，量化后更明显）
+    lighting: { hemi: 1, sun: 1, up: '#f0e2cf', down: '#cdc8dc', tint: 0.35, sunColor: '#ffcb94', sunTint: 0.35 },
+    gi: 1,
+    grade: { saturation: 0.96, contrast: 1.03 },
   },
 ]
 
@@ -840,53 +843,123 @@ const MangaShader = {
     }`,
 }
 
-/** 像素：按格子取 4 点平均（下采样），再用 4×4 Bayer 抖动量化色阶 */
+/**
+ * 像素风一格的边长（CSS 像素）。像素风时 composer 按每格 2×2 个采样的分辨率渲染（不开多重采样），
+ * Pixel 在每格的 4 个采样里挑一个代表色、量化到色阶，PixelUp 最后按整数格放大上屏
+ */
+const PIXEL_CELL = 2.5
+/** 像素风的描边粗细倍数：线要盖住至少一个采样，挑色时才不会断 */
+const PIXEL_OUTLINE = 1.15
+
+/** OKLab 互转（输入输出都是 sRGB 编码的 0..1） */
+const OKLAB_GLSL = /* glsl */ `
+    vec3 srgbToLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+    vec3 linToSrgb(vec3 c) { c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+    vec3 toOklab(vec3 srgb) {
+      vec3 c = srgbToLin(srgb);
+      vec3 lms = vec3(
+        0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b,
+        0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b,
+        0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+      lms = pow(max(lms, 0.0), vec3(1.0 / 3.0));
+      return vec3(
+        0.2104542553 * lms.x + 0.7936177850 * lms.y - 0.0040720468 * lms.z,
+        1.9779984951 * lms.x - 2.4285922050 * lms.y + 0.4505937099 * lms.z,
+        0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.8086757660 * lms.z);
+    }
+    vec3 fromOklab(vec3 o) {
+      vec3 lms = vec3(
+        o.x + 0.3963377774 * o.y + 0.2158037573 * o.z,
+        o.x - 0.1055613458 * o.y - 0.0638541728 * o.z,
+        o.x - 0.0894841775 * o.y - 1.2914855480 * o.z);
+      lms = lms * lms * lms;
+      return linToSrgb(vec3(
+        4.0767416621 * lms.x - 3.3077115913 * lms.y + 0.2309699292 * lms.z,
+        -1.2684380046 * lms.x + 2.6097574011 * lms.y - 0.3413193965 * lms.z,
+        -0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.7076147010 * lms.z));
+    }`
+
+/**
+ * 像素：每格 2×2 个采样里挑一个代表色，再在 OKLCh 里量化成色阶。
+ * 挑色：有明显更暗的采样（描边、门缝）就用它，1 格宽的线不会断；否则取和其余采样色差总和最小的那个（中心点），
+ * 是这一格占多数的颜色，不会挑到边缘上的过渡色。
+ * 量化：亮度分 uLevels 档（交界处用 4×4 Bayer 抖动一点，渐变的天色、墙面成一级一级的色带）；
+ * 暗的档往冷（蓝紫）偏、亮的档往暖（黄）偏，像像素画的色阶；彩度按比例分档、色相分 36 格，近灰色收成纯灰。
+ * 同一格的 4 个片元算出同一个颜色（PixelUp 只读每格左下角那个）
+ */
 const PixelShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     uRes: { value: new THREE.Vector2(1, 1) },
-    uPx: { value: 4 },
-    uLevels: { value: 20 },
+    uLevels: { value: 12 },
   },
   vertexShader: VERT,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform vec2 uRes;
-    uniform float uPx, uLevels;
+    uniform float uLevels;
     varying vec2 vUv;
-    float bayer(vec2 p) {
-      vec2 q = mod(p, 4.0);
-      int i = int(q.x) + int(q.y) * 4;
-      float m[16];
-      m[0] = 0.0; m[1] = 8.0; m[2] = 2.0; m[3] = 10.0;
-      m[4] = 12.0; m[5] = 4.0; m[6] = 14.0; m[7] = 6.0;
-      m[8] = 3.0; m[9] = 11.0; m[10] = 1.0; m[11] = 9.0;
-      m[12] = 15.0; m[13] = 7.0; m[14] = 13.0; m[15] = 5.0;
-      for (int k = 0; k < 16; k++) if (k == i) return m[k] / 16.0 - 0.5;
-      return 0.0;
+    ${OKLAB_GLSL}
+    float bayer(ivec2 p) {
+      int i = (p.x & 3) + (p.y & 3) * 4;
+      float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+      return (m[i] + 0.5) / 16.0 - 0.5;
     }
-    float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    const float TAU = 6.2831853;
     void main() {
-      vec2 cell = floor(vUv * uRes / uPx);
-      vec2 c0 = (cell + 0.5) * uPx / uRes;
-      vec2 o = uPx * 0.3 / uRes;
-      // 取格子中心那一点（不平均：平均会把描边抹成灰色的糊边）；格子里有明显更暗的描边，就用描边色（1px 的线不会丢）
-      vec3 c = texture2D(tDiffuse, c0).rgb;
-      vec3 k[4];
-      k[0] = texture2D(tDiffuse, c0 + vec2(-o.x, -o.y)).rgb;
-      k[1] = texture2D(tDiffuse, c0 + vec2(o.x, -o.y)).rgb;
-      k[2] = texture2D(tDiffuse, c0 + vec2(-o.x, o.y)).rgb;
-      k[3] = texture2D(tDiffuse, c0 + vec2(o.x, o.y)).rgb;
-      for (int i = 0; i < 4; i++) if (luma(k[i]) < luma(c) - 0.28) c = k[i];
-      float n = uLevels - 1.0;
-      float d = bayer(cell) * 0.12;
-      vec3 q = floor(c * n + 0.5 + d) / n;
-      // 近灰色（背景渐变、白墙）按亮度整体量化，避免各通道分别取整后串出彩色色带
-      float l = dot(c, vec3(0.299, 0.587, 0.114));
-      float ql = floor(l * n + 0.5 + d) / n;
-      float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-      c = mix(c + (ql - l), q, smoothstep(0.03, 0.1, chroma));
-      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+      ivec2 cell = ivec2(gl_FragCoord.xy) / 2;
+      ivec2 hi = ivec2(uRes) - 1;
+      vec3 lab[4];
+      for (int i = 0; i < 4; i++) lab[i] = toOklab(texelFetch(tDiffuse, min(cell * 2 + ivec2(i & 1, i >> 1), hi), 0).rgb);
+      int dk = 0;
+      float sumL = 0.0;
+      for (int i = 0; i < 4; i++) {
+        sumL += lab[i].x;
+        if (lab[i].x < lab[dk].x) dk = i;
+      }
+      int pick = 0;
+      if ((sumL - lab[dk].x) / 3.0 - lab[dk].x > 0.25) pick = dk;
+      else {
+        float best = 1e9;
+        for (int i = 0; i < 4; i++) {
+          float d = 0.0;
+          for (int j = 0; j < 4; j++) d += distance(lab[i], lab[j]);
+          if (d < best - 1e-5) { best = d; pick = i; }
+        }
+      }
+      vec3 c = lab[pick];
+      float dith = bayer(cell);
+      float L = clamp(floor(c.x * uLevels + 0.5 + dith * 0.14) / uLevels, 0.0, 1.0);
+      float C = length(c.yz);
+      float h = atan(c.z, c.y);
+      // 彩度：近灰色收成纯灰；其余按比例分档（每档约 1.35 倍，米色墙不会跳成橙色），暗部略提一点（暗色不发灰）
+      const float CSTEP = 0.3;
+      float Cq = C < 0.012 ? 0.0 : exp(floor(log(C) / CSTEP + 0.5) * CSTEP);
+      Cq *= 1.0 + 0.15 * smoothstep(0.55, 0.2, L);
+      float hq = floor(h / (TAU / 36.0) + 0.5) * (TAU / 36.0);
+      vec2 ab = vec2(cos(hq), sin(hq)) * Cq;
+      // 色阶的冷暖：暗档偏蓝紫、亮档偏黄（OKLab 的 -b 是蓝、+b 是黄）
+      ab += vec2(0.006, 0.02) * (L - 0.6);
+      gl_FragColor = vec4(clamp(fromOklab(vec3(L, ab)), 0.0, 1.0), 1.0);
+    }`,
+}
+
+/** 像素风上屏：每 uCell 个设备像素一格，读这一格在 composer 里的代表色（最近邻，不插值） */
+const PixelUpShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    uSrc: { value: new THREE.Vector2(1, 1) },
+    uCell: { value: 4 },
+  },
+  vertexShader: VERT,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uSrc;
+    uniform float uCell;
+    varying vec2 vUv;
+    void main() {
+      ivec2 cell = ivec2(floor(gl_FragCoord.xy / uCell));
+      gl_FragColor = vec4(texelFetch(tDiffuse, min(cell * 2, ivec2(uSrc) - 1), 0).rgb, 1.0);
     }`,
 }
 
@@ -1240,6 +1313,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     comic: ShaderPass
     manga: ShaderPass
     pixel: ShaderPass
+    /** 像素风上屏（最近邻放大），排在最后 */
+    pixelUp: ShaderPass
     crt: ShaderPass
     sketch: ShaderPass
     tiltH: ShaderPass
@@ -1274,6 +1349,12 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
 
   const cssSize = () => renderer.getSize(new THREE.Vector2())
   const bufRes = new THREE.Vector2()
+  /** 像素风时一格多少设备像素（composer 按每格 2×2 采样渲染）；不是像素风时 0 */
+  let pixelCell = 0
+  /** composer 的缓冲尺寸（像素风时比画布小得多）：后处理里按分辨率算的东西都用它 */
+  const targetRes = (v: THREE.Vector2) => (composer ? v.set(composer.renderTarget1.width, composer.renderTarget1.height) : renderer.getDrawingBufferSize(v))
+  /** composer 缓冲里每个 CSS 像素有几个像素 */
+  const targetRatio = () => (pixelCell ? (2 * renderer.getPixelRatio()) / pixelCell : renderer.getPixelRatio())
 
   function build() {
     const pr = renderer.getPixelRatio()
@@ -1282,8 +1363,6 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     // 省电画质不开多重采样，末尾用 FXAA
     const rt = new THREE.WebGLRenderTarget(Math.max(1, s.x * pr), Math.max(1, s.y * pr), { type: THREE.HalfFloatType, samples: profile.fxaa ? 0 : 4 })
     composer = new EffectComposer(renderer, rt)
-    composer.setPixelRatio(pr)
-    composer.setSize(s.x, s.y)
     const mk = (sh: object) => new ShaderPass(sh)
     passes = {
       render: new RenderPass(scene, camera),
@@ -1298,6 +1377,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       comic: mk(ComicShader),
       manga: mk(MangaShader),
       pixel: mk(PixelShader),
+      pixelUp: mk(PixelUpShader),
       crt: mk(CrtShader),
       sketch: mk(SketchShader),
       tiltH: mk(TiltShader),
@@ -1314,8 +1394,38 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     passes.grade.uniforms.uAdapt = passes.adapt.result
     const p = passes
     // manga 紧跟 RenderPass（读线性的编码，不能先过 Base）；泛光后插在下标 1，漫画模式下不开
-    for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.pixel, p.sketch, p.tiltH, p.tiltV, p.adapt, p.grade, p.crt, p.smaa, p.fxaa]) composer.addPass(ps)
+    // 像素：调色之后再挑色、量化（调色的雾感、暗角、色调不会把色阶又抹成渐变），上屏放大在最后
+    for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.sketch, p.tiltH, p.tiltV, p.adapt, p.grade, p.pixel, p.crt, p.pixelUp, p.smaa, p.fxaa]) composer.addPass(ps)
     appliedKey = ''
+    pixelCell = -1
+    sizeComposer()
+  }
+
+  /**
+   * composer 的缓冲尺寸：平常和画布一样；像素风时每格 2×2 个采样（格子按整数个设备像素，放大后每格一样大），
+   * 不开多重采样（边缘不混出过渡色，由 Pixel 在 4 个采样里挑）
+   */
+  function sizeComposer() {
+    if (!composer) return
+    const pr = renderer.getPixelRatio()
+    const pix = current.stylize === 'pixel'
+    const cell = pix ? Math.max(2, Math.round(PIXEL_CELL * pr)) : 0
+    const samples = pix || profile.fxaa ? 0 : 4
+    for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+      if (rt.samples === samples) continue
+      rt.samples = samples
+      rt.dispose()
+    }
+    pixelCell = cell
+    if (pix) {
+      const buf = renderer.getDrawingBufferSize(bufRes)
+      composer.setPixelRatio(1)
+      composer.setSize(Math.ceil(buf.x / cell) * 2, Math.ceil(buf.y / cell) * 2)
+    } else {
+      const s = cssSize()
+      composer.setPixelRatio(pr)
+      composer.setSize(s.x, s.y)
+    }
     syncSize()
   }
 
@@ -1332,8 +1442,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   /** 各 pass 的分辨率与「CSS 像素」换算系数 */
   function syncSize() {
     if (!passes) return
-    const pr = renderer.getPixelRatio()
-    const res = renderer.getDrawingBufferSize(new THREE.Vector2())
+    const pr = targetRatio()
+    const res = targetRes(new THREE.Vector2())
     for (const ps of [passes.kuwahara, passes.pigment, passes.comic, passes.manga, passes.pixel, passes.crt, passes.sketch, passes.tiltH, passes.tiltV, passes.grade]) {
       const u = ps.uniforms
       u.uRes?.value.copy(res)
@@ -1341,7 +1451,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     }
     passes.fxaa.uniforms.resolution.value.set(1 / Math.max(1, res.x), 1 / Math.max(1, res.y))
     passes.kuwahara.uniforms.uStep.value = Math.max(1, pr * 0.9)
-    passes.pixel.uniforms.uPx.value = Math.round(4 * pr)
+    passes.pixelUp.uniforms.uSrc.value.copy(res)
+    passes.pixelUp.uniforms.uCell.value = Math.max(1, pixelCell)
     if (current.tilt) {
       passes.tiltH.uniforms.uMax.value = current.tilt.max * pr
       passes.tiltV.uniforms.uMax.value = current.tilt.max * pr
@@ -1391,7 +1502,11 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     if (p.vol) p.vol.enabled = vol
     if (p.fog) p.fog.enabled = fog
     if (p.crease) p.crease.enabled = crease
-    p.smaa.enabled = crease && !profile.fxaa
+    // 像素风要硬边：两种抗锯齿都不开
+    const pix = look.stylize === 'pixel'
+    p.smaa.enabled = crease && !profile.fxaa && !pix
+    p.fxaa.enabled = profile.fxaa && !pix
+    if (pix !== pixelCell > 0) sizeComposer()
     if (bloom && !p.bloom) {
       // 用到才建（mip 链占显存）；排在遮蔽、体积光后面
       const s = cssSize()
@@ -1428,7 +1543,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       um.uCrease.value = look.manga.crease ? 1 : 0
       um.uTone.value = { dot: 0, line: 1, ink: 2 }[look.manga.tone]
     }
-    p.pixel.enabled = look.stylize === 'pixel'
+    p.pixel.enabled = p.pixelUp.enabled = pix
     p.crt.enabled = !!look.crt
     p.sketch.enabled = look.stylize === 'sketch'
     p.tiltH.enabled = p.tiltV.enabled = !!look.tilt
@@ -1794,7 +1909,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       jittered(() => {
         if (p.crease?.enabled) {
           setInk(p.crease.uniforms.uInk.value as THREE.Vector4, !!current.illust)
-          updateCrease(p.crease, camera, p.ao?.normalTexture ?? null, p.ao?.depthTexture ?? null, renderer.getDrawingBufferSize(bufRes), creaseOf(current), renderer.getPixelRatio(), false, walking ? WALK_LINE_FOCUS : camera.position.distanceTo(focus), (current.outline ?? 1) > 0)
+          updateCrease(p.crease, camera, p.ao?.normalTexture ?? null, p.ao?.depthTexture ?? null, targetRes(bufRes), creaseOf(current), targetRatio(), false, walking ? WALK_LINE_FOCUS : camera.position.distanceTo(focus), (current.outline ?? 1) > 0)
         }
         const shafts = VOL_STRENGTH * (current.shafts ?? 1) * (1 - sky.night)
         if (p.ao?.enabled) updateAOSun(p.ao, camera, stage.sun, AO_SUN_FADE * (1 - sky.night) * sunShare(stage.sun, stage.hemi, indoor))
@@ -1814,7 +1929,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
           profile.dust &&
           current.stylize !== 'manga' &&
           !!(dust ??= createDust()) &&
-          updateDust(dust, camera, stage.sun, stage.hemi, renderer.getDrawingBufferSize(bufRes).y, dustTime, DUST_STRENGTH * (current.shafts ?? 1) * (1 - sky.night) * (walk ? 1 : DUST_ORBIT), walk ? camera.position : focus, walk ? DUST_BOX_WALK : DUST_BOX_ORBIT)
+          updateDust(dust, camera, stage.sun, stage.hemi, targetRes(bufRes).y, dustTime, DUST_STRENGTH * (current.shafts ?? 1) * (1 - sky.night) * (walk ? 1 : DUST_ORBIT), walk ? camera.position : focus, walk ? DUST_BOX_WALK : DUST_BOX_ORBIT)
         if (dustOn) scene.add(dust!)
         try {
           renderPatched(() => {
@@ -1845,15 +1960,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     },
     resize(w: number, h: number) {
       if (!composer) return
-      composer.setPixelRatio(renderer.getPixelRatio())
-      composer.setSize(w, h)
-      syncSize()
+      sizeComposer()
     },
   }
 
   /** 按当前效果与天色决定走不走 composer；keep 为真时不拆（生成缩略图途中） */
   function update(keep = false) {
-    stage.outlineScale = current.outline ?? 1
+    stage.outlineScale = (current.outline ?? 1) * (current.stylize === 'pixel' ? PIXEL_OUTLINE : 1)
     const need = !plainLook(current, profile) || sky.night > 0.02 || profile.fxaa || (!!profile.ao && !!fx.ao) || (profile.volumetric && fx.volumetric) || (profile.dust && fx.dust)
     if (need && !composer) build()
     if (!need && !keep) teardown()
