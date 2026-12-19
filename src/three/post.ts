@@ -39,7 +39,7 @@ import { createFog, updateFog } from './fog'
 import { LUT_SIZE, lutTexture } from './lut'
 import { outlineUniforms } from './toon'
 import { animeUniforms, MAX_WIN } from './anime'
-import { currentLightMask, lightMaskUniforms, maskAt } from './lightMask'
+import { LM_OUTDOOR, currentLightMask, lightMaskUniforms, maskAt } from './lightMask'
 import { HASH_NOISE } from './glslNoise'
 import { isAdditive } from './blend'
 import type { Stage } from './stage'
@@ -1167,6 +1167,8 @@ export interface Post {
   setFx: (fx: { ao: boolean | undefined; volumetric: boolean; dust: boolean }) => void
   /** 鸟瞰时浮尘围绕的焦点（轨道控制的 target，传引用，跟着变） */
   setFocus: (v: THREE.Vector3) => void
+  /** p 所在房间最大的一扇外窗朝外的水平方向（漫游时的构图光：阳光从这扇窗照进来）；不在房间里、房间没有外窗时 null */
+  roomWindow: (p: THREE.Vector3, out: THREE.Vector3) => THREE.Vector3 | null
   /** 漫游中（后处理描线的远近淡出按人眼的距离算） */
   setWalking: (on: boolean) => void
   /**
@@ -1422,8 +1424,11 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     u.uContrast.value = g.contrast
     u.uSaturation.value = g.saturation
     u.uGain.value.set(g.gain)
-    u.uShadowTint.value.set(...g.shadowTint)
-    u.uHighTint.value.set(...g.highTint)
+    // 夜景的分离色调（调色师的做法）：暗部推向夜色的冷蓝、亮部（灯光照着的地方）推暖，灯下和角落的冷暖拉得开；单色的效果不加
+    // 带色调映射的（写实、手办）暗部本来就更深，推一半就够，再多家具、衣物会被染紫
+    const split = manga || g.mono > 0 || g.sepia > 0 ? 0 : sky.night * (look.tone ? 0.5 : 1)
+    u.uShadowTint.value.set(g.shadowTint[0] - 0.014 * split, g.shadowTint[1] - 0.004 * split, g.shadowTint[2] + 0.034 * split)
+    u.uHighTint.value.set(g.highTint[0] + 0.016 * split, g.highTint[1] + 0.005 * split, g.highTint[2] - 0.012 * split)
     u.uFade.value = g.fade
     u.uFadeColor.value.set(g.fadeColor)
     u.uMono.value = g.mono
@@ -1590,7 +1595,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   const winBox = new THREE.Box3()
   const winC = new THREE.Vector3()
   const winS = new THREE.Vector3()
-  function updateWindows() {
+  /** 场景里的窗（户型重建才重算） */
+  function windowList() {
     const list = glassList()
     const m = currentLightMask()
     if (winVersion !== sceneVersion || wins.length === 0) {
@@ -1615,6 +1621,10 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
         wins.push({ c: winC.clone(), alongX, hu, hv, a: side(30), b: side(-30) })
       }
     }
+    return wins
+  }
+  function updateWindows() {
+    const wins = windowList()
     const cam = camera.position
     const near = wins.slice().sort((p, q) => p.c.distanceToSquared(cam) - q.c.distanceToSquared(cam)).slice(0, MAX_WIN)
     const A = animeUniforms.uWinA.value
@@ -1860,6 +1870,26 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     },
     setFocus(v) {
       focus = v
+    },
+    roomWindow(pos, out) {
+      const m = currentLightMask()
+      if (!m) return null
+      const fy = lightMaskUniforms.lmFloorY.value
+      let f = 0
+      for (let k = 1; k < m.floors; k++) if (pos.y >= fy[k] - 2) f = k
+      const room = maskAt(m, f, { x: pos.x, y: pos.z }).id
+      if (room <= LM_OUTDOOR) return null
+      let best: (typeof wins)[number] | null = null
+      for (const w of windowList()) {
+        // 一侧是这个房间、另一侧是户外（阳台也编号成别的房间，算外窗；墙里的不算）
+        const other = w.a === room ? w.b : w.b === room ? w.a : -1
+        if (other < LM_OUTDOOR || other === room) continue
+        if (!best || w.hu * w.hv > best.hu * best.hv) best = w
+      }
+      if (!best) return null
+      // a 是 +30cm 那一侧：房间在 a 侧时窗外朝负方向
+      const s = best.a === room ? -1 : 1
+      return out.set(best.alongX ? s : 0, 0, best.alongX ? 0 : s)
     },
     setFx(v) {
       if (v.ao === fx.ao && v.volumetric === fx.volumetric && v.dust === fx.dust) return

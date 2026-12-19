@@ -32,7 +32,7 @@ import { SHADOW_RADIUS, createStage, fitSun, frameCamera, setStageQuality, setSt
 import { savedLook, type QualityProfile } from '../three/graphics'
 import { DynRes } from '../three/dynRes'
 import { attachPost, hueSwatch, LOOKS, LOOK_MAP, lookValue, REAL_LIGHTING, resolveLook, type LookAdjust, type LookAdjustKey, type LookId, type Post } from '../three/post'
-import { CITIES, MONTH_DAYS, compassAxes, skyState, type SkyState } from '../three/sky'
+import { CITIES, KEY_ORBIT, KEY_WINDOW, MONTH_DAYS, compassAxes, composeSun, skyState, type SkyState } from '../three/sky'
 import { setReflectInterval } from '../three/reflectFrame'
 import { CULL_MARGIN, CullCache, walkVisibility } from '../walkCull'
 import { furnitureRoom } from '../restyle'
@@ -883,7 +883,7 @@ function rebuildHouse() {
   if (selection.value?.type === 'opening' || selection.value?.type === 'fixture') updateRing()
   const box = new THREE.Box3().setFromObject(house)
   houseBox = box.isEmpty() ? null : box
-  if (houseBox) fitSun(stage.sun, houseBox, skyNow.value?.lightDir)
+  if (houseBox) fitSun(stage.sun, houseBox, skyNow.value ? sunDir : undefined)
   // 房间变了，家具的地面高度可能也变了
   for (const f of raw.furniture) {
     const o = objs.get(f.id)
@@ -3176,6 +3176,20 @@ function loop() {
     shadowDirty = true
     dirty = true
   }
+  // 构图光：镜头停稳后太阳缓缓转到新位置（约 0.6s），转动期间阴影每帧重画
+  // 漫游时目标只在换房间时变，边走边转
+  if (moved && !walker) lastCamMove = now
+  else if (skyNow.value && now - lastCamMove > 350) {
+    const goal = keyLightGoal(skyNow.value)
+    if (sunDir.angleTo(goal) > 0.004) {
+      sunDir.lerp(goal, 1 - Math.exp(-dt * 7)).normalize()
+      if (sunDir.angleTo(goal) < 0.004) sunDir.copy(goal)
+      if (houseBox) fitSun(stage.sun, houseBox, sunDir)
+      animeSky.setSun(sunDir, skyNow.value.altitude, skyNow.value.night, skyNow.value.bg)
+      shadowDirty = true
+      dirty = true
+    }
+  }
   // 省电画质：只有动画（粒子、走动的角色）在变时，最多 30fps 重画
   const low = activeProfile().powerSave
   // 每一层都要更新（不能短路）
@@ -3428,6 +3442,23 @@ function captureView(w: number, h: number) {
 /** 房子的包围盒：太阳的阴影相机按它取景 */
 let houseBox: THREE.Box3 | null = null
 const skyNow = shallowRef<SkyState | null>(null)
+/** 实际用的太阳方向：鸟瞰时是构图光（composeSun，跟着镜头），漫游时是真实方位 */
+const sunDir = new THREE.Vector3(0, 1, 0)
+const sunGoalTmp = new THREE.Vector3()
+const viewTmp = new THREE.Vector3()
+/** 构图光留在视线的哪一侧（真实太阳几乎正对 / 背对视线时沿用） */
+let sunSide = 1
+/** 镜头最后一次动的时刻：停稳以后太阳才转到新的构图位置（转视角时阴影不跟着一格一格地跳） */
+let lastCamMove = 0
+function keyLightGoal(s: SkyState) {
+  if (!sandbox.sunFollow || !controls) return sunGoalTmp.copy(s.lightDir)
+  // 漫游：白天让阳光从所在房间的外窗照进来（没有外窗的房间、夜里照真实方位）
+  const win = walking.value ? (s.altitude > 0 ? post.roomWindow(stage.camera.position, viewTmp) : null) : viewTmp.copy(stage.camera.position).sub(controls.target)
+  if (!win) return sunGoalTmp.copy(s.lightDir)
+  const r = composeSun(s.lightDir, win, sunSide, sunGoalTmp, walking.value ? KEY_WINDOW : KEY_ORBIT)
+  sunSide = r.side
+  return r.dir
+}
 /** 太阳方向变了、阴影贴图待重画（loop 里节流） */
 let sunMoved = false
 let lastSunShadow = 0
@@ -3442,7 +3473,8 @@ function applySky() {
   stage.hemi.color.copy(s.hemiSky)
   stage.hemi.groundColor.copy(s.hemiGround)
   stage.hemi.intensity = s.hemiIntensity
-  if (houseBox) fitSun(stage.sun, houseBox, s.lightDir)
+  sunDir.copy(keyLightGoal(s))
+  if (houseBox) fitSun(stage.sun, houseBox, sunDir)
   post.setSky(s.bg, s.night)
   applyLights()
   sunMoved = true
@@ -3467,7 +3499,8 @@ function applyLights() {
   // 赛璐璐（「动画」）只补一点：夜里要灯下一池暖光、离灯远的地方暗下去，整屋提亮就和白天一样了
   stage.hemi.intensity = s.hemiIntensity + (look.material ? 0.55 : 0.15) * fill
   stage.hemi.color.copy(s.hemiSky)
-  stage.hemi.groundColor.copy(s.hemiGround).lerp(kel, Math.min(1, 0.6 * fill))
+  // 赛璐璐的地面反光也只带一点暖色：灯光圈以外留着夜色的冷蓝，灯下的暖光才和它对比得出来
+  stage.hemi.groundColor.copy(s.hemiGround).lerp(kel, Math.min(1, (look.material ? 0.6 : 0.2) * fill))
   stage.sun.color.copy(s.lightColor)
   // 赛璐璐光照（大多数画面效果默认都用，黑白漫画、写实类除外；参考 MToon / 原神的室内）：
   //   - 灯光冷暖分离：朝下的面（天花板、家具底面）带一点青，朝上的面和阳光照到的地方是暖的
@@ -3491,7 +3524,7 @@ function applyLights() {
   stage.sun.shadow.radius = anime ? 1.2 : real ? (look.softShadow ?? REAL_SHADOW_RADIUS) : SHADOW_RADIUS
   animeSky.mesh.visible = look.sky !== false
   animeSky.setVolume(activeProfile().volumeClouds && look.clouds === 'volume')
-  animeSky.setSun(s.lightDir, s.altitude, s.night, s.bg)
+  animeSky.setSun(sunDir, s.altitude, s.night, s.bg)
   if (anime) {
     // 暗面几乎只受天光（两档色阶的暗面不再接收阳光）：天光加亮一些，画面保持高调、干净，暗面不发闷
     stage.hemi.intensity *= 1 + 0.25 * day
@@ -3710,6 +3743,17 @@ if (import.meta.env.DEV) {
     // 调光照用的截图脚本：改时刻、进漫游、取户型
     sandbox,
     enterWalk,
+    exitWalk,
+    resetView,
+    keyLight: () => ({ sun: sunDir.toArray(), real: skyNow.value?.lightDir.toArray(), win: post.roomWindow(stage.camera.position, new THREE.Vector3())?.toArray() ?? null }),
+    /** 绕视角焦点把镜头水平转 deg 度（看构图光在各个方位的样子） */
+    orbit(deg: number) {
+      const off = stage.camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (deg * Math.PI) / 180)
+      stage.camera.position.copy(controls.target).add(off)
+      controls.update()
+      updateCutaway()
+      dirty = true
+    },
     plan: () => toRaw(plan.value),
     redraw: (ms = 1500) => ((dirty = true), settle(ms)),
     async setup() {
@@ -3830,6 +3874,7 @@ watch(
   },
 )
 watch(() => [sandbox.lightMode, sandbox.lightK, sandbox.lightPower, sandbox.lightRange, sandbox.lightOutdoor], applyLights)
+watch(() => sandbox.sunFollow, applySky)
 
 watch(furnitureRev, syncFurniture)
 // 带字的素材（奖状、标签…）按界面语言画：切换语言时重建
@@ -4220,7 +4265,7 @@ function pickTab(id: Tab) {
 // ---------- 室内灯光：开关与色温 ----------
 
 /** 全局灯光设置（开关、色温、亮度、范围、室外光）恢复默认；房间、灯具单独设的开关不动 */
-const LIGHT_DEFAULTS = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR }
+const LIGHT_DEFAULTS = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR, sunFollow: true }
 const lightsAreDefault = computed(() => (Object.keys(LIGHT_DEFAULTS) as (keyof typeof LIGHT_DEFAULTS)[]).every((k) => sandbox[k] === LIGHT_DEFAULTS[k]))
 function resetLights() {
   Object.assign(sandbox, LIGHT_DEFAULTS)
@@ -4785,6 +4830,7 @@ defineExpose({ resetView })
           <input v-model.number="sandbox.lightOutdoor" type="range" :min="OUTDOOR_MIN" :max="OUTDOOR_MAX" step="5" :aria-label="t('室外光')" />
           <span class="num val kval">{{ sandbox.lightOutdoor }}%</span>
         </label>
+        <label class="row check" :title="t('鸟瞰时阳光从视角的侧前方照过来，漫游时从所在房间的窗户照进来；关掉则按真实方位')"><input v-model="sandbox.sunFollow" type="checkbox" />{{ t('构图光') }}</label>
         <div class="look">
           <button class="look-head" :aria-expanded="lookOpen" @click="toggleLooks">
             <JIcon :icon="ICONS.look" class="ico-muted" />

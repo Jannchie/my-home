@@ -395,11 +395,11 @@ watch(
 )
 
 /**
- * 室内灯光的全局设置：lightMode 自动（按太阳高度渐亮渐灭）/ 开 / 关，lightK 色温（K），lightPower 亮度（%），lightOutdoor 室外光（%）。单独存一个键，不进户型数据；
+ * 室内灯光的全局设置：lightMode 自动（按太阳高度渐亮渐灭）/ 开 / 关，lightK 色温（K），lightPower 亮度（%），lightOutdoor 室外光（%），sunFollow 构图光（鸟瞰时太阳跟着视角，漫游时从所在房间的窗户照进来）。单独存一个键，不进户型数据；
  * 单个房间、单个灯具的开关和色温覆盖存在户型里（Room.light / lightK、Furniture.light）。
  */
-function loadLights(): { lightMode: LightMode; lightK: number; lightPower: number; lightRange: number; lightOutdoor: number } {
-  const d = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR }
+function loadLights(): { lightMode: LightMode; lightK: number; lightPower: number; lightRange: number; lightOutdoor: number; sunFollow: boolean } {
+  const d = { lightMode: 'auto' as LightMode, lightK: DEFAULT_KELVIN, lightPower: DEFAULT_POWER, lightRange: DEFAULT_RANGE, lightOutdoor: DEFAULT_OUTDOOR, sunFollow: true }
   try {
     const raw = JSON.parse(localStorage.getItem(LIGHTS_KEY) || 'null')
     if (raw && typeof raw === 'object') {
@@ -408,6 +408,7 @@ function loadLights(): { lightMode: LightMode; lightK: number; lightPower: numbe
       if (Number.isFinite(raw.power)) d.lightPower = Math.round(Math.min(POWER_MAX, Math.max(POWER_MIN, raw.power)))
       if (Number.isFinite(raw.range)) d.lightRange = Math.round(Math.min(RANGE_MAX, Math.max(RANGE_MIN, raw.range)))
       if (Number.isFinite(raw.outdoor)) d.lightOutdoor = Math.round(Math.min(OUTDOOR_MAX, Math.max(OUTDOOR_MIN, raw.outdoor)))
+      if (typeof raw.sunFollow === 'boolean') d.sunFollow = raw.sunFollow
     }
   } catch {
     /* 读不到就用默认 */
@@ -415,10 +416,10 @@ function loadLights(): { lightMode: LightMode; lightK: number; lightPower: numbe
   return d
 }
 watch(
-  () => [sandbox.lightMode, sandbox.lightK, sandbox.lightPower, sandbox.lightRange, sandbox.lightOutdoor],
+  () => [sandbox.lightMode, sandbox.lightK, sandbox.lightPower, sandbox.lightRange, sandbox.lightOutdoor, sandbox.sunFollow],
   () => {
     try {
-      localStorage.setItem(LIGHTS_KEY, JSON.stringify({ mode: sandbox.lightMode, k: sandbox.lightK, power: sandbox.lightPower, range: sandbox.lightRange, outdoor: sandbox.lightOutdoor }))
+      localStorage.setItem(LIGHTS_KEY, JSON.stringify({ mode: sandbox.lightMode, k: sandbox.lightK, power: sandbox.lightPower, range: sandbox.lightRange, outdoor: sandbox.lightOutdoor, sunFollow: sandbox.sunFollow }))
     } catch {
       /* 存储不可用时忽略 */
     }

@@ -83,6 +83,44 @@ export function compassAxes(northDeg: number) {
   return { n: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), e: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) }
 }
 
+/** 构图光：太阳偏到视线哪一侧（弧度）。正对镜头或背对镜头都平，侧前方才有明暗面和斜着落下的影子 */
+const KEY_SIDE = 55 * RAD
+/** 高于这个高度的太阳往下压（正午的顶光把家具压成一块块，影子缩在脚下） */
+const KEY_KNEE = 38 * RAD
+const KEY_KNEE_K = 0.4
+
+/** 构图光的摆法：sideAngle = 偏离参考方向的水平角；minAlt / maxAlt = 太阳在地平线以上时的高度范围（弧度） */
+export interface KeyRig {
+  sideAngle: number
+  minAlt: number
+  maxAlt: number
+}
+/** 鸟瞰：参考方向是视线，从侧前方照 */
+export const KEY_ORBIT: KeyRig = { sideAngle: KEY_SIDE, minAlt: 0, maxAlt: Math.PI / 2 }
+/** 漫游：参考方向是当前房间外窗的朝外方向，阳光斜着从窗户照进来，光斑铺进房间深处（压低到 34° 以下） */
+export const KEY_WINDOW: KeyRig = { sideAngle: 30 * RAD, minAlt: 20 * RAD, maxAlt: 34 * RAD }
+
+/**
+ * 构图光（灯光师的做法：主光按画面摆，不跟着罗盘）：
+ * 太阳的水平方位改成参考方向（鸟瞰 = 视角焦点 → 镜头；漫游 = 房间外窗朝外）转 rig.sideAngle，留在真实太阳所在的那一侧
+ * （上午、下午的光还是从两边来）；高度保留真实的低角度（清晨、傍晚），太高的压到膝点以上缓升。
+ * side = 上一次用的那一侧（真实太阳几乎正对 / 背对参考方向时不来回翻）
+ */
+export function composeSun(dir: THREE.Vector3, view: THREE.Vector3, side: number, out = new THREE.Vector3(), rig: KeyRig = KEY_ORBIT) {
+  const vLen = Math.hypot(view.x, view.z)
+  const dLen = Math.hypot(dir.x, dir.z)
+  if (vLen < 1e-6) return { dir: out.copy(dir), side }
+  const cross = dLen > 1e-6 ? (view.z * dir.x - view.x * dir.z) / (vLen * dLen) : 0
+  if (Math.abs(cross) > 0.25) side = Math.sign(cross)
+  const az = Math.atan2(view.x, view.z) + side * rig.sideAngle
+  let alt = Math.atan2(dir.y, dLen)
+  if (alt > 0) alt = Math.max(rig.minAlt, alt)
+  if (alt > KEY_KNEE) alt = KEY_KNEE + (alt - KEY_KNEE) * KEY_KNEE_K
+  alt = Math.min(rig.maxAlt, alt)
+  out.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt))
+  return { dir: out, side }
+}
+
 export function skyState(time: number, month: number, day: number, geo: Geo, northDeg: number): SkyState {
   const { altitude, azimuth } = sunPosition(localToUtc(time, month, day, geo), geo.lat, geo.lon)
   const h = altitude / RAD

@@ -309,6 +309,10 @@ uniform float lmPointScale;
 uniform float lmSunBack;
 uniform float lmSunIndoor;
 uniform float lmLampPool;
+// 灯光圈的形状：离灯 LM_POOL_CORE 倍照明范围以内是满亮的一池，之后按 1 / ( 1 + FALL·x² ) 暗下去，
+// 房间角落只剩约四成，露出偏冷的夜色（灯光师的「灯下一池暖光」，不按物理的平方反比）
+#define LM_POOL_CORE 0.25
+#define LM_POOL_FALL 45.0
 // 落在室内的片元收的阳光（月光）比例；户外、墙体格子照旧。wp / wn：视空间的位置、法线。
 //   - 背光面乘 lmSunBack。掠射的面（N·L 在 0.04–0.28）也算进来：toon.ts 在这一段按 N·L 把阴影淡掉（避开走样），
 //     等于不受遮挡，而两档色阶在 N·L > 0 就是全亮，和阳光几乎平行的室内墙会整面被晒亮；
@@ -380,11 +384,11 @@ const POINT_PASS = /* glsl */ `
 		}
 		directLight.color *= lmPass( lmLight[ i ], lmC ) * lmPointScale;
 		// 灯光圈（lmLampPool）：灯（decay = 0）本身几乎是平的，只在照明范围边上收掉；这里补上灯下亮、往外暗的衰减，
-		// 按「灯离面 0.55 倍照明范围」的 1 / ( 1 + ( r / h )² ) 连续地暗下去，不分档——
+		// 按 LM_POOL_CORE / LM_POOL_FALL 连续地暗下去，不分档——
 		// 墙、地板这种大平面上的灯光，动画背景里是喷枪式的柔和渐变，分档会在墙上切出一个硬边的圆
 		if ( lmLampPool > 0.0 && pointLight.distance > 0.0 ) {
-			float lmX = length( pointLight.position - geometryPosition ) / pointLight.distance;
-			float lmK = 1.0 / ( 1.0 + lmX * lmX * 3.3 );
+			float lmX = max( 0.0, length( pointLight.position - geometryPosition ) / pointLight.distance - LM_POOL_CORE );
+			float lmK = 1.0 / ( 1.0 + lmX * lmX * LM_POOL_FALL );
 			// 灯在上方时朝下的面（门洞、窗洞的顶面、搁板底面）：暗档原本还收一半以上的灯光，
 			// 比专门压暗的天花板（lmPointScale 0.3）亮好几倍，门洞顶上亮出一条；压到和天花板一样
 			// （天花板自己已经乘过 lmPointScale，不再压）
