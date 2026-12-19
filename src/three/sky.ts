@@ -58,6 +58,14 @@ export interface SkyState {
   altitude: number
   /** 太阳方位（度，从正北顺时针） */
   bearing: number
+  /** 这个时段的调色（叠加到效果自己的调色上）：暗部 / 亮部的色偏（加到 RGB 上）、饱和度的倍率增量 */
+  grade: SkyGrade
+}
+
+export interface SkyGrade {
+  shadow: [number, number, number]
+  high: [number, number, number]
+  saturation: number
 }
 
 const smooth = (a: number, b: number, x: number) => {
@@ -65,12 +73,46 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** 四个关键状态：白天 / 金色时刻 / 蓝调时刻 / 夜晚 */
-const KEYS = {
-  day: { bg: ['#fdfdfb', '#f1f3ef', '#e3e9e5'], sky: '#fff6e8', ground: '#e8dfd2', hemi: 1.5 },
-  golden: { bg: ['#fff5ea', '#fbe3cf', '#ecc9b9'], sky: '#ffe4c8', ground: '#dcc4b2', hemi: 1.3 },
-  blue: { bg: ['#d6d2e6', '#aeb0cf', '#7f88ad'], sky: '#9c9cc4', ground: '#5c5c74', hemi: 0.8 },
-  night: { bg: ['#2d3a57', '#1f2840', '#141a2b'], sky: '#56669a', ground: '#262c40', hemi: 0.5 },
+interface SkyKey {
+  bg: [string, string, string]
+  sky: string
+  ground: string
+  hemi: number
+  /** 太阳光：贴地平线 / 金色时刻里的颜色（白天统一是 SUN_DAY） */
+  sunLow: string
+  sunGold: string
+  grade: SkyGrade
+}
+
+/** 白天的阳光 */
+const SUN_DAY = '#fff3df'
+
+/**
+ * 关键状态（调色师按时段手调的几组参数，中间按太阳高度插值）：白天 / 金色时刻 / 蓝调时刻 / 夜晚。
+ * 金色时刻分清晨和傍晚两份：清晨空气干净，偏粉、偏淡紫，光是浅杏色；傍晚偏橙，暗部推向紫，冷暖拉得最开。
+ * 两份按太阳在东边还是西边混合（正午、午夜金色时刻的权重是 0，切换看不出来）
+ */
+const KEYS: Record<'day' | 'dawn' | 'dusk' | 'blue' | 'night', SkyKey> = {
+  day: {
+    bg: ['#fdfdfb', '#f1f3ef', '#e3e9e5'], sky: '#fff6e8', ground: '#e8dfd2', hemi: 1.5, sunLow: SUN_DAY, sunGold: SUN_DAY,
+    grade: { shadow: [-0.002, 0, 0.008], high: [0.004, 0.002, -0.003], saturation: 0 },
+  },
+  dawn: {
+    bg: ['#fdf7f4', '#f5e6e6', '#dcd6e8'], sky: '#f6e6ee', ground: '#dccfd2', hemi: 1.35, sunLow: '#ff9c86', sunGold: '#ffd0a8',
+    grade: { shadow: [-0.004, -0.002, 0.022], high: [0.014, 0.006, 0.002], saturation: 0.02 },
+  },
+  dusk: {
+    bg: ['#fff5ea', '#fbe3cf', '#ecc9b9'], sky: '#ffe4c8', ground: '#dcc4b2', hemi: 1.3, sunLow: '#ff7a4a', sunGold: '#ffb070',
+    grade: { shadow: [0.002, -0.008, 0.026], high: [0.02, 0.006, -0.016], saturation: 0.05 },
+  },
+  blue: {
+    bg: ['#d6d2e6', '#aeb0cf', '#7f88ad'], sky: '#9c9cc4', ground: '#5c5c74', hemi: 0.8, sunLow: '#ff7a4a', sunGold: '#ffb070',
+    grade: { shadow: [-0.008, -0.004, 0.03], high: [0.01, 0.002, -0.004], saturation: -0.04 },
+  },
+  night: {
+    bg: ['#2d3a57', '#1f2840', '#141a2b'], sky: '#56669a', ground: '#262c40', hemi: 0.5, sunLow: '#ff7a4a', sunGold: '#ffb070',
+    grade: { shadow: [-0.014, -0.004, 0.034], high: [0.016, 0.005, -0.012], saturation: -0.03 },
+  },
 }
 
 function mixHex(a: string, b: string, t: number) {
@@ -131,9 +173,12 @@ export function skyState(time: number, month: number, day: number, geo: Geo, nor
   const tDay = smooth(4, 24, h)
   const tGold = smooth(-6, 1, h)
   const tBlue = smooth(-12, -6, h)
-  const pick = <T,>(f: (k: (typeof KEYS)['day']) => T, mix: (a: T, b: T, t: number) => T) =>
-    mix(mix(mix(f(KEYS.night), f(KEYS.blue), tBlue), f(KEYS.golden), tGold), f(KEYS.day), tDay)
+  // 太阳在西边（下午、傍晚）的程度：方位角从正南起算向西为正
+  const tDusk = smooth(-0.35, 0.35, Math.sin(azimuth))
+  const pick = <T,>(f: (k: SkyKey) => T, mix: (a: T, b: T, t: number) => T) =>
+    mix(mix(mix(f(KEYS.night), f(KEYS.blue), tBlue), mix(f(KEYS.dawn), f(KEYS.dusk), tDusk), tGold), f(KEYS.day), tDay)
   const lerpN = (a: number, b: number, t: number) => a + (b - a) * t
+  const lerp3 = (a: [number, number, number], b: [number, number, number], t: number) => a.map((x, i) => lerpN(x, b[i], t)) as [number, number, number]
   const bg = [0, 1, 2].map((i) => pick((k) => k.bg[i], mixHex)) as [string, string, string]
 
   // 太阳在地平线以上（含一点暮光余量）用太阳，以下换成月亮；交接处两者强度都接近 0，看不出跳变
@@ -144,7 +189,9 @@ export function skyState(time: number, month: number, day: number, geo: Geo, nor
   if (sunUp) {
     const alt = Math.max(altitude, 2 * RAD) // 贴地时别让阴影拉到无限长
     lightDir = n.clone().multiplyScalar(Math.cos(bearing)).addScaledVector(e, Math.sin(bearing)).multiplyScalar(Math.cos(alt)).setY(Math.sin(alt)).normalize()
-    lightColor = new THREE.Color(mixHex(mixHex('#ff7a4a', '#ffb070', smooth(-2, 4, h)), '#fff3df', smooth(4, 28, h)))
+    const low = mixHex(KEYS.dawn.sunLow, KEYS.dusk.sunLow, tDusk)
+    const gold = mixHex(KEYS.dawn.sunGold, KEYS.dusk.sunGold, tDusk)
+    lightColor = new THREE.Color(mixHex(mixHex(low, gold, smooth(-2, 4, h)), SUN_DAY, smooth(4, 28, h)))
     lightIntensity = 2.0 * smooth(-3, 12, h)
   } else {
     // 月光：简化成与太阳相对、固定 50° 高度的冷色弱光
@@ -166,6 +213,11 @@ export function skyState(time: number, month: number, day: number, geo: Geo, nor
     night: 1 - smooth(-6, 3, h),
     altitude: h,
     bearing: ((bearing / RAD) % 360 + 360) % 360,
+    grade: {
+      shadow: pick((k) => k.grade.shadow, lerp3),
+      high: pick((k) => k.grade.high, lerp3),
+      saturation: pick((k) => k.grade.saturation, lerpN),
+    },
   }
 }
 

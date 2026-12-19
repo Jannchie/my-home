@@ -188,7 +188,7 @@ export class PromoScene {
     // post.ts 的 Base 着色器对背景色又做了一次 sRGB→线性（uniform 本身已是线性），背景会偏暗；这里预先补偿，让画布底色和页面底色一致
     const cs = new THREE.Color(this.bg).convertLinearToSRGB()
     const fix = '#' + new THREE.Color().setRGB(cs.r, cs.g, cs.b).getHexString()
-    this.post.setSky([fix, fix, fix], s.night)
+    this.post.setSky([fix, fix, fix], s.night, s.grade)
     return s
   }
   bgDay = '#f4f1ea'

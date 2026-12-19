@@ -275,6 +275,11 @@ export const lightMaskUniforms = {
   lmSunIndoor: { value: 1 },
   /** 室内灯分档的灯光圈（0–1，见 POINT_PASS）：「动画感」开着，夜里灯下一池光、往外一档一档暗下去 */
   lmLampPool: { value: 0 },
+  /** 主角光照的范围：世界坐标的球心, 半径（cm） */
+  lmHero: { value: new THREE.Vector4(0, 0, 0, 1) },
+  /** 主角光：世界坐标里指向光源的方向, 强度（0 = 关） */
+  lmHeroLight: { value: new THREE.Vector4(0, 1, 0, 0) },
+  lmHeroColor: { value: new THREE.Color(1, 1, 1) },
 }
 
 /**
@@ -309,6 +314,9 @@ uniform float lmPointScale;
 uniform float lmSunBack;
 uniform float lmSunIndoor;
 uniform float lmLampPool;
+uniform vec4 lmHero;
+uniform vec4 lmHeroLight;
+uniform vec3 lmHeroColor;
 // 灯光圈的形状：离灯 LM_POOL_CORE 倍照明范围以内是满亮的一池，之后按 1 / ( 1 + FALL·x² ) 暗下去，
 // 房间角落只剩约四成，露出偏冷的夜色（灯光师的「灯下一池暖光」，不按物理的平方反比）
 #define LM_POOL_CORE 0.25
@@ -401,6 +409,24 @@ const POINT_PASS = /* glsl */ `
 		}
 		}`
 const ANCHOR = 'IncidentLight directLight;'
+/**
+ * 主角光（灯光师的「只照它的那盏」）：一盏不存在的平行光，只照球内（选中的家具和脚下一圈），边上柔和地收掉；
+ * 不进阴影、不受房间遮罩。用 uniform 开关，所有材质的程序不变
+ */
+const HERO = /* glsl */ `
+#if defined( RE_Direct )
+if ( lmHeroLight.w > 0.0 ) {
+	vec3 lmHW = ( vec4( geometryPosition - viewMatrix[ 3 ].xyz, 0.0 ) * viewMatrix ).xyz;
+	float lmHk = lmHeroLight.w * ( 1.0 - smoothstep( 0.6, 1.0, length( lmHW - lmHero.xyz ) / lmHero.w ) );
+	if ( lmHk > 0.0 ) {
+		directLight.direction = normalize( ( viewMatrix * vec4( lmHeroLight.xyz, 0.0 ) ).xyz );
+		directLight.color = lmHeroColor * lmHk;
+		directLight.visible = true;
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	}
+}
+#endif
+`
 let patched: string | null = null
 let warned = false
 
@@ -440,6 +466,7 @@ function maskedLightsChunk() {
   }
   patched = lights
     .replace(ANCHOR, `${LOOKUP}\n${ANCHOR}`)
+    .replace('#if defined( RE_IndirectDiffuse )', `${HERO}\n#if defined( RE_IndirectDiffuse )`)
     .replace(SUN, 'directLight.color *= sunShade * lmSunBackK( sunNL, geometryPosition, geometryNormal );')
   return patched
 }

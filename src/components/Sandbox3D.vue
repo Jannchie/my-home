@@ -784,6 +784,45 @@ function setHover(id: string | null) {
   dirty = true
 }
 
+// ---------- 主角光：选中的家具单独打一盏柔光（lightMask.ts 的 lmHero*） ----------
+// 灯光师的做法：观众该看的东西多给一点光。从镜头这边的左上方照过来，正面亮、侧面有明暗，脚下也亮一圈；
+// 夜里周围暗，给得多一点。切换选中时淡入淡出
+const HERO_K = 1.4
+const HERO_COLOR = new THREE.Color('#fff0dc')
+let heroK = 0
+let heroId: string | null = null
+const heroBox = new THREE.Box3()
+const heroSphere = new THREE.Sphere()
+const heroView = new THREE.Vector3()
+const heroRight = new THREE.Vector3()
+/** 推进一帧；还在淡入淡出时返回 true（要接着画） */
+function stepHero(dt: number, edited: boolean) {
+  const U = lightMaskUniforms
+  const sel = selection.value?.type === 'furniture' && !walking.value ? selection.value.id : null
+  const o = sel ? objs.get(sel)?.obj : undefined
+  if (o && sel && (sel !== heroId || edited)) {
+    heroBox.setFromObject(o)
+    if (!heroBox.isEmpty()) {
+      heroBox.getBoundingSphere(heroSphere)
+      U.lmHero.value.set(heroSphere.center.x, heroSphere.center.y, heroSphere.center.z, heroSphere.radius * 1.1 + 15)
+    }
+    heroId = sel
+  }
+  const goal = o ? HERO_K * (1 + (skyNow.value?.night ?? 0)) : 0
+  heroK = Math.abs(goal - heroK) < 0.004 ? goal : heroK + (goal - heroK) * (1 - Math.exp(-dt * 10))
+  if (heroK > 0) {
+    // 镜头那边、偏左、从上往下 50° 左右
+    heroView.copy(stage.camera.position).sub(heroSphere.center).setY(0)
+    if (heroView.lengthSq() < 1e-6) heroView.set(0, 0, 1)
+    heroView.normalize()
+    heroRight.set(heroView.z, 0, -heroView.x)
+    const d = heroView.multiplyScalar(0.55).addScaledVector(heroRight, -0.4).setY(0.8).normalize()
+    U.lmHeroLight.value.set(d.x, d.y, d.z, heroK)
+  } else U.lmHeroLight.value.w = 0
+  U.lmHeroColor.value.copy(HERO_COLOR)
+  return heroK !== goal
+}
+
 /**
  * 拖动时的提示：家具占地离所在房间最近那面墙的净距（cm）。
  * 墙面 = 房间边往里收半个墙厚；占地按旋转后的宽深在墙法线方向上的投影算。摆在台面上的东西不算。
@@ -3190,6 +3229,7 @@ function loop() {
       dirty = true
     }
   }
+  if (stepHero(dt, edited)) dirty = true
   // 省电画质：只有动画（粒子、走动的角色）在变时，最多 30fps 重画
   const low = activeProfile().powerSave
   // 每一层都要更新（不能短路）
@@ -3475,7 +3515,7 @@ function applySky() {
   stage.hemi.intensity = s.hemiIntensity
   sunDir.copy(keyLightGoal(s))
   if (houseBox) fitSun(stage.sun, houseBox, sunDir)
-  post.setSky(s.bg, s.night)
+  post.setSky(s.bg, s.night, s.grade)
   applyLights()
   sunMoved = true
   dirty = true
@@ -3755,6 +3795,7 @@ if (import.meta.env.DEV) {
       dirty = true
     },
     plan: () => toRaw(plan.value),
+    select: (id: string | null) => ((selection.value = id ? { type: 'furniture', id } : null), (dirty = true)),
     redraw: (ms = 1500) => ((dirty = true), settle(ms)),
     async setup() {
       const { basePlan, furnished } = await import('../promo/plans')

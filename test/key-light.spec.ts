@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { KEY_ORBIT, KEY_WINDOW, composeSun } from '../src/three/sky'
+import { DEFAULT_GEO, KEY_ORBIT, KEY_WINDOW, composeSun, skyState } from '../src/three/sky'
 
 const RAD = Math.PI / 180
 const dirOf = (azDeg: number, altDeg: number) =>
@@ -45,5 +45,28 @@ describe('构图光 composeSun', () => {
   it('月亮（地平线以下）不抬高', () => {
     expect(altOf(composeSun(dirOf(90, -10), view, 1, undefined, KEY_WINDOW).dir)).toBeCloseTo(-10, 3)
     expect(KEY_ORBIT.minAlt).toBe(0)
+  })
+})
+
+describe('时段关键帧 skyState', () => {
+  // 东京、北朝上；6 月 21 日日出约 4:25、日落约 19:00（当地标准时）
+  const at = (t: number) => skyState(t, 6, 21, DEFAULT_GEO, 0)
+  const warmth = (c: THREE.Color) => c.r - c.b
+
+  it('清晨和傍晚分开调：同样的低太阳，傍晚的光更暖', () => {
+    const dawn = at(5.2)
+    const dusk = at(18.3)
+    expect(dawn.altitude).toBeGreaterThan(0)
+    expect(dusk.altitude).toBeGreaterThan(0)
+    expect(warmth(dusk.lightColor)).toBeGreaterThan(warmth(dawn.lightColor))
+    expect(dusk.grade.high[0]).toBeGreaterThan(dawn.grade.high[0])
+  })
+
+  it('夜里暗部推冷、亮部推暖；正午几乎不加', () => {
+    const night = at(23).grade
+    expect(night.shadow[2]).toBeGreaterThan(0.03)
+    expect(night.high[0]).toBeGreaterThan(0.01)
+    const noon = at(12).grade
+    expect(Math.max(...noon.shadow.map(Math.abs), ...noon.high.map(Math.abs))).toBeLessThan(0.01)
   })
 })

@@ -43,6 +43,7 @@ import { LM_OUTDOOR, currentLightMask, lightMaskUniforms, maskAt } from './light
 import { HASH_NOISE } from './glslNoise'
 import { isAdditive } from './blend'
 import type { Stage } from './stage'
+import type { SkyGrade } from './sky'
 
 import { profiles, type LookId, type QualityProfile, type RenderQuality } from './graphics'
 export type { LookId } from './graphics'
@@ -340,6 +341,7 @@ const plainLook = (d: LookDef, q: QualityProfile) =>
   !d.stylize && !d.crt && !d.tilt && (!q.bloom || !d.bloom) && (!q.crease || !creaseOf(d)) && !d.bg && (d.outline ?? 1) === 1 && Object.entries(d.grade ?? {}).every(([k, v]) => JSON.stringify(v) === JSON.stringify(NEUTRAL[k as keyof Grade]))
 
 const DEFAULT_BG: [string, string, string] = ['#fdfdfb', '#f1f3ef', '#e3e9e5']
+const NO_SKY_GRADE: SkyGrade = { shadow: [0, 0, 0], high: [0, 0, 0], saturation: 0 }
 
 /** 调整里打开移轴、预设本身没有时用的参数 */
 const DEFAULT_TILT = { focus: 0.45, band: 0.06, fall: 0.3, max: 12 }
@@ -1148,7 +1150,8 @@ export interface Post {
   /** 切换画面效果（预设 id，或 resolveLook 合好的完整参数）；什么都不做的效果且不在夜里时拆掉 composer */
   setLook: (look: string | LookDef) => void
   /** 时间光照给的天色与入夜程度（见 sky.ts） */
-  setSky: (bg: [string, string, string], night: number) => void
+  /** grade：这个时段的调色（sky.ts 的关键状态插值出来的），不给 = 不加 */
+  setSky: (bg: [string, string, string], night: number, grade?: SkyGrade) => void
   /**
    * 在后台编译某个效果要用的着色器（场景材质按这个效果换好之后的样子、后处理各遍），编好后 resolve。
    * 第一次画某个效果时 three 要同步等着色器链接完（M1 上一个效果能卡几百毫秒）；先用它编好再画就不卡。
@@ -1235,7 +1238,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   // 写实（PBR）和赛璐璐（「动画」：探针收成一档一档，gi.ts GI_APPLY_CEL）都能用；原来的三档色阶不用
   const giOn = () => profile.gi && !!current.gi && current.material !== 'none' && current.stylize !== 'manga'
   let current: LookDef = neutral
-  let sky: { bg: [string, string, string]; night: number } = { bg: DEFAULT_BG, night: 0 }
+  let sky: { bg: [string, string, string]; night: number; grade: SkyGrade } = { bg: DEFAULT_BG, night: 0, grade: NO_SKY_GRADE }
   /** 雾的颜色（线性）：天色往淡天蓝偏（白天的背景色接近白，直接用会像起了白雾），入夜就是夜色 */
   const fogColor = new THREE.Color()
   const syncFogColor = () => fogColor.set(sky.bg[1]).lerp(FOG_SKY, 0.55 * (1 - sky.night))
@@ -1422,13 +1425,14 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     u.uShoulder.value = manga ? 0 : 1
     u.uDetail.value = !profile.detail || look.stylize || look.tilt || look.crt ? 0 : look.tone ? 0.48 : 0.32
     u.uContrast.value = g.contrast
-    u.uSaturation.value = g.saturation
-    u.uGain.value.set(g.gain)
-    // 夜景的分离色调（调色师的做法）：暗部推向夜色的冷蓝、亮部（灯光照着的地方）推暖，灯下和角落的冷暖拉得开；单色的效果不加
+    // 时段调色（调色师按时段调的分离色调，sky.ts 的关键状态）：清晨偏粉紫、傍晚暗部推紫亮部推橙、夜里暗部冷蓝灯下暖，单色的效果不加。
     // 带色调映射的（写实、手办）暗部本来就更深，推一半就够，再多家具、衣物会被染紫
-    const split = manga || g.mono > 0 || g.sepia > 0 ? 0 : sky.night * (look.tone ? 0.5 : 1)
-    u.uShadowTint.value.set(g.shadowTint[0] - 0.014 * split, g.shadowTint[1] - 0.004 * split, g.shadowTint[2] + 0.034 * split)
-    u.uHighTint.value.set(g.highTint[0] + 0.016 * split, g.highTint[1] + 0.005 * split, g.highTint[2] - 0.012 * split)
+    const tk = manga || g.mono > 0 || g.sepia > 0 ? 0 : look.tone ? 0.5 : 1
+    const sg = sky.grade
+    u.uSaturation.value = g.saturation * (1 + tk * sg.saturation)
+    u.uGain.value.set(g.gain)
+    u.uShadowTint.value.set(g.shadowTint[0] + tk * sg.shadow[0], g.shadowTint[1] + tk * sg.shadow[1], g.shadowTint[2] + tk * sg.shadow[2])
+    u.uHighTint.value.set(g.highTint[0] + tk * sg.high[0], g.highTint[1] + tk * sg.high[1], g.highTint[2] + tk * sg.high[2])
     u.uFade.value = g.fade
     u.uFadeColor.value.set(g.fadeColor)
     u.uMono.value = g.mono
@@ -1818,8 +1822,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       current = typeof look === 'string' ? resolveLook(look) : look
       update()
     },
-    setSky(bg, night) {
-      sky = { bg, night }
+    setSky(bg, night, grade = NO_SKY_GRADE) {
+      sky = { bg, night, grade }
       syncFogColor()
       update()
     },
