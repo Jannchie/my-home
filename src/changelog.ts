@@ -12,6 +12,33 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.25.0',
+    date: '2026-12-19',
+    notes: {
+      zh: [
+        '新增「构图光」（默认开启）：鸟瞰时阳光从视角的侧前方照过来，家具有亮面、暗面和投影；漫游时白天的阳光从所在房间的窗户斜照进来，地板上能看到光斑。关掉则按真实方位',
+        '漫游新增「自动曝光」（默认开启，省电画质不提供）：像眼睛一样适应明暗，进屋提亮，窗外发白，夜里只轻微压暗',
+        '清晨、白天、傍晚、蓝调和夜里各有一组调色：清晨偏粉紫，傍晚偏橙、暗部推紫，夜里暗部偏冷、灯光偏暖',
+        '编辑时选中的家具会被一盏柔光单独照亮，夜里更明显',
+        '夜里的室内灯光收在灯下，能看出一盏灯一片光，不再把整间屋照成均匀的橙色',
+      ],
+      ja: [
+        '「構図ライト」を追加（既定でオン）：俯瞰では視点の斜め前から日が当たり、家具に明暗と影がつきます。ウォーク中の昼は、いる部屋の窓から日が差し込み床に日だまりができます。オフにすると実際の方位に戻ります',
+        'ウォークに「自動露出」を追加（既定でオン、省電力画質を除く）：目のように明暗に慣れ、室内は明るく、窓の外は白く飛びます。夜はわずかに暗くするだけです',
+        '早朝・昼・夕方・ブルーアワー・夜それぞれに色調を設定：早朝はピンクと薄紫、夕方はオレンジで暗部を紫寄りに、夜は暗部を寒色、照明を暖色にしました',
+        '編集中に選んだ家具をやわらかいライトで照らします。夜はよりはっきりします',
+        '夜の室内照明が灯りの下にまとまり、部屋全体が一様なオレンジにならなくなりました',
+      ],
+      en: [
+        "New Composed sunlight (on by default): in the overview the sun lights the scene from in front of and beside the view, so furniture gets lit and shaded sides and real shadows; while walking by day the sun slants in through the room's window and leaves a patch on the floor. Turn it off for the true sun direction",
+        "New Auto exposure while walking (on by default, not on battery-saver quality): the view adapts like an eye, brighter indoors with windows blooming white, and only slightly darker at night",
+        "Dawn, day, dusk, blue hour and night each get their own grade: pink and lilac at dawn, orange with violet shadows at dusk, cool shadows and warm lamps at night",
+        "The furniture selected while editing gets its own soft light, stronger at night",
+        "Indoor lamps at night now pool under each lamp instead of washing the whole room in an even orange",
+      ],
+    },
+  },
+  {
     version: '1.24.0',
     date: '2026-12-19',
     notes: {
