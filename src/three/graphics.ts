@@ -61,6 +61,8 @@ export interface QualityProfile {
   detail: boolean
   /** 按色相调色的 3D LUT */
   lut: boolean
+  /** 漫游时的自动曝光（adapt.ts：每帧多几遍很小的图，镜头停下后还要接着画几秒让眼睛适应完） */
+  exposure: boolean
   /** 写实效果的长绒毛层（关掉时一律纯色绒面） */
   fur: boolean
   /** 写实效果的磨砂玻璃透射（每帧多画一遍场景；关掉时用原来的半透明玻璃） */
@@ -89,6 +91,7 @@ const FULL = {
   accum: true,
   detail: true,
   lut: true,
+  exposure: true,
   fur: true,
   transmission: true,
   reflections: true,
@@ -117,6 +120,7 @@ export const profiles: Record<RenderQuality, QualityProfile> = {
     accum: false,
     detail: false,
     lut: false,
+    exposure: false,
     fur: false,
     transmission: false,
     reflections: false,

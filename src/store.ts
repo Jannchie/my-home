@@ -48,7 +48,7 @@ const FOV_KEY = 'my-home:fov'
 const FX_KEY = 'my-home:fx'
 const LOOK_ADJ_KEY = 'my-home:look-adjust'
 // 画面增强的默认值（loadFx 在 sandbox 初始化时就会调用，常量要放在它前面）
-const FX_DEFAULT: SandboxFx = { ao: 'auto', reflect: 'walk', volumetric: true }
+const FX_DEFAULT: SandboxFx = { ao: 'auto', reflect: 'walk', volumetric: true, exposure: true }
 const isFxMode = (v: unknown): v is FxMode => v === 'off' || v === 'walk' || v === 'always'
 
 /** 校验并补全旧版本数据（早期没有 fixtures / furniture） */
@@ -533,6 +533,8 @@ export interface SandboxFx {
   ao: FxMode | 'auto'
   reflect: FxMode
   volumetric: boolean
+  /** 漫游时的自动曝光（进屋提亮、窗外发白） */
+  exposure: boolean
 }
 function loadFx(): SandboxFx {
   try {
@@ -541,6 +543,7 @@ function loadFx(): SandboxFx {
       ao: v.ao === 'auto' || isFxMode(v.ao) ? v.ao : FX_DEFAULT.ao,
       reflect: isFxMode(v.reflect) ? v.reflect : FX_DEFAULT.reflect,
       volumetric: typeof v.volumetric === 'boolean' ? v.volumetric : FX_DEFAULT.volumetric,
+      exposure: typeof v.exposure === 'boolean' ? v.exposure : FX_DEFAULT.exposure,
     }
   } catch {
     return { ...FX_DEFAULT }

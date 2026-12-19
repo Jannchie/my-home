@@ -2165,7 +2165,7 @@ function dropReflections() {
 function syncFx() {
   // 体积光只在漫游时成立：鸟瞰时没有天花板，满屋都照得到太阳
   // 浮尘跟着体积光的开关走，但鸟瞰时也有（落在照得到太阳的房间里）
-  post.setFx({ ao: sandbox.fx.ao === 'auto' ? (walking.value || undefined) : fxOn(sandbox.fx.ao), volumetric: walking.value && sandbox.fx.volumetric, dust: sandbox.fx.volumetric })
+  post.setFx({ ao: sandbox.fx.ao === 'auto' ? (walking.value || undefined) : fxOn(sandbox.fx.ao), volumetric: walking.value && sandbox.fx.volumetric, dust: sandbox.fx.volumetric, exposure: walking.value && sandbox.fx.exposure })
   const refl = activeProfile().reflections && fxOn(sandbox.fx.reflect)
   if (!refl) dropReflections()
   else if (!floorRefl || !mirrors) {
@@ -4933,6 +4933,7 @@ defineExpose({ resetView })
             </div>
           </div>
           <label v-if="activeProfile().volumetric" class="row check" :title="t('漫游时窗口照进来的光柱')"><input v-model="sandbox.fx.volumetric" type="checkbox" />{{ t('体积光') }}</label>
+          <label v-if="activeProfile().exposure" class="row check" :title="t('漫游时像眼睛一样适应明暗：进屋提亮，窗外发白')"><input v-model="sandbox.fx.exposure" type="checkbox" />{{ t('自动曝光') }}</label>
         </template>
         <label class="row">
           <span>{{ t('布置风格') }}</span>

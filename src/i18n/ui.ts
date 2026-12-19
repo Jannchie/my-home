@@ -1154,6 +1154,8 @@ Object.assign(UI, {
   范围: ['範囲', 'Reach'],
   '灯光能照多远：调大后房间角落也亮': ['明かりが届く距離：大きくすると部屋の隅まで明るくなります', 'How far lights reach: raise it to light up room corners'],
   室外光: ['屋外の光', 'Outdoor light'],
+  自动曝光: ['自動露出', 'Auto exposure'],
+  '漫游时像眼睛一样适应明暗：进屋提亮，窗外发白': ['ウォーク中は目のように明暗に慣れます。室内は明るく、窓の外は白く飛びます', 'While walking, adapts to brightness like an eye: rooms brighten and the view outside the windows blows out'],
   构图光: ['構図ライト', 'Composed sunlight'],
   '鸟瞰时阳光从视角的侧前方照过来，漫游时从所在房间的窗户照进来；关掉则按真实方位': ['俯瞰では日差しが視点の斜め前から、ウォークではいる部屋の窓から差し込みます。オフにすると実際の方角になります', 'Sunlight comes from in front of and to the side of the view in the overview, and through the windows of the room you are in while walking; turn off to use the real direction'],
   灯光恢复默认: ['照明を初期設定に戻す', 'Reset lighting to defaults'],

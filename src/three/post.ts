@@ -44,6 +44,7 @@ import { HASH_NOISE } from './glslNoise'
 import { isAdditive } from './blend'
 import type { Stage } from './stage'
 import type { SkyGrade } from './sky'
+import { AdaptPass } from './adapt'
 
 import { profiles, type LookId, type QualityProfile, type RenderQuality } from './graphics'
 export type { LookId } from './graphics'
@@ -341,6 +342,9 @@ const plainLook = (d: LookDef, q: QualityProfile) =>
   !d.stylize && !d.crt && !d.tilt && (!q.bloom || !d.bloom) && (!q.crease || !creaseOf(d)) && !d.bg && (d.outline ?? 1) === 1 && Object.entries(d.grade ?? {}).every(([k, v]) => JSON.stringify(v) === JSON.stringify(NEUTRAL[k as keyof Grade]))
 
 const DEFAULT_BG: [string, string, string] = ['#fdfdfb', '#f1f3ef', '#e3e9e5']
+/** 自动曝光的目标（显示空间的平均亮度，测光时亮处封顶，见 adapt.ts）、夜里目标压低的比例 */
+const ADAPT_KEY = 0.46
+const ADAPT_NIGHT = 0.25
 const NO_SKY_GRADE: SkyGrade = { shadow: [0, 0, 0], high: [0, 0, 0], saturation: 0 }
 
 /** 调整里打开移轴、预设本身没有时用的参数 */
@@ -1025,12 +1029,20 @@ const GradeShader = {
     uSCurve: { value: 0 },
     /** 过曝处保色相（黑白漫画读的是编码，不开） */
     uShoulder: { value: 0 },
+    /** 自动曝光（adapt.ts）：适应到的 log2 平均亮度（1×1）；开的程度、目标亮度、跟随的比例、增益的上下限 */
+    uAdapt: { value: null as THREE.Texture | null },
+    uAdaptOn: { value: 0 },
+    // 压暗最多一成（夜里开着灯的屋子不该被调成白天），提亮最多 1.8 倍
+    uAdaptK: { value: new THREE.Vector4(0.46, 0.6, 0.9, 1.8) },
   },
   vertexShader: VERT,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform highp sampler3D uLut;
     uniform float uLutMix, uSCurve, uShoulder;
+    uniform sampler2D uAdapt;
+    uniform float uAdaptOn;
+    uniform vec4 uAdaptK;
     uniform vec2 uRes;
     uniform float uDetail, uScale, uExposure, uContrast, uSaturation, uFade, uMono, uSepia, uHaze, uVignette, uCA, uPaper, uGrain;
     uniform vec3 uGain, uShadowTint, uHighTint, uFadeColor, uHazeColor, uVigColor;
@@ -1057,6 +1069,11 @@ const GradeShader = {
         c += uDetail * clamp(detail, -0.045, 0.045) * (1.0-smoothstep(0.09,0.32,edge));
       }
       c *= uExposure;
+      // 自动曝光：平均亮度比目标暗就提、亮就压，只跟一部分（uAdaptK.y），屋里还是比窗外暗一些
+      if (uAdaptOn > 0.0) {
+        float al = exp2(texture2D(uAdapt, vec2(0.5)).r);
+        c *= mix(1.0, clamp(pow(uAdaptK.x / max(al, 1e-3), uAdaptK.y), uAdaptK.z, uAdaptK.w), uAdaptOn);
+      }
       if (uSCurve > 0.5 && uContrast > 1.0) {
         // 直线的对比（绕 0.5 拉开）两头都会剪切：亮部顶成死白、暗部压成死黑。换成 S 曲线（smoothstep，中点斜率 1.5）
         // 按比例混进来，中点的斜率还是 uContrast，两头贴着 0 和 1 收住；超过 1.5 的那一点再按直线补
@@ -1167,7 +1184,8 @@ export interface Post {
    * 画面增强（省电画质都不开）：环境光遮蔽、体积光（漫游时的光柱，借遮蔽那一遍的深度图）、浮尘（漫游、鸟瞰都有；漫游时才飘）。
    * 开不开由沙盘按模式决定
    */
-  setFx: (fx: { ao: boolean | undefined; volumetric: boolean; dust: boolean }) => void
+  /** exposure：自动曝光（漫游时才开，调用方按是否在漫游给） */
+  setFx: (fx: { ao: boolean | undefined; volumetric: boolean; dust: boolean; exposure: boolean }) => void
   /** 鸟瞰时浮尘围绕的焦点（轨道控制的 target，传引用，跟着变） */
   setFocus: (v: THREE.Vector3) => void
   /** p 所在房间最大的一扇外窗朝外的水平方向（漫游时的构图光：阳光从这扇窗照进来）；不在房间里、房间没有外窗时 null */
@@ -1226,6 +1244,8 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     tiltH: ShaderPass
     tiltV: ShaderPass
     grade: ShaderPass
+    /** 自动曝光的测光（adapt.ts），紧挨在调色前面 */
+    adapt: AdaptPass
     fxaa: ShaderPass
     /** 后处理画出来的线（转折线）不经过多重采样：高画质下补一遍 SMAA（比 FXAA 清楚，不会把描边抹糊） */
     smaa: SMAAPass
@@ -1246,7 +1266,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
   /** 窗户夜光：颜色跟色温，亮度跟室内亮灯程度（没接室内灯光时按全亮） */
   const windowGlow = WINDOW_GLOW.clone()
   let indoor = 1
-  let fx = { ao: undefined as boolean | undefined, volumetric: false, dust: false }
+  let fx = { ao: undefined as boolean | undefined, volumetric: false, dust: false, exposure: false }
   let focus = new THREE.Vector3()
   /** 上次写进 uniform 的状态（效果或天色变了才重设） */
   let appliedKey = ''
@@ -1282,15 +1302,18 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       tiltH: mk(TiltShader),
       tiltV: mk(TiltShader),
       grade: mk(GradeShader),
+      adapt: new AdaptPass(),
       fxaa: mk(FXAAShader),
       smaa: new SMAAPass(),
       accum: new AccumPass(),
     }
     passes.tiltV.uniforms.uDir.value.set(0, 1)
     passes.fxaa.enabled = profile.fxaa
+    // 调色直接读测光那一遍每帧写的 1×1（uniform 对象共用）
+    passes.grade.uniforms.uAdapt = passes.adapt.result
     const p = passes
     // manga 紧跟 RenderPass（读线性的编码，不能先过 Base）；泛光后插在下标 1，漫画模式下不开
-    for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.pixel, p.sketch, p.tiltH, p.tiltV, p.grade, p.crt, p.smaa, p.fxaa]) composer.addPass(ps)
+    for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.pixel, p.sketch, p.tiltH, p.tiltV, p.adapt, p.grade, p.crt, p.smaa, p.fxaa]) composer.addPass(ps)
     appliedKey = ''
     syncSize()
   }
@@ -1661,6 +1684,15 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
    * 转折线滑杆一过 0 外轮廓的画法就整个换掉、浓度被顶到 1，描边滑杆也不起作用，两档画质的线又不一样，调起来很怪
    */
   let walking = false
+  /**
+   * 自动曝光（adapt.ts）：测光那一遍在鸟瞰时也跑（几张很小的图），进漫游时眼睛从鸟瞰的亮度慢慢适应到屋里；
+   * adaptMix 是开的程度（进出漫游时渐变），镜头动过之后再接着画 ADAPT_SETTLE 毫秒，让适应走完
+   */
+  let adaptMix = 0
+  let adaptLast = 0
+  let adaptUntil = 0
+  const ADAPT_SETTLE = 3000
+  const adaptGoal = () => (profile.exposure && fx.exposure && current.stylize !== 'manga' ? 1 : 0)
   /** 动着的角色（setMovers）；投影成屏幕矩形交给累积那一遍 */
   let movers: THREE.Box3[] = []
   const moverPt = new THREE.Vector3()
@@ -1737,7 +1769,23 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       const p = passes!
       // 镜头动了（漫游、转视角）：累积从头来
       camera.updateMatrixWorld()
-      if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) p.accum.frame = 0
+      const now = performance.now()
+      if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) {
+        p.accum.frame = 0
+        adaptUntil = now + ADAPT_SETTLE
+      }
+      // 自动曝光：画质、效果不支持时整遍跳过；进出漫游时开的程度约半秒渐变过去
+      p.adapt.enabled = profile.exposure && current.stylize !== 'manga'
+      if (!p.adapt.enabled) p.adapt.pause()
+      const goal = adaptGoal()
+      const adt = adaptLast ? Math.min(0.1, (now - adaptLast) / 1000) : 0
+      adaptLast = now
+      if (goal !== adaptMix) adaptUntil = now + ADAPT_SETTLE
+      adaptMix = goal > adaptMix ? Math.min(goal, adaptMix + adt * 2) : Math.max(goal, adaptMix - adt * 2)
+      const gu = p.grade.uniforms
+      gu.uAdaptOn.value = p.adapt.enabled ? adaptMix : 0
+      // 夜里目标压低：屋里提亮，但夜还是夜
+      gu.uAdaptK.value.x = ADAPT_KEY * (1 - ADAPT_NIGHT * sky.night)
       lastView.copy(camera.matrixWorld)
       lastProj.copy(camera.projectionMatrix)
       p.accum.enabled = accumOn()
@@ -1860,7 +1908,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     },
     wantsFrame() {
       if (!composer || !passes || stage.post !== hook) return false
-      return (dustOn && dustAnim) || (accumOn() && passes.accum.frame < ACCUM_FRAMES) || (giOn() && !!gi?.busy())
+      return (dustOn && dustAnim) || (accumOn() && passes.accum.frame < ACCUM_FRAMES) || (giOn() && !!gi?.busy()) || adaptMix !== adaptGoal() || (adaptMix > 0 && performance.now() < adaptUntil)
     },
     setMovers(boxes) {
       movers = boxes
@@ -1896,7 +1944,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       return out.set(best.alongX ? s : 0, 0, best.alongX ? 0 : s)
     },
     setFx(v) {
-      if (v.ao === fx.ao && v.volumetric === fx.volumetric && v.dust === fx.dust) return
+      if (v.ao === fx.ao && v.volumetric === fx.volumetric && v.dust === fx.dust && v.exposure === fx.exposure) return
       fx = { ...v }
       appliedKey = ''
       update()
