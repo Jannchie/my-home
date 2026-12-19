@@ -23,10 +23,9 @@ export function pixelGrid(pixelRatio: number, buf: THREE.Vector2) {
   return { cell, cols: Math.ceil(buf.x / cell) + 2, rows: Math.ceil(buf.y / cell) + 2 }
 }
 
+/** 全屏四边形：这里的着色器都按 gl_FragCoord 取整数像素，不要 uv */
 const VERT = /* glsl */ `
-  varying vec2 vUv;
   void main() {
-    vUv = uv;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`
 
@@ -59,7 +58,7 @@ const OKLAB_GLSL = /* glsl */ `
     }`
 
 /**
- * 挑色 + 量化（同一格的 4 个片元算出同一个颜色，PixelUp 只读每格左下角那个）。
+ * 挑色 + 量化，按格跑（一格一个片元，读 composer 缓冲里这一格的 2×2 个采样）。
  * 挑色：有明显更暗的采样（描边、门缝）就用它，1 格宽的线不会断；否则取和其余采样色差总和最小的那个（中心点），
  * 是这一格占多数的颜色，不会挑到边缘上的过渡色。
  * 沿用上一帧：按挑出的那个采样的深度重投影到上一帧，那一格的颜色离挑出的颜色在 KEEP 以内、
@@ -75,7 +74,6 @@ const pickShader = /* glsl */ `
     uniform float uLevels;
     uniform float uHist;
     uniform mat4 uReproj;
-    varying vec2 vUv;
     ${OKLAB_GLSL}
     float bayer(ivec2 p) {
       int i = (p.x & 3) + (p.y & 3) * 4;
@@ -85,7 +83,7 @@ const pickShader = /* glsl */ `
     const float TAU = 6.2831853;
     const float KEEP = 0.06;
     void main() {
-      ivec2 cell = ivec2(gl_FragCoord.xy) / 2;
+      ivec2 cell = ivec2(gl_FragCoord.xy);
       ivec2 hi = ivec2(uRes) - 1;
       vec3 lab[4];
       ivec2 at[4];
@@ -116,17 +114,11 @@ const pickShader = /* glsl */ `
         vec4 pc = uReproj * vec4((vec2(at[pick]) + 0.5) / uRes * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
         vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
         if (pc.w > 0.0 && all(greaterThanEqual(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
-          vec3 prev = texelFetch(tPrev, min((ivec2(puv * uRes) / 2) * 2, hi), 0).rgb;
+          vec3 prev = texelFetch(tPrev, min(ivec2(puv * uRes) / 2, hi / 2), 0).rgb;
           vec3 P = toOklab(prev);
-          bool keep = distance(c, P) < KEEP;
-          for (int j = 0; j < 4; j++) {
-            if (keep || line) break;
-            if (distance(lab[j], P) >= KEEP) continue;
-            int n = 0;
-            for (int k = 0; k < 4; k++) if (distance(lab[k], P) < KEEP) n++;
-            keep = n >= 2;
-          }
-          if (keep) {
+          int n = 0;
+          for (int k = 0; k < 4; k++) n += int(distance(lab[k], P) < KEEP);
+          if (distance(c, P) < KEEP || (!line && n >= 2)) {
             gl_FragColor = vec4(prev, 1.0);
             return;
           }
@@ -147,10 +139,10 @@ const pickShader = /* glsl */ `
       gl_FragColor = vec4(clamp(fromOklab(vec3(L, ab)), 0.0, 1.0), 1.0);
     }`
 
-const COPY = /* glsl */ `
+/** 按格的结果铺回 composer 缓冲（每格 2×2）：后面的显像管、上屏照常读 composer 缓冲 */
+const SPREAD = /* glsl */ `
     uniform sampler2D tDiffuse;
-    varying vec2 vUv;
-    void main() { gl_FragColor = texture2D(tDiffuse, vUv); }`
+    void main() { gl_FragColor = texelFetch(tDiffuse, ivec2(gl_FragCoord.xy) / 2, 0); }`
 
 const inv = new THREE.Matrix4()
 
@@ -159,6 +151,7 @@ export class PixelPass extends Pass {
   /** 这一帧实际渲染用的投影 × 视图矩阵（post.ts 每帧画之前设） */
   readonly viewProj = new THREE.Matrix4()
   private prevViewProj = new THREE.Matrix4()
+  /** 按格存的结果，这一帧和上一帧来回用 */
   private hist: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]
   /**
    * 场景的深度，RenderPass 一画完就拷过来（captureDepth）：composer 的两张目标来回用，
@@ -183,7 +176,6 @@ export class PixelPass extends Pass {
       vertexShader: VERT,
       fragmentShader: /* glsl */ `
         uniform sampler2D tDepth;
-        varying vec2 vUv;
         void main() { gl_FragColor = vec4(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).x, 0.0, 0.0, 1.0); }`,
       depthTest: false,
       depthWrite: false,
@@ -203,7 +195,7 @@ export class PixelPass extends Pass {
       depthTest: false,
       depthWrite: false,
     })
-    this.copy = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null } }, vertexShader: VERT, fragmentShader: COPY, depthTest: false, depthWrite: false })
+    this.copy = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null } }, vertexShader: VERT, fragmentShader: SPREAD, depthTest: false, depthWrite: false })
     this.quad = new FullScreenQuad(this.mat)
   }
 
@@ -232,7 +224,7 @@ export class PixelPass extends Pass {
 
   setSize(w: number, h: number) {
     this.depth.setSize(w, h)
-    for (const t of this.hist) t.setSize(w, h)
+    for (const t of this.hist) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
     this.mat.uniforms.uRes.value.set(w, h)
     this.valid = false
   }
@@ -286,7 +278,6 @@ export const PixelUpShader = {
     uniform vec2 uSrc;
     uniform float uCell;
     uniform vec2 uShift;
-    varying vec2 vUv;
     void main() {
       ivec2 cell = ivec2(floor((gl_FragCoord.xy + uShift) / uCell));
       gl_FragColor = vec4(texelFetch(tDiffuse, clamp(cell * 2, ivec2(0), ivec2(uSrc) - 1), 0).rgb, 1.0);
@@ -297,6 +288,8 @@ const eul = new THREE.Euler(0, 0, 0, 'YXZ')
 const fwd = new THREE.Vector3()
 const axis = new THREE.Vector3()
 const qInv = new THREE.Quaternion()
+const q0 = new THREE.Quaternion()
+const view0 = { fullWidth: 0, fullHeight: 0, offsetX: 0, offsetY: 0, width: 0, height: 0 }
 
 /**
  * 像素风这一帧的取景：四周各多渲染一格（setViewOffset，叠在已有的 view offset 上，比如手机底部面板让出的位置），
@@ -307,10 +300,11 @@ export function pixelView(camera: THREE.PerspectiveCamera, buf: THREE.Vector2, g
   const { cell, cols, rows } = grid
   const W = buf.x
   const H = buf.y
-  const v = camera.view?.enabled ? { ...camera.view } : null
+  // setViewOffset 改的是同一个 camera.view 对象：原来的抄一份，画完还原
+  const v = camera.view?.enabled ? Object.assign(view0, camera.view) : null
   // view offset 的单位里一个设备像素多大
   const s = v ? v.width / W : 1
-  const q0 = camera.quaternion.clone()
+  q0.copy(camera.quaternion)
   if (v) camera.setViewOffset(v.fullWidth, v.fullHeight, v.offsetX - cell * s, v.offsetY - cell * s, cols * cell * s, rows * cell * s)
   else camera.setViewOffset(W, H, -cell, -cell, cols * cell, rows * cell)
   camera.updateProjectionMatrix()

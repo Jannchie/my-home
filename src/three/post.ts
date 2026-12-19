@@ -1231,12 +1231,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
 
   const cssSize = () => renderer.getSize(new THREE.Vector2())
   const bufRes = new THREE.Vector2()
-  /** 像素风时一格多少设备像素（composer 按每格 2×2 采样渲染）；不是像素风时 0 */
-  let pixelCell = 0
+  /** 像素风的格子（composer 按每格 2×2 采样渲染）和定格子时的画布尺寸（设备像素）；不是像素风时 null（sizeComposer 定） */
+  let pixGrid: ReturnType<typeof pixelGrid> | null = null
+  const pixBuf = new THREE.Vector2()
   /** composer 的缓冲尺寸（像素风时比画布小得多）：后处理里按分辨率算的东西都用它 */
   const targetRes = (v: THREE.Vector2) => (composer ? v.set(composer.renderTarget1.width, composer.renderTarget1.height) : renderer.getDrawingBufferSize(v))
   /** composer 缓冲里每个 CSS 像素有几个像素 */
-  const targetRatio = () => (pixelCell ? (2 * renderer.getPixelRatio()) / pixelCell : renderer.getPixelRatio())
+  const targetRatio = () => (pixGrid ? (2 * renderer.getPixelRatio()) / pixGrid.cell : renderer.getPixelRatio())
 
   function build() {
     const pr = renderer.getPixelRatio()
@@ -1275,7 +1276,6 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     // 调色直接读测光那一遍每帧写的 1×1（uniform 对象共用）
     passes.grade.uniforms.uAdapt = passes.adapt.result
     const p = passes
-    // manga 紧跟 RenderPass（读线性的编码，不能先过 Base）；泛光后插在下标 1，漫画模式下不开
     // 像素风：场景一画完就把深度拷给 PixelPass（重投影到上一帧用）
     const scenePass = p.render
     const drawScene = scenePass.render.bind(scenePass)
@@ -1283,10 +1283,10 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       drawScene(r, write, read, dt, mask)
       p.pixel.captureDepth(r, read)
     }
+    // manga 紧跟 RenderPass（读线性的编码，不能先过 Base）；泛光后插在下标 1，漫画模式下不开
     // 像素：调色之后再挑色、量化（调色的雾感、暗角、色调不会把色阶又抹成渐变），上屏放大在最后
     for (const ps of [p.render, p.manga, p.accum, p.base, p.kuwahara, p.pigment, p.comic, p.sketch, p.tiltH, p.tiltV, p.adapt, p.grade, p.pixel, p.crt, p.pixelUp, p.smaa, p.fxaa]) composer.addPass(ps)
     appliedKey = ''
-    pixelCell = -1
     sizeComposer()
   }
 
@@ -1309,12 +1309,11 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     }
     passes.pixel.reset()
     if (pix) {
-      const grid = pixelGrid(pr, renderer.getDrawingBufferSize(bufRes))
-      pixelCell = grid.cell
+      const grid = (pixGrid = pixelGrid(pr, renderer.getDrawingBufferSize(pixBuf)))
       composer.setPixelRatio(1)
       composer.setSize(grid.cols * 2, grid.rows * 2)
     } else {
-      pixelCell = 0
+      pixGrid = null
       const s = cssSize()
       composer.setPixelRatio(pr)
       composer.setSize(s.x, s.y)
@@ -1329,6 +1328,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     composer.renderTarget2.dispose()
     composer = null
     passes = null
+    pixGrid = null
     appliedKey = ''
   }
 
@@ -1345,7 +1345,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     passes.fxaa.uniforms.resolution.value.set(1 / Math.max(1, res.x), 1 / Math.max(1, res.y))
     passes.kuwahara.uniforms.uStep.value = Math.max(1, pr * 0.9)
     passes.pixelUp.uniforms.uSrc.value.copy(res)
-    passes.pixelUp.uniforms.uCell.value = Math.max(1, pixelCell)
+    passes.pixelUp.uniforms.uCell.value = pixGrid?.cell ?? 1
     if (current.tilt) {
       passes.tiltH.uniforms.uMax.value = current.tilt.max * pr
       passes.tiltV.uniforms.uMax.value = current.tilt.max * pr
@@ -1399,7 +1399,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     const pix = look.stylize === 'pixel'
     p.smaa.enabled = crease && !profile.fxaa && !pix
     p.fxaa.enabled = profile.fxaa && !pix
-    if (pix !== pixelCell > 0) sizeComposer()
+    if (pix !== !!pixGrid) sizeComposer()
     if (bloom && !p.bloom) {
       // 用到才建（mip 链占显存）；排在遮蔽、体积光后面
       const s = cssSize()
@@ -1762,13 +1762,10 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
     }
   }
 
-  const pixelBuf = new THREE.Vector2()
   /** 像素风：四周多画一格、漫游时朝向按格吸附（pixel.ts pixelView）；不是像素风时照常画 */
   function pixelFrame(draw: () => void) {
-    if (!passes || pixelCell <= 0) return draw()
-    const p = passes
-    const buf = renderer.getDrawingBufferSize(pixelBuf)
-    pixelView(camera, buf, pixelGrid(renderer.getPixelRatio(), buf), walking, p.pixelUp.uniforms.uShift.value, p.pixel.viewProj, draw)
+    if (!passes || !pixGrid) return draw()
+    pixelView(camera, pixBuf, pixGrid, walking, passes.pixelUp.uniforms.uShift.value, passes.pixel.viewProj, draw)
   }
 
   const hook = {
@@ -1860,7 +1857,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
         }
       }))
     },
-    resize(w: number, h: number) {
+    resize() {
       if (!composer) return
       sizeComposer()
     },
