@@ -139,6 +139,9 @@ export function clearDeep<T extends THREE.Object3D>(o: T, color: string, a = 0.4
   return o
 }
 
+/** 只接阴影的地面（缩略图、预览）。不写深度：挂着的素材在 y = 0 以下，写了的话它们的玻璃（和地面一起排进透明队列）会被地面挡没 */
+export const shadowCatcher = (opacity: number) => new THREE.ShadowMaterial({ opacity, depthWrite: false })
+
 /** 竖直的玻璃板（柜门玻璃、展示柜）：薄圆角盒 + 半透明（默认色同 kit.ts 的 C.glass） */
 export function glassPane(w: number, h: number, t: number, at: { x?: number; y: number; z: number }, color = '#bfe6ff') {
   const m = rbox(w, h, t, color, at, 0.2)

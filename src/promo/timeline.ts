@@ -25,6 +25,7 @@ import { hasTag, matchSel, type Sel, type Tag } from '../three/tags'
 import { SelectFrame } from '../three/selectFrame'
 import { t as t_ } from '../i18n'
 import { L, personName } from './text'
+import { shadowCatcher } from '../three/geo'
 
 export const BEAT = 60 / 96
 export const BAR = BEAT * 4
@@ -168,7 +169,7 @@ export class Director {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new PromoScene(canvas)
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14 }))
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), shadowCatcher(0.14))
     this.ground.receiveShadow = true
     this.ground.visible = false
     this.scene.extra.add(this.ground)

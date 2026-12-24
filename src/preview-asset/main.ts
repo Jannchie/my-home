@@ -7,6 +7,7 @@ import { furnitureModel } from '../three/house'
 import { createStage, fitSun, frameCamera } from '../three/stage'
 import { toon } from '../three/toon'
 import { DIRS, runSheet } from './sheet'
+import { shadowCatcher } from '../three/geo'
 
 const q = new URLSearchParams(location.search)
 if (q.has('ids') || q.has('match') || q.has('from') || q.has('cat')) runSheet(q)
@@ -23,7 +24,7 @@ function single() {
   const stage = createStage(canvas, { preserve: true })
   stage.renderer.shadowMap.autoUpdate = false
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(600, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.16 }))
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(600, 64).rotateX(-Math.PI / 2), shadowCatcher(0.16))
   ground.receiveShadow = true
   stage.scene.add(ground)
 

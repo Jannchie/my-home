@@ -8,6 +8,7 @@ import { lingualKey } from './signLang'
 import { basePalette } from './stylePalettes'
 import { addOutlines, disposeUnshared } from './toon'
 import { createStage, fitSun, frameCamera, type Stage } from './stage'
+import { shadowCatcher } from './geo'
 
 let stage: Stage | null = null
 const cache = new Map<string, string>()
@@ -19,7 +20,7 @@ function getStage() {
     stage = createStage(cv, { preserve: true, shadowSize: 1024 })
     stage.renderer.setPixelRatio(1)
     stage.resize(SIZE, SIZE)
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.12 }))
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), shadowCatcher(0.12))
     ground.receiveShadow = true
     stage.scene.add(ground)
   }

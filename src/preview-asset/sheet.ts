@@ -12,6 +12,7 @@ import { ASSETS, type AssetDef } from '../three/assets'
 import { furnitureModel } from '../three/house'
 import { createStage, fitSun, frameCamera } from '../three/stage'
 import { disposeUnshared } from '../three/toon'
+import { shadowCatcher } from '../three/geo'
 
 /** 取景方向（和单件预览页一致） */
 export const DIRS: Record<string, [number, number, number]> = {
@@ -71,7 +72,7 @@ export function runSheet(q: URLSearchParams) {
   const stage = createStage(gl, { preserve: true })
   stage.renderer.setPixelRatio(1)
   stage.renderer.shadowMap.autoUpdate = false
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(600, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.16 }))
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(600, 64).rotateX(-Math.PI / 2), shadowCatcher(0.16))
   ground.receiveShadow = true
   stage.scene.add(ground)
   const fill = new THREE.DirectionalLight('#ffffff', 0.35)

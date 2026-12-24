@@ -23,6 +23,7 @@ import { GROUP_ICONS, ICONS, STYLE_ICONS } from '../ui/icons'
 import { placing, selection, viewMode } from '../store'
 import { lang, t } from '../i18n'
 import { routeAsset } from '../router'
+import { shadowCatcher } from '../three/geo'
 
 const filter = reactive<Filter>({ group: 'all', room: 'all', type: 'all', style: 'all', size: 'all', query: '', fixtures: true })
 // 细分类型：换大类时回到「全部」；只在选了某个大类时列出（全部大类下类型太多）
@@ -165,7 +166,7 @@ function loop() {
 onMounted(() => {
   stage = createStage(canvas.value!, { quality: activeQuality() })
   stage.renderer.shadowMap.autoUpdate = false
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.14 }))
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), shadowCatcher(0.14))
   ground.receiveShadow = true
   stage.scene.add(ground, fx.group)
   controls = new OrbitControls(stage.camera, canvas.value!)
