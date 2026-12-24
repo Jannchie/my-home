@@ -11,6 +11,7 @@ import { edgesOf, fixtureBox, pointInPolygon, projectToSegment, uid, type Fixtur
 import { propsOn, toWorld } from './surface'
 import { poseDoors, type SurfaceDef } from './three/kit'
 import { isIndoor } from './walls'
+import { offThickWall } from './place'
 import { DOOR_ZONES, STAIR_ZONES, type Occupancy } from './occupancy'
 import { cabinetsOn, fitIn, poseOnStorageSpot, setOpen, SPOT_CABINET_TYPES } from './cabinet'
 import { ASSET_MAP, ASSETS, type StyleTag } from './three/assets'
@@ -99,7 +100,7 @@ export function cabinetsOnSpots(c: StowCtx, only?: Fixture['builtinType']) {
     d.style = room ? d.styleFor(room) : base
     const def = cabinetFor(c, fx)
     if (!def) continue
-    d.out.push({ id: uid('u'), asset: def.id, ...poseOnStorageSpot(fx, def.id), color: d.colorFor(def) })
+    d.out.push({ id: uid('u'), asset: def.id, ...offThickWall(c.plan, room, poseOnStorageSpot(fx, def.id), def.w, def.d), color: d.colorFor(def) })
   }
   d.style = base
 }

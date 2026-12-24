@@ -400,8 +400,8 @@ function sideboardNordic(p: string[]) {
     const x = -w / 2 + 2.5 + 0.8 + 26.4 + i * 53.2
     const parts: THREE.Object3D[] = [front(52, dh, d, sub, x, fy + 0.8)]
     for (let k = 0; k < 8; k++) parts.push(rbox(4.6, dh - 4, 1, shade(sub, -0.04), { x: x - 22.75 + k * 6.5, y: fy + 2.8, z: d / 2 + 1.5 }, 0.5))
-    const left = i === 0
-    g.add(moving(parts, [x + (left ? -26 : 26), fy + 0.8, d / 2 - 0.4], swing(left)))
+    // 两扇都从左边铰接：右边那扇要是往右开，会挡住旁边的抽屉
+    g.add(moving(parts, [x - 26, fy + 0.8, d / 2 - 0.4], swing(true)))
   }
   for (let i = 0; i < 3; i++) {
     const y = fy + 0.8 + i * (h3 + 0.8)
@@ -852,7 +852,13 @@ function drawerTower(p: string[], n: number) {
   return { g, h: top + 2.4 }
 }
 
-/** 钢架置物架：n 层网格层板，全部空着 */
+/** 钢架置物架：n 层网格层板，全部空着。各层边框的中心高度（层面在它上面 0.7） */
+const steelRackYs = (n: number, h: number) => Array.from({ length: n }, (_, k) => (k === n - 1 ? h - 0.7 : 14 + (k * (h - 14.7)) / (n - 1)))
+/** 顶层以下的各层：避开四角立柱（x ±43、z ±20.5，半径 1.3） */
+const steelRackSurfaces = (n: number, h: number): SurfaceDef[] => {
+  const ys = steelRackYs(n, h)
+  return ys.slice(0, -1).map((y, i) => ({ y: y + 0.7, h: Math.floor((ys[i + 1] - y - 0.9 - 0.7) * 10) / 10, shape: [rectPoly(-41, -21, 41, 21)] }))
+}
 function steelRack(p: string[], n: number, h: number) {
   const [steel] = p
   const g = new THREE.Group()
@@ -864,15 +870,15 @@ function steelRack(p: string[], n: number, h: number) {
       g.add(puck(2, 1.5, C.ink, { x, z }))
       g.add(cyl(1.3, 1.3, h - 1.5, steel, { x, y: 1.5, z }, 10))
     }
-  for (let k = 0; k < n; k++) {
-    const y = k === n - 1 ? h - 0.7 : 14 + (k * (h - 14.7)) / (n - 1)
+  for (const y of steelRackYs(n, h)) {
     for (const s of [-1, 1]) {
       g.add(barX(-44, 44, y, s * 21.5, 0.7, steel))
       g.add(barZ(-21.5, 21.5, y, s * 44, 0.7, steel))
-      g.add(barX(-43, 43, y - 1.2, s * 10, 0.5, steel))
+      g.add(barX(-44, 44, y - 0.4, s * 10, 0.5, steel))
     }
+    // 网条顶和边框顶齐平：东西是放在网条上的
     for (let x = -38; x <= 38; x += 5.4) {
-      const m = barZ(-21.5, 21.5, y - 0.35, x, 0.35, wire)
+      const m = barZ(-21.5, 21.5, y + 0.35, x, 0.35, wire)
       m.userData.noOutline = true
       g.add(m)
     }
@@ -881,6 +887,12 @@ function steelRack(p: string[], n: number, h: number) {
 }
 
 /** 工业风水管 + 实木层板置物架 */
+const pipeShelfYs = (n: number, h: number) => Array.from({ length: n }, (_, k) => (k === n - 1 ? h - 3 : 10 + (k * (h - 13)) / (n - 1)))
+/** 顶层以下的各层：左右两端的立杆（x ±44，管箍半径 2.3）以里，净高到上一层的管箍 / 法兰底 */
+const pipeShelfSurfaces = (n: number, h: number): SurfaceDef[] => {
+  const ys = pipeShelfYs(n, h)
+  return ys.slice(0, -1).map((y, i) => ({ y: y + 3, h: Math.floor((ys[i + 1] - y - 4) * 10) / 10, shape: [rectPoly(-41.5, -17, 41.5, 17)] }))
+}
 function pipeShelf(p: string[], n: number, h: number) {
   const [plank, pipe, fit] = p
   const w = 100
@@ -894,11 +906,10 @@ function pipeShelf(p: string[], n: number, h: number) {
       g.add(cyl(1.6, 1.6, h - 4, pipe, { x, y: 0.8, z }, 12))
       g.add(puck(3.6, 1, pipe, { x, y: h - 3.9, z }))
     }
-  for (let k = 0; k < n; k++) {
-    const y = k === n - 1 ? h - 3 : 10 + (k * (h - 13)) / (n - 1)
+  pipeShelfYs(n, h).forEach((y, k) => {
     g.add(rbox(w, 3, d, plank, { y }, 0.8))
     if (k < n - 1) for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(2.3, 2.3, 3, fit, { x: sx * 44, y: y - 3, z: sz * 12 }, 12))
-  }
+  })
   return g
 }
 
@@ -1474,7 +1485,7 @@ export const ROOMS: AssetDef[] = [
     [3, 90],
     [5, 180],
   ] as [number, number][]).map(([n, h]) =>
-    withPals({ id: `st-steel-rack-${n}`, name: '钢架置物架', sizeLabel: `${n} 层`, category: 'storage', w: 90, d: 45, h, surface: h, build: (p) => steelRack(p, n, h) }, [
+    withPals({ id: `st-steel-rack-${n}`, name: '钢架置物架', sizeLabel: `${n} 层`, category: 'storage', w: 90, d: 45, h, surface: h, surfaces: steelRackSurfaces(n, h), build: (p) => steelRack(p, n, h) }, [
       ['modern', C.steel, M.silver, M.silver],
       ['modern', M.black, M.char, M.char],
       ['industrial', I.steel, I.iron, I.iron],
@@ -1487,7 +1498,7 @@ export const ROOMS: AssetDef[] = [
     [3, 100],
     [5, 180],
   ] as [number, number][]).map(([n, h]) =>
-    withPals({ id: `st-pipe-shelf-${n}`, name: '水管置物架', sizeLabel: `${n} 层`, category: 'storage', w: 100, d: 35, h, surface: h, build: (p) => pipeShelf(p, n, h) }, [
+    withPals({ id: `st-pipe-shelf-${n}`, name: '水管置物架', sizeLabel: `${n} 层`, category: 'storage', w: 100, d: 35, h, surface: h, surfaces: pipeShelfSurfaces(n, h), build: (p) => pipeShelf(p, n, h) }, [
       ['industrial', I.walnut, I.iron, I.iron],
       ['industrial', I.leather, I.iron, I.rust],
       ['industrial', N.oak, I.iron, I.steel],

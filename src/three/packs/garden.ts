@@ -1807,7 +1807,8 @@ export const GARDEN: AssetDef[] = [
   A('gd-potting-bench', '园艺工作台', 'outdoor', [100, 50, 140], BENCH_PAL, pottingBench, {
     keep: true,
     surface: 90,
-    surfaceShape: [rectPoly(-50, -23, 50, 25)],
+    // 后面一截上方是挂着工具的横杆和搁板，不摆东西
+    surfaceShape: [rectPoly(-50, -8.5, 50, 25)],
     surfaces: [
       { y: 130, shape: [rectPoly(-48, -23, 48, -9)] },
       { y: 112, kind: 'hook', shape: [rectPoly(-40, -22.4, 40, -20)], h: 22 },

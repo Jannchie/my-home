@@ -33,6 +33,10 @@ export interface ShowerSpot {
 
 /** 淋浴模型的沿墙占用（side 模式从原点往 +x；over 模式以原点为中心） */
 export const SHOWER_SPAN = { full: 66, compact: 44, over: 44 }
+/** 侧墙淋浴台面上能摆东西的一段（showerModel 的局部 x）：y 台面高，水栓从 mixer 开始、底在 under；x1 往外是软管 */
+export const SHOWER_SHELF = { x0: 1, x1: 31, y: 60.4, mixer: 11, under: 75 }
+/** 淋浴在占用表里的 id（跟浴缸本体分开：浴缸边沿上的东西也不能顶进淋浴里） */
+export const showerId = (tub: string) => `${tub}~shower`
 
 /** 从 q 沿 dir 打到房间边界：返回墙面距离（已扣半墙厚）和撞到的边 */
 function rayWall(ctx: Ctx, room: Room, q: Vec, dir: Vec) {

@@ -1393,9 +1393,17 @@ function clothes(w: number, d: number, maxH: number, y: number, seed: number, z 
   for (let c = 0; c < cols; c++) {
     let yy = y
     const x = -w / 2 + cw * (c + 0.5)
-    while (true) {
+    // 先排出几件，再一起拉伸到正好叠满 maxH：叠在衣服上的东西不会悬着
+    const ths: number[] = []
+    let sum = 0
+    for (;;) {
       const th = 2.5 + r() * 2.5
-      if (yy + th > y + maxH) break
+      if (ths.length && sum + th > maxH) break
+      ths.push(th)
+      sum += th
+    }
+    for (const t of ths) {
+      const th = (t * maxH) / sum
       const col = CLOTH[Math.floor(r() * CLOTH.length)]
       g.add(rbox(cw - 2 - r() * 2, th + 0.2, d - 2 - r() * 2, col, { x: x + (r() - 0.5), y: yy - 0.3, z: z + (r() - 0.5) }, Math.min(1.2, th * 0.4)))
       yy += th

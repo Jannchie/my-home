@@ -144,7 +144,21 @@ export function holePanel(
   corner = 1.5,
   o: { seg?: number; bevel?: number } = {},
 ) {
-  const bevel = o.bevel ?? Math.min(0.4, t * 0.2)
+  let bevel = o.bevel ?? Math.min(0.4, t * 0.2)
+  // 方孔顶到板边（柜口和底板、顶板齐平）：轮廓和洞重合，三角化会把洞口斜着填死一半。让洞离板边留一丝、整块板不倒角
+  // （倒角把洞往外扩、把轮廓往里收，还是会碰上）
+  const edge = 0.05
+  const reach = (k: number) => (q: Hole) => q.kind === 'rect' && (q.x - q.w / 2 < -w / 2 + k || q.x + q.w / 2 > w / 2 - k || q.y < k || q.y + q.h > h - k)
+  if (holes.some(reach(bevel * 2 + 0.01))) {
+    bevel = 0
+    holes = holes.map((q) => {
+      if (q.kind !== 'rect' || !reach(edge)(q)) return q
+      const x0 = Math.max(q.x - q.w / 2, -w / 2 + edge)
+      const x1 = Math.min(q.x + q.w / 2, w / 2 - edge)
+      const y0 = Math.max(q.y, edge)
+      return { ...q, x: (x0 + x1) / 2, y: y0, w: x1 - x0, h: Math.min(q.y + q.h, h - edge) - y0 }
+    })
+  }
   // 圆角不能小于倒角：轮廓往里收 bevel 时四角会自交，板面三角化丢一大块（直接看穿）
   const r = corner > 0 ? Math.min(Math.max(corner, bevel), w / 2, h / 2) : 0
   const s = new THREE.Shape()

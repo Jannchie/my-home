@@ -2,7 +2,7 @@
 // 约定见 kit.ts 开头。
 
 import * as THREE from 'three'
-import { ball, cached, capsule, cup, cyl, face, markWater, puck, rbox, shade, toon, torus, tray } from '../toon'
+import { ball, cached, capsule, cup, cyl, face, faceOn, markWater, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { artFace, artOverride } from '../artwork'
 import { C, G, S, ellipsePoly, glow, holePanel, legs, rectPoly, rng, shell, type AssetDef, type Fx, type StyleTag, paintPanel, paintLandscape, paintFlower, paintAbstract } from '../kit'
 import { drawerLv, drawerOf, hollow, slideDoor, swingDoor } from '../cabinetKit'
@@ -673,7 +673,8 @@ function litterBox(p: string[]) {
 function petBowl(p: string[]) {
   const [main, sub] = p
   const g = new THREE.Group()
-  g.add(rbox(38, 3, 20, main, {}, 1.5))
+  // 圆角收到 0.6：前沿留出一条平面给爪印，圆角 1.5 时前沿是整个半圆，爪印只有中线碰得到
+  g.add(rbox(38, 3, 20, main, {}, 0.6))
   for (const s of [-1, 1]) g.add(cup(7.5, 6, 6, 1, sub, { x: s * 9.5, y: 3 }))
   // 粮堆的底：铺满碗底的一层，上面的粮粒都压在它上面（以前靠随机高度，整堆离碗底 0.07，还有一粒单独悬着）
   g.add(cyl(4.9, 4.6, 1.6, shade('#c98b52', -0.05), { x: -9.5, y: 3.9 }, 16))
@@ -687,8 +688,8 @@ function petBowl(p: string[]) {
   // 水面和碗同样 32 段，边缘嵌进碗壁
   g.add(noOutline(clearMat(cyl(6.2, 6.2, 0.3, C.sky, { x: 9.5, y: 7 }, 32), C.sky, 0.6)))
   // 爪印
-  g.add(noOutline(ball(1.4, C.pink, { y: 1.5, z: 10.2 }, [1, 1, 0.25])))
-  for (let k = 0; k < 3; k++) g.add(noOutline(ball(0.6, C.pink, { x: -1.2 + k * 1.2, y: 2.7 - (k % 2) * 0.3, z: 10.1 }, [1, 1, 0.3])))
+  g.add(noOutline(ball(0.75, C.pink, { y: 1.15, z: 10 }, [1.2, 0.8, 0.25])))
+  for (let k = 0; k < 3; k++) g.add(noOutline(ball(0.33, C.pink, { x: -0.8 + k * 0.8, y: 1.95 + (k % 2) * 0.2, z: 10 }, [1, 1, 0.4])))
   return g
 }
 
@@ -710,7 +711,8 @@ function dog(p: string[]) {
     ear.rotation.y = PI / 4
     g.add(ear)
   }
-  g.add(face(14, { y: 36, z: 12.8 }))
+  // 五官贴着球面：平面摆的话外侧腮红离脸颊近 1cm，侧看是突出的一片（猫同理）
+  g.add(faceOn(14, [0, 34, 4], 10, 2))
   g.add(torus(4, 1.8, main, { y: 24, z: -17, ry: PI / 2 }))
   g.add(torus(7.5, 1, acc, { y: 25.5, z: 2.5, rx: PI / 2 - 0.3 }))
   // 铃铛挂在下巴底下、项圈前端的位置（项圈前半圈埋在头里；以前铃铛低 1cm 多，悬在胸前）
@@ -735,7 +737,7 @@ function cat(p: string[]) {
     ear.rotation.y = PI / 4
     g.add(ear)
   }
-  g.add(face(12, { y: 25.5, z: 8.9 }))
+  g.add(faceOn(12, [0, 25, 2], 8, 0.5))
   g.add(ball(0.8, C.pink, { y: 23.5, z: 9.7 }))
   g.add(torus(9, 1.6, main, { y: 1.6, z: -2, rx: PI / 2 }, PI * 0.8))
   return g

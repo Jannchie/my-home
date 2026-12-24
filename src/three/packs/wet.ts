@@ -1587,10 +1587,10 @@ const DRESSING: AssetDef[] = [
   define('wet-mirror-cabinet', '镜柜', 'storage', [MC.w, MC.d, MC.h], CAB_PALS, mirrorCabinet, {
     mount: MC.mount,
     surfaces: [
-      { y: MC.mount + 1.5, shape: [rectPoly(-28.4, -6.4, 28.4, 5.2)] },
-      { y: MC.mount + 12.5, shape: MC_COL() },
-      { y: MC.mount + 32, shape: MC_COL() },
-      { y: MC.mount + 51, shape: MC_COL() },
+      { y: MC.mount + 1.5, h: 9, shape: [rectPoly(-28.4, -6.4, 28.4, 5.2)] },
+      { y: MC.mount + 12.5, h: 18, shape: MC_COL() },
+      { y: MC.mount + 32, h: 17.5, shape: MC_COL() },
+      { y: MC.mount + 51, h: 17, shape: MC_COL() },
       // 镜门后面的三层
       { y: MC.mount + 12.5, h: 18.5, inside: true, shape: [rectPoly(-17.6, -6.4, 17.6, 4.8)] },
       { y: MC.mount + 32, h: 18, inside: true, shape: [rectPoly(-17.6, -6.4, 17.6, 4.8)] },

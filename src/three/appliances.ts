@@ -232,12 +232,13 @@ export function wineCoolerModel(body: string, w: number, d: number, h: number) {
 export function washerSpotModel(w: number, d: number) {
   const g = new THREE.Group()
   const pan = '#e8edf2'
-  const rim = 3
+  // 沿薄一点：60 宽的机器放在 64 的盘里，两侧正好落在沿里面
+  const rim = 1.6
   const rh = 4.5
-  g.add(rbox(w, 1, d, pan, {}, 0.4))
+  g.add(rbox(w, 0.8, d, pan, {}, 0.3))
   for (const s of [-1, 1]) {
-    g.add(rbox(w, rh, rim, pan, { z: (s * (d - rim)) / 2 }, 1))
-    g.add(rbox(rim, rh, d - rim * 2 + 2, pan, { x: (s * (w - rim)) / 2 }, 1))
+    g.add(rbox(w, rh, rim, pan, { z: (s * (d - rim)) / 2 }, 0.7))
+    g.add(rbox(rim, rh, d - rim * 2 + 1, pan, { x: (s * (w - rim)) / 2 }, 0.7))
   }
   // 排水口（防水盘右后角的圆形排水盖）
   const dx = w / 2 - rim - 6
@@ -245,7 +246,8 @@ export function washerSpotModel(w: number, d: number) {
   g.add(cyl(4.4, 4.6, 1.6, '#c4ccd4', { x: dx, y: 1, z: dz }, 20))
   g.add(cyl(3, 3, 0.6, '#8f99a3', { x: dx, y: 2.5, z: dz }, 16))
   // 给水龙头：贴墙一侧，比一般洗衣机高
-  const tx = -w / 2 + 6
+  // 离盘边 16：跨在洗衣机上的置物架立柱在两侧，不会撞上
+  const tx = -w / 2 + 16
   g.add(rbox(4, 4, 3, '#c8ced6', { x: tx, y: 108, z: -d / 2 + 1.5 }, 1))
   g.add(cyl(1, 1, 5, '#c8ced6', { x: tx, y: 109.6, z: -d / 2 + 3, rx: Math.PI / 2 }, 10))
   g.add(rbox(5, 1.6, 1.6, '#5aa0d8', { x: tx, y: 113, z: -d / 2 + 2 }, 0.6))

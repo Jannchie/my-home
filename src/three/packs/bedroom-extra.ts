@@ -539,7 +539,7 @@ const VANITY_SURF = (w: number, d: number, z0: number) => [rectPoly(-w / 2 + 2, 
 const VANITIES: AssetDef[] = [
   define('be-vanity-fold-open', '折叠镜化妆桌', 'bedroom', [80, 45, 97], VANITY_PALS, vanityFold(true), { form: 'open', formLabel: '镜子立起', surface: 73, surfaceShape: VANITY_SURF(80, 45, 2), surfaces: deskSurfaces(80, 45, 73), openable: true }),
   define('be-vanity-fold-closed', '折叠镜化妆桌', 'bedroom', [80, 45, 75], VANITY_PALS, vanityFold(false), { form: 'closed', surface: 73, surfaceShape: VANITY_SURF(80, 45, 3.4), surfaces: deskSurfaces(80, 45, 73), openable: true }),
-  define('be-vanity-tri', '三面镜梳妆台', 'bedroom', [90, 45, 143], VANITY_PALS, vanityTri, { surface: 74, surfaceShape: VANITY_SURF(90, 45, -8), surfaces: deskSurfaces(90, 45, 74), openable: true }),
+  define('be-vanity-tri', '三面镜梳妆台', 'bedroom', [90, 45, 143], VANITY_PALS, vanityTri, { surface: 74, surfaceShape: VANITY_SURF(90, 45, -5), surfaces: deskSurfaces(90, 45, 74), openable: true }),
   define('be-kyodai', '和风鏡台', 'bedroom', [46, 33, 86.2], KYODAI_PALS, centerZBuild(kyodai), { category: 'japanese', surface: 30, surfaceShape: [rectPoly(-21, -4, 21, 15)], surfaces: KYODAI_SURF, openable: true }),
   define('be-vanity-hollywood', '好莱坞灯泡化妆台', 'bedroom', [100, 45, 135], VANITY_PALS, vanityHollywood, { surface: 75, surfaceShape: VANITY_SURF(100, 45, -15), surfaces: deskSurfaces(100, 45, 75), openable: true }),
   define('be-vanity-wall', '北欧圆镜化妆桌', 'bedroom', [70, 38, 168], VANITY_PALS, vanityWall, { surface: 74, surfaceShape: VANITY_SURF(70, 38, -15), surfaces: deskSurfaces(70, 38, 74), openable: true }),

@@ -143,3 +143,21 @@ export function wallThicknessAt(plan: Pick<Plan, 'rooms' | 'wall' | 'wallOuter'>
   const inner = plan.rooms.some((r) => r !== self && isIndoor(r) && (!self || r.floor === self.floor) && pointInPolygon(probe, r.points))
   return inner ? plan.wall : plan.wallOuter
 }
+
+/**
+ * 沿房间的一条边，[t0, t1] 这一段的墙面离墙中线最远多少（半个墙厚）。
+ * 一条边可能一部分是隔墙、一部分是外墙（L 形的邻房、比邻房长出来的一截），贴墙的东西跨在两段上时要按厚的让。
+ */
+export function wallHalf(plan: Pick<Plan, 'rooms' | 'wall' | 'wallOuter'>, room: Room, e: EdgeInfo): (t0: number, t1: number) => number {
+  if (!isIndoor(room)) return () => plan.wallOuter / 2
+  const inner = plan.rooms
+    .filter((r) => r !== room && isIndoor(r) && r.floor === room.floor)
+    .flatMap((r) => sharedIntervals(e, r))
+    .sort((a, b) => a[0] - b[0])
+  return (t0, t1) => {
+    // 从 t0 往后把隔墙的区间接起来，接不到 t1 就是有一截外墙
+    let at = Math.max(0, t0)
+    for (const [lo, hi] of inner) if (lo <= at + 1 && hi > at) at = hi
+    return at >= Math.min(e.length, t1) - 1 ? plan.wall / 2 : plan.wallOuter / 2
+  }
+}

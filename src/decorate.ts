@@ -22,7 +22,7 @@ import {
   type Room,
   type Vec,
 } from './model'
-import { boxInsideWalls, firstDoorCenter, isSashWindow, placeCandidates, type PlaceSpec } from './place'
+import { boxInsideWalls, firstDoorCenter, isSashWindow, offThickWall, placeCandidates, type PlaceSpec } from './place'
 import { fixFloor, type CheckItem } from './checklist'
 import { ASSETS, ASSET_MAP, STYLE_LABELS, type AssetMeta, type StyleTag } from './three/assetIndex'
 import { rng, type Poly } from './three/kit'
@@ -36,7 +36,7 @@ import { furnitureBox } from './snap'
 import { floorOf } from './floors'
 import { deskExtras, fridgeSpot, settleDesks, tidyDesks, workstations } from './workstation'
 import { appliancesOn, isApplianceOf, isMainAppliance, poseOnSpot, type SpotKind } from './appliance'
-import { cornerSpots, showerBoxes, showerSpot } from './bathroom'
+import { cornerSpots, SHOWER_SHELF, showerBoxes, showerId, showerSpot } from './bathroom'
 import { lidSizeFor } from './three/packs/bath-extra'
 import { kitchenSlots, openingsOn, rotFacingWall } from './model'
 import { isWallOwner, snapToHook } from './surface'
@@ -57,7 +57,7 @@ import { baseFloorId, floorViews, isMultiFloor, riseOf, stampFloor } from './flo
 import { stairFootprint, stairToWorld, stairUnderZone, stairWalk, withStairKeepout } from './stairs'
 import { NavGrid } from './nav'
 import { arrange, bedSides, pickWidth, twinCenters, type Pick, type Slot } from './arrange'
-import { HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, boxesOverlap, footprint, type PlaceOpts, type ZoneKind } from './occupancy'
+import { HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, boxesOverlap, footprint, solidFixture, type PlaceOpts, type ZoneKind } from './occupancy'
 import { seatOnBeams } from './beamMount'
 import { modelsMeet } from './three/meshclip'
 
@@ -707,7 +707,9 @@ class Decorator {
     asset = this.vary(asset)
     const def = ASSET_MAP.get(asset)!
     const spec: PlaceSpec = { kind: 'ps', lengths: [def.w], depth: def.d, front: 0, sash: true, guardFront: true, ...opts }
-    const c = placeCandidates(room, this.ctx(), spec)
+    // 跳舞毯这类低矮的东西不压在地毯上：底板比毯面还低，会被毯子淹掉
+    const rugs = def.h <= 8 ? this.rugBoxes() : []
+    const c = placeCandidates(room, this.ctx(), spec).filter((p) => !rugs.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot))))
     // 前几名里随机挑一个，每次布置都有点不一样（不顶到墙上已挂的东西）
     const f = this.pickClear(c, asset, 3)
     if (f && !this.allow(asset, f)) return null
@@ -1338,7 +1340,7 @@ class Decorator {
         // 浴缸上方的墙角可以挂，但整个架子要高过浴缸边沿（淋浴房的玻璃隔断更高），不能有一层伸进浴缸里
         const over = (f: Fixture) => f.kind === 'bathtub' && (def.mount ?? 0) >= Math.max(...fixtureSpans(f).map(([, , hi]) => hi)) + 2
         spots = base
-          .filter((s) => !fixtures.some((f) => !over(f) && boxOverlaps(fixtureBox(f), s.box)))
+          .filter((s) => !fixtures.some((f) => !over(f) && boxOverlaps(fixtureBox(f), s.box)) && this.canPlace(def.id, s.x, s.y, s.rot))
           .map((s) => ({ s, score: (tubs.some((b) => boxOverlaps(b, s.box)) ? 10 : 0) + this.rand() }))
       } else {
         // 落地的伸缩杆：整块占地都要空着（设备、浴缸、已摆的落地家具都不能压），靠着浴缸外侧的墙角优先
@@ -1411,6 +1413,8 @@ class Decorator {
       const cz = poly.reduce((s, q) => s + q[1], 0) / poly.length
       const s = snapToHook({ ...parent, wall: isWallOwner(parent.asset) }, poly, toWorld(parent, cx, cz))
       const z = (parent.z ?? 0) + lv.y
+      // 比钩子下面的净空还长：下摆会穿过衣帽架的伞圈、底座
+      if (def.h > (lv.h ?? Infinity)) continue
       if (!this.hangFits(asset, s.x, s.y, s.rot, z, parent.id)) continue
       const f: Furniture = { id: uid('u'), asset, x: s.x, y: s.y, rot: s.rot, color: this.colorFor(def), z }
       this.out.push(f)
@@ -1610,10 +1614,21 @@ class Decorator {
         const along = { x: s.n.y * s.sx, y: -s.n.x * s.sx }
         const items = ['wet-face-wash', 'wet-bath-pouf', 'wet-razor', 'wet-conditioner'].filter((id) => ASSET_MAP.has(id)).sort(() => this.rand() - 0.5)
         const n = this.rand() < 0.5 ? 1 : 2
-        for (let i = 0; i < n && i < items.length; i++) {
-          const p = add(add(s.p, mul(along, 50 + i * 9)), mul(s.n, 6.5))
-          const f = this.push(items[i], p.x, p.y, rotFacingWall(mul(s.n, -1)), true)
-          f.z = 60.4
+        // 从台面靠浴缸的一头排起：第一件在水栓左边，后面的要矮过水栓底（SHOWER_SHELF.under）；另一头是软管和滑杆
+        let at = SHOWER_SHELF.x0
+        let k = 0
+        for (const id of items) {
+          const a = ASSET_MAP.get(id)!
+          if (k >= n) break
+          if (at + a.w > SHOWER_SHELF.x1 || (at + a.w > SHOWER_SHELF.mixer && SHOWER_SHELF.y + a.h > SHOWER_SHELF.under)) continue
+          const p = add(add(s.p, mul(along, at + a.w / 2)), mul(s.n, 7))
+          const f = this.push(id, p.x, p.y, rotFacingWall(mul(s.n, -1)), true)
+          f.x = Math.round(p.x * 10) / 10
+          f.y = Math.round(p.y * 10) / 10
+          f.z = SHOWER_SHELF.y
+          this.parentOf.set(f.id, showerId(tub.id))
+          at += a.w + 1
+          k++
         }
       }
     }
@@ -2411,7 +2426,10 @@ class Decorator {
         const picks = this.appliancesFor(fx)
         // 同一处的几台（洗衣机 + 烘干机）用同一套颜色
         const color = this.colorFor(ASSET_MAP.get(picks[0][0])!)
-        for (const [id, lx] of picks) this.out.push({ id: uid('u'), asset: id, ...poseOnSpot(fx, id, lx), color })
+        for (const [id, lx] of picks) {
+          const def = ASSET_MAP.get(id)!
+          this.out.push({ id: uid('u'), asset: id, ...offThickWall(this.plan, room, poseOnSpot(fx, id, lx), def.w, def.d), color })
+        }
       }
       if (spots.length || this.out.some((f) => isApplianceOf(f, kind))) continue
       // 全户一台：别的楼层有这种位或已经放了一台，这一层就不靠墙另放
@@ -2497,17 +2515,20 @@ class Decorator {
 
   private rackOver(room: Room, washer: Furniture, wd: AssetMeta, rack: AssetMeta) {
     // 架子比洗衣机宽：洗衣机在墙角时往外挪，两侧都不能伸进墙里、压到旁边的设备（洗面台、管道井）
-    const others = this.plan.fixtures.filter((f) => f.kind !== 'washer').map(fixtureBox)
+    const others = this.plan.fixtures.filter((f) => f.kind !== 'washer').map((f) => fixtureBox(solidFixture(f)))
     const slack = (rack.w - wd.w) / 2
-    for (const lx of [0, slack, -slack, slack / 2, -slack / 2]) {
-      const p = toWorld(washer, lx, -wd.d / 2 + rack.d / 2)
+    const wide = Math.abs(Math.sin((washer.rot * Math.PI) / 180)) < 0.5 ? { x: 0.8, y: 0 } : { x: 0, y: 0.8 }
+    // slack + 1：正好贴着侧墙时坐标取整会嵌进去一点，再往外让 1
+    for (const lx of [0, slack, -slack, slack + 1, -slack - 1, slack / 2, -slack / 2]) {
+      const q = toWorld(washer, lx, -wd.d / 2 + rack.d / 2)
+      const p = { x: Math.round(q.x), y: Math.round(q.y) }
       const fp = furnitureBox(rack.id, p.x, p.y, washer.rot)
-      if (!this.inside(fp, room)) continue
+      if (!this.inside({ x0: fp.x0 - wide.x, y0: fp.y0 - wide.y, x1: fp.x1 + wide.x, y1: fp.y1 + wide.y }, room)) continue
       if (others.some((b) => boxesOverlap(b, fp))) continue
       // 旁边已经摆着的洗衣篮之类（洗衣机、烘干机本来就在架子下面）
       if (this.out.some((o) => !o.z && !this.flat.has(o.id) && !isApplianceOf(o, 'washer') && boxesOverlap(fp, footprint(o.asset, o.x, o.y, o.rot)))) continue
       // 架脚不踩进洗衣机、并排的烘干机里（一排两台时架子只跨得住一台，中间那条腿没地方落）
-      const at = { asset: rack.id, x: Math.round(p.x), y: Math.round(p.y), rot: washer.rot }
+      const at = { asset: rack.id, ...p, rot: washer.rot }
       if (this.out.some((o) => !o.z && isApplianceOf(o, 'washer') && dist(o, p) < 160 && modelsMeet(at, o, 0.3))) continue
       // 架子高：不顶到墙上挂的东西、不插进窗帘
       if (!this.canPlace(rack.id, p.x, p.y, washer.rot)) continue

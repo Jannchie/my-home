@@ -36,11 +36,16 @@ export function fixtureSpans(fx: Fixture): [Box, number, number][] {
       return out
     }
     case 'bathtub':
-      return full(fx.shower ? 190 : 55)
+      // 淋浴房的玻璃门、把手比底盘凸出 4，另外几面的边框凸出 1
+      return fx.shower ? [part(-w / 2 - 1, w / 2 + 1, -d / 2 - 1, d / 2 + 4, 0, 192)] : full(55)
     case 'toilet':
-      return [part(-w / 2 - 3, w / 2 + 3, -d / 2, d / 2, 0, 78)]
-    case 'basin':
-      return full(90)
+      // 掀起的盖子靠在水箱前面，比水箱盖高
+      return [part(-w / 2 - 3, w / 2 + 3, -d / 2, d / 2, 0, 78), part(-w / 2, w / 2, -d / 2 + 20, -d / 2 + 32, 78, 95)]
+    case 'basin': {
+      // 台面 + 后沿中间的龙头（位置同 basinModel）
+      const tap = 3 - Math.min(w * 0.3, d * 0.34) - 3.5
+      return [...full(90), part(-6, 6, tap - 4, tap + 16, 90, 108)]
+    }
     case 'outdoor':
       return full(60)
     case 'ps':

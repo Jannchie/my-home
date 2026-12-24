@@ -154,7 +154,6 @@ export const DIMS: DimsTable = {
   "pet-aquarium-30": [31, 27, 29, 0],
   "pet-aquarium-45": [47, 34, 91, 0],
   "pet-aquarium-90": [92, 52, 122, 0],
-  "pet-bowl": [38, 22, 10, 0],
   "pet-dog-house": [72, 80, 75, 0],
   "pl-fiddle-m": [44, 42, 115, 0],
   "planter": [66, 24, 50, 0],

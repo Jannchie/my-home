@@ -1201,7 +1201,8 @@ function clArmoire(p: string[]) {
   return g
 }
 const CL_ARMOIRE_SURFACES: SurfaceDef[] = [
-  { y: 14.8, h: 150, inside: true, shape: [r(-57.6, -26.6, 57.6, 25.2)] },
+  // 净高到挂衣杆底（杆在 160）
+  { y: 14.8, h: 143, inside: true, shape: [r(-57.6, -26.6, 57.6, 25.2)] },
   { y: 170, h: 11, inside: true, shape: [r(-57.6, -26.6, 57.6, 25.2)] },
   pipeHook(-56, 56, 160, 0, 160 - 14.8 - 6),
 ]
@@ -1927,10 +1928,10 @@ function kurumaDansu(p: string[]) {
     for (const s of [-1, 1]) front.push(noOutlineDeep(rbox(4, 4, 0.3, iron, { x: -25 + s * 21.4, y: y + 0.4, z: 24.05 }, 0.1)))
     g.add(drawerOf(front, -48.5, -1.5, y, 23, 22.7, 42, inner))
   }
-  // 右：两扇拉门（后轨固定，前轨带锁板推到左边）
+  // 右：两扇拉门（后轨固定，前轨带锁板推到左边；锁板停在中隔板右侧，不挡左边拉出来的抽屉）
   // 后轨那扇加厚到 1.3，背面压进中隔板和层板的前沿（原来只进柜口 0.15，和里面的板差 0.05）
   g.add(rbox(25, 73, 1.3, tone(wood, 0.04), { x: 11.5, y: 16.5, z: 23.1 }, 0.4))
-  g.add(slideDoor([rbox(25, 73, 0.9, tone(wood, 0.04), { x: 36, y: 16.5, z: 24.2 }, 0.4), rbox(8, 12, 0.4, iron, { x: 23, y: 48, z: 24.9 }, 0.3), ball(1.2, iron, { x: 23, y: 54, z: 25.2 })], -24.5))
+  g.add(slideDoor([rbox(25, 73, 0.9, tone(wood, 0.04), { x: 36, y: 16.5, z: 24.2 }, 0.4), rbox(8, 12, 0.4, iron, { x: 23, y: 48, z: 24.9 }, 0.3), ball(1.2, iron, { x: 23, y: 54, z: 25.2 })], -20.5))
   for (const s of [-1, 1]) for (const y of [14.6, 89.6]) g.add(noOutlineDeep(rbox(6, 2.4, 0.4, iron, { x: s * 47, y, z: 23.2 }, 0.1)))
   return g
 }

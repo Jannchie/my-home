@@ -581,8 +581,9 @@ export const FURNITURE_PLUS: AssetDef[] = [
     tags: ['multi-ok'],
     mats: ['wood', 'wood', 'metal'],
     surfaces: [
-      { y: BENT_UP.y + 1, kind: 'hook', h: 150, shape: hookRing(BENT_UP_A, BENT_UP.r) },
-      { y: BENT_LOW.y + 1, kind: 'hook', h: 130, shape: hookRing(BENT_LOW_A, BENT_LOW.r) },
+      // 垂到伞圈（48 高）上面为止：更长的大衣会穿过伞圈和辐条
+      { y: BENT_UP.y + 1, kind: 'hook', h: BENT_UP.y - 50, shape: hookRing(BENT_UP_A, BENT_UP.r) },
+      { y: BENT_LOW.y + 1, kind: 'hook', h: BENT_LOW.y - 50, shape: hookRing(BENT_LOW_A, BENT_LOW.r) },
     ],
   }),
   define('fp-gateleg-table', '蝴蝶翻板餐桌', 'dining', [GATE_W, GATE_D, GATE_H], GATE_PALS, gatelegTable, {

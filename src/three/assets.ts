@@ -307,7 +307,8 @@ const WARDROBE_SURF: NonNullable<AssetDef['surfaces']> = (() => {
   const inner = cabInner(cw, cd, cz)
   const ceil = h - 6 - 1.8
   return [
-    { y: y0 + 1.8, h: shelf - 1.6 - y0 - 1.8 - 0.5, inside: true, shape: [inner] },
+    // 净高到挂衣杆底（杆半径 1.4）
+    { y: y0 + 1.8, h: pipe - 1.4 - y0 - 1.8 - 0.5, inside: true, shape: [inner] },
     { y: shelf, h: ceil - shelf - 0.5, inside: true, shape: [inner] },
     pipeHook(-cw / 2 + 1.8, cw / 2 - 1.8, pipe, cz + 1, pipe - y0 - 1.8 - 6),
   ]
@@ -1153,7 +1154,7 @@ export function toiletModel(w: number, d: number, type: 'basic' | 'washlet' | 't
   seat.position.set(0, 40.6, bz)
   g.add(seat)
   // 铰链：在马桶口后端，但不能伸进水箱 / 机体里
-  const unitFront = type === 'tankless' ? backZ + 26 : type === 'washlet' ? backZ + 26.5 : backZ + 18
+  const unitFront = type === 'tankless' ? backZ + 26 : type === 'washlet' ? backZ + 26.5 : backZ + 22
   const hingeZ = Math.max(bz - R * sz, unitFront + 1)
   const lidShape = new THREE.Shape()
   lidShape.absellipse(0, 0, R + 0.4, (R + 0.4) * sz, 0, Math.PI * 2, false, 0)

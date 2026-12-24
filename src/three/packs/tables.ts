@@ -580,8 +580,8 @@ export const TABLES: AssetDef[] = [
   { id: 'tbl-bar-table', name: '吧台高桌 120×45', category: 'dining', w: 120, d: 45, h: 105, surface: 105, ...DESK_PAL, build: barTable },
 
   // 茶几 / 边几
-  { id: 'tbl-console', name: '窄边桌 100×30', category: 'living', w: 100, d: 30, h: 80, surface: 80, ...WOOD_PAL, build: consoleTable },
-  { id: 'tbl-half-moon', name: '半圆贴墙桌 90', category: 'living', w: 90, d: 45, h: 76, surface: 76, surfaceShape: [HALF], ...WOOD_PAL, build: halfMoonTable },
+  { id: 'tbl-console', name: '窄边桌 100×30', category: 'living', w: 100, d: 30, h: 80, surface: 80, surfaces: [{ y: 20, h: 47, shape: [rectPoly(-42.5, -11, 42.5, 11)] }], ...WOOD_PAL, build: consoleTable },
+  { id: 'tbl-half-moon', name: '半圆贴墙桌 90', category: 'living', w: 90, d: 45, h: 76, surface: 76, surfaceShape: [HALF], surfaces: [{ y: 22, h: 50, shape: [rectPoly(-28, -21.5, 28, 2)] }], ...WOOD_PAL, build: halfMoonTable },
   { id: 'tbl-side-round', name: '小圆边几 Φ45', category: 'living', w: 45, d: 45, h: 50, surface: 50, surfaceShape: [ellipsePoly(22.5)], ...POP_PAL, build: sideRound },
   { id: 'tbl-coffee-rect', name: '长方茶几 120×60（带隔板）', category: 'living', w: 120, d: 60, h: 40, surface: 40, ...WOOD_PAL, build: (p) => apronTable(120, 60, 40, p, { round: false, r: 2.2, inset: 5, shelf: 10 }) },
   { id: 'tbl-coffee-kidney', name: '腰形茶几 110×60', category: 'living', w: 110, d: 60, h: 38, surface: 38, surfaceShape: [KIDNEY], ...WOOD_PAL, build: kidneyTable },

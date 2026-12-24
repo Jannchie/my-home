@@ -468,6 +468,8 @@ function ballRack(p: string[]) {
   RACK_TIERS.forEach((y, i) => {
     for (const z of [-8, 8]) g.add(cylX(1.2, 76, a, 0, y, z, 12))
     for (const x of [-38, 38]) g.add(cylZ(1.2, 30, a, x, y, 0, 12))
+    // 右半边铺一块托板：放护具、小件，不会悬在两根横杆中间
+    g.add(rbox(26, 1, 17, a, { x: 25, y: y + 0.2 }, 0.3))
     const cols = [
       [b, c],
       [WHITE, b],

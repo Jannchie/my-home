@@ -470,7 +470,7 @@ function def(s: Spec): AssetDef {
   const post = u.hold === 'pole' ? 8.8 : u.hold === 'rod' ? 4.4 : 0
   const free = (q: Poly): Poly => (post ? [[q[0][0] + post - ins * 2, q[0][1]], ...q.slice(1), [q[0][0], q[0][1] + post - ins * 2]] : q)
   // 上一层板底下的横撑 / 托架
-  const under = u.deck === 'slat' ? 1.2 : u.deck === 'glass' && u.hold === 'brackets' ? 5.2 : u.hold === 'pole' ? 1.6 : 0
+  const under = u.hold === 'brackets' ? 6.2 : u.deck === 'slat' ? 1.2 : u.hold === 'pole' ? 1.6 : 0
   const [w, d, h, mount] = DIMS[s.id] ?? [u.w, u.d, u.ys[u.ys.length - 1] + 10 - u.ys[0], u.ys[0] - 5]
   return {
     id: s.id,

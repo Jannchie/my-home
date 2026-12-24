@@ -11,11 +11,15 @@
 //           离最近的零件又不到 3cm 的一组零件。贴片（平面，按约定浮出一点防共面）、柜门抽屉、各自落地 / 贴墙的不算。
 //           同一项里顺带查落地件离地（lift）：最低点比地面高出 0.15cm 以上——多半是往下鼓的弯管、圆角把整件垫了起来。
 //           比别的检查慢（全库约一分钟），脚本里默认不做（--checks near）；测试里照做
+//   level ：可摆层（surface / surfaces）和模型对不上——声明的可摆区、净高里有模型自己的零件（柱子、隔板、上层板、固定摆设），
+//           或者这一层下面没有板托着。规则见 levelIssues
 import * as THREE from 'three'
 import { OBB } from 'three/addons/math/OBB.js'
-import type { AssetDef } from './kit'
+import type { Poly } from './assetMeta'
+import { poseDoors, type AssetDef } from './kit'
+import { hasTag } from './tags'
 
-export const AUDIT_CHECKS = ['island', 'zfight', 'sink', 'black', 'heavy', 'near'] as const
+export const AUDIT_CHECKS = ['island', 'zfight', 'sink', 'black', 'heavy', 'near', 'level'] as const
 export type AuditCheck = (typeof AUDIT_CHECKS)[number]
 
 export interface AuditOptions {
@@ -591,6 +595,210 @@ function zfights(parts: Part[], GAP: number, MIN_AREA: number): { up: ZFight[]; 
   return { up: out.sort((x, y) => y.area - x.area), down }
 }
 
+// ---------- level ----------
+
+export interface LevelIssue {
+  /** 哪一层：top = 顶面（surface），数字 = surfaces 的下标 */
+  level: 'top' | number
+  y: number
+  /** block：可摆区的净空里有模型自己的零件；float：这一层下面没有板托着 */
+  kind: 'block' | 'float'
+  /** 柜门 / 抽屉打开时才有 */
+  open?: boolean
+  /** block：几个零件、合起来的范围 [x0, y0, z0, x1, y1, z1]、最深的一处离可摆区边沿多远；float：没托住的面积占比、下方最近的零件顶离多远（下面什么都没有是 -1） */
+  n?: number
+  box?: number[]
+  depth: number
+  miss?: number
+}
+
+/** 可摆区往里收这么多才算挡住：贴着围边、背板、侧板的一圈不算（东西的占地盒比真实外形大，挨着边也碰不到） */
+const LEVEL_INSET = 1
+/** 层面以上这么高以内的不算：抽屉底的分隔条、板面花纹、草席的起伏 */
+const LEVEL_LIFT = 0.8
+/** 净高顶上这么厚的一层不算：上层板的底、圆角 */
+const LEVEL_CEIL = 0.4
+/** 没写净高的层（顶面）往上查这么高：一键布置常摆的东西大多不超过它 */
+const LEVEL_OPEN = 40
+/** 查「有没有板托着」的格子边长；格栅、铁丝层板的空档比它小，不算悬空 */
+const LEVEL_CELL = 5
+/** 层面和真实板面的高度允许差多少 */
+const LEVEL_GAP = 0.6
+/** 没托住的格子超过这个比例才报（四角圆掉、板比可摆区小一圈的不算） */
+const LEVEL_MISS = 0.25
+
+/** 点到多边形边沿的距离；在外面为负 */
+function insetOf(pl: Poly, x: number, z: number) {
+  let d = Infinity
+  let inPoly = false
+  for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) {
+    const [ax, az] = pl[j]
+    const [bx, bz] = pl[i]
+    const dx = bx - ax
+    const dz = bz - az
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t))
+    if (az > z !== bz > z && x < ax + ((z - az) / dz) * dx) inPoly = !inPoly
+  }
+  return inPoly ? d : -d
+}
+
+/** 空间多边形（xyz 连排）留下 n·p >= c 的一侧 */
+function clipHalf(p: number[], nx: number, ny: number, nz: number, c: number) {
+  const out: number[] = []
+  for (let i = 0; i < p.length; i += 3) {
+    const j = (i + 3) % p.length
+    const a = nx * p[i] + ny * p[i + 1] + nz * p[i + 2] - c
+    const b = nx * p[j] + ny * p[j + 1] + nz * p[j + 2] - c
+    if (a >= 0) out.push(p[i], p[i + 1], p[i + 2])
+    if (a >= 0 !== b >= 0) {
+      const t = a / (a - b)
+      for (let k = 0; k < 3; k++) out.push(p[i + k] + (p[j + k] - p[i + k]) * t)
+    }
+  }
+  return out
+}
+
+/**
+ * 每个可摆层对照模型：可摆区（往里收 LEVEL_INSET）× 净高里不该有模型自己的三角面；层面下要有板。
+ *   - 挂钩层、夹在屏幕顶边的层没有板面，不查；床的顶面是被子，软的、高度只是平均值，也不查
+ *   - 关着的样子查所有层（抽屉格连同抽屉盒整体平移，查一次就够）；打开的样子只查柜门、抽屉这些会动的零件有没有挡进
+ *     门里的层、拉出来的抽屉格——柜体正面是整块板，拉出来的抽屉从中间穿过去是正常的
+ *   - 紧贴地面的层（床底、柜底空地）由地板托着
+ */
+function levelIssues(def: AssetDef, root: THREE.Object3D, parts: Part[]): LevelIssue[] {
+  interface L {
+    id: 'top' | number
+    y: number
+    h: number
+    polys: Poly[]
+    inside: boolean
+    dx: number
+    dz: number
+  }
+  const full: Poly = [
+    [-def.w / 2, -def.d / 2],
+    [def.w / 2, -def.d / 2],
+    [def.w / 2, def.d / 2],
+    [-def.w / 2, def.d / 2],
+  ]
+  const ls: L[] = []
+  if (def.surface && !hasTag(def, 'bed')) ls.push({ id: 'top', y: def.surface, h: Infinity, polys: def.surfaceShape ?? [full], inside: false, dx: 0, dz: 0 })
+  def.surfaces?.forEach((s, i) => {
+    if ((s.kind ?? 'shelf') === 'shelf') ls.push({ id: i, y: s.y, h: s.h ?? Infinity, polys: s.shape ?? [full], inside: !!s.inside, dx: s.slideX ?? 0, dz: s.slide ?? 0 })
+  })
+  if (!ls.length) return []
+  const out: LevelIssue[] = []
+
+  const block = (l: L, ps: Part[], open: boolean) => {
+    const y0 = l.y + LEVEL_LIFT
+    const y1 = l.y + (l.h === Infinity ? LEVEL_OPEN : l.h) - LEVEL_CEIL
+    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+    let depth = 0
+    const hit = new Set<Part>()
+    for (const pl0 of l.polys) {
+      const pl = open ? pl0.map(([x, z]): [number, number] => [x + l.dx, z + l.dz]) : pl0
+      const xs = pl.map((p) => p[0])
+      const zs = pl.map((p) => p[1])
+      const lo = [Math.min(...xs) + LEVEL_INSET, Math.min(...zs) + LEVEL_INSET]
+      const hi = [Math.max(...xs) - LEVEL_INSET, Math.max(...zs) - LEVEL_INSET]
+      for (const p of ps) {
+        const b = p.box
+        if (b.max.y < y0 || b.min.y > y1 || b.max.x < lo[0] || b.min.x > hi[0] || b.max.z < lo[1] || b.min.z > hi[1]) continue
+        trisOf(p).forEach((t, k) => {
+          const tb = p.triBoxes![k]
+          if (tb.max.y < y0 || tb.min.y > y1 || tb.max.x < lo[0] || tb.min.x > hi[0] || tb.max.z < lo[1] || tb.min.z > hi[1]) return
+          let q = [t.a.x, t.a.y, t.a.z, t.b.x, t.b.y, t.b.z, t.c.x, t.c.y, t.c.z]
+          q = clipHalf(q, 0, 1, 0, y0)
+          q = clipHalf(q, 0, -1, 0, -y1)
+          q = clipHalf(q, 1, 0, 0, lo[0])
+          q = clipHalf(q, -1, 0, 0, -hi[0])
+          q = clipHalf(q, 0, 0, 1, lo[1])
+          q = clipHalf(q, 0, 0, -1, -hi[1])
+          // 不规则的可摆区：剩下这片的顶点、边中点、重心里有没有落在往里收过的区域里的
+          const n = q.length / 3
+          if (!n) return
+          const test = (x: number, y: number, z: number) => {
+            const d = insetOf(pl, x, z)
+            if (d < LEVEL_INSET - 1e-6) return
+            depth = Math.max(depth, d)
+            hit.add(p)
+            ;[x, y, z].forEach((v, i) => {
+              box[i] = Math.min(box[i], v)
+              box[i + 3] = Math.max(box[i + 3], v)
+            })
+          }
+          const c = [0, 0, 0]
+          for (let i = 0; i < n; i++) {
+            const j = ((i + 1) % n) * 3
+            test(q[i * 3], q[i * 3 + 1], q[i * 3 + 2])
+            test((q[i * 3] + q[j]) / 2, (q[i * 3 + 1] + q[j + 1]) / 2, (q[i * 3 + 2] + q[j + 2]) / 2)
+            for (let m = 0; m < 3; m++) c[m] += q[i * 3 + m] / n
+          }
+          test(c[0], c[1], c[2])
+        })
+      }
+    }
+    if (hit.size) out.push({ level: l.id, y: r1(l.y), kind: 'block', ...(open ? { open } : {}), n: hit.size, box: box.map(r1), depth: r1(depth) })
+  }
+
+  /** 每个格子里有没有零件的面落在层面上下 LEVEL_GAP 之内 */
+  const float = (l: L) => {
+    if (l.y < GROUND + LEVEL_GAP && isFloorStanding(def)) return
+    let cells = 0
+    let miss = 0
+    let below = -Infinity
+    const cell = new THREE.Box3()
+    for (const pl of l.polys) {
+      const xs = pl.map((p) => p[0])
+      const zs = pl.map((p) => p[1])
+      const [x0, x1, z0, z1] = [Math.min(...xs) + LEVEL_INSET, Math.max(...xs) - LEVEL_INSET, Math.min(...zs) + LEVEL_INSET, Math.max(...zs) - LEVEL_INSET]
+      const nx = Math.max(1, Math.round((x1 - x0) / LEVEL_CELL))
+      const nz = Math.max(1, Math.round((z1 - z0) / LEVEL_CELL))
+      const [sx, sz] = [(x1 - x0) / nx, (z1 - z0) / nz]
+      const ok = new Uint8Array(nx * nz)
+      for (const p of parts) {
+        const b = p.box
+        if (b.min.y > l.y + LEVEL_GAP || b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1) continue
+        if (b.max.y < l.y - LEVEL_GAP) {
+          below = Math.max(below, b.max.y)
+          continue
+        }
+        trisOf(p).forEach((t, k) => {
+          const tb = p.triBoxes![k]
+          if (tb.max.y < l.y - LEVEL_GAP || tb.min.y > l.y + LEVEL_GAP) return
+          for (let i = Math.max(0, Math.floor((tb.min.x - x0) / sx)); i < nx && x0 + i * sx <= tb.max.x; i++)
+            for (let j = Math.max(0, Math.floor((tb.min.z - z0) / sz)); j < nz && z0 + j * sz <= tb.max.z; j++) {
+              if (ok[i * nz + j]) continue
+              cell.min.set(x0 + i * sx, l.y - LEVEL_GAP, z0 + j * sz)
+              cell.max.set(x0 + (i + 1) * sx, l.y + LEVEL_GAP, z0 + (j + 1) * sz)
+              if (cell.intersectsTriangle(t)) ok[i * nz + j] = 1
+            }
+        })
+      }
+      for (let i = 0; i < nx; i++)
+        for (let j = 0; j < nz; j++) {
+          if (insetOf(pl, x0 + (i + 0.5) * sx, z0 + (j + 0.5) * sz) < 0) continue
+          cells++
+          if (!ok[i * nz + j]) miss++
+        }
+    }
+    if (cells && miss / cells > LEVEL_MISS) out.push({ level: l.id, y: r1(l.y), kind: 'float', miss: r2(miss / cells), depth: below === -Infinity ? -1 : r1(l.y - below) })
+  }
+
+  for (const l of ls) {
+    block(l, parts, false)
+    float(l)
+  }
+  // 最后才摆成打开的样子：别的检查用的是关着的零件
+  const behind = ls.filter((l) => l.inside || l.dx || l.dz)
+  if (def.openable && behind.length) {
+    poseDoors(root, true)
+    const moved = partsOf(root).filter((p) => p.door)
+    for (const l of behind) block(l, moved, true)
+  }
+  return out
+}
 
 // ---------- 入口 ----------
 
@@ -613,6 +821,8 @@ export interface AuditReport {
   near?: Near[]
   /** 落地件最低点离地多高（高于 LIFT_ABOVE 才记） */
   lift?: number
+  /** 可摆层和模型对不上的地方 */
+  levels?: LevelIssue[]
   error?: string
 }
 
@@ -624,6 +834,7 @@ export const PROBLEM: Record<AuditCheck, (r: AuditReport) => boolean> = {
   black: (r) => !!r.black,
   heavy: (r) => !!r.heavy,
   near: (r) => !!r.near || r.lift !== undefined,
+  level: (r) => !!r.levels,
 }
 
 /** 有没有要修的问题 */
@@ -668,6 +879,11 @@ export function auditAsset(def: AssetDef, opts: AuditOptions = {}): AuditReport 
     if (checks.has('near') && !def.fixture) {
       const ns = nears(def, parts)
       if (ns.length) rep.near = ns
+    }
+    // 会把柜门摆成打开的样子：放在最后
+    if (checks.has('level') && !def.fixture) {
+      const ls = levelIssues(def, g, parts)
+      if (ls.length) rep.levels = ls
     }
   } catch (e) {
     rep.error = (e as Error).message

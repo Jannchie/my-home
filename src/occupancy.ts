@@ -12,11 +12,14 @@
 
 import {
   bbox,
+  dist,
   boxOverlaps,
   edgesOf,
   fixtureBox,
+  fixtureDepth,
   frontBox,
   isAxisEdge,
+  openingGeom,
   openingsOn,
   pointInPolygon,
   projectToSegment,
@@ -31,7 +34,10 @@ import {
 } from './model'
 import { ASSET_MAP, type AssetMeta } from './three/assetIndex'
 import { hasTag } from './three/tags'
-import { boxInsideWalls, clearanceZones, innerRoom, isSashWindow } from './place'
+import { boxInsideWalls, clearanceZones, doorSwings, innerRoom, isSashWindow } from './place'
+import { showerBox, showerId, showerSpot } from './bathroom'
+import { swingPose } from './doorMotion'
+import { deviceBlocks } from './deviceBlocks'
 import { furnitureBox } from './snap'
 import { toWorld } from './surface'
 import { curtainSpecs, fixtureSpans, windowSpan } from './curtains'
@@ -92,8 +98,8 @@ export function vrange(o: Pick<Furniture, 'z'>, d: AssetMeta): [number, number] 
 /** 壁挂空调下方要留空到的高度：高过它的家具（衣柜、高书柜）不能摆在空调下面 */
 export const AC_CLEAR = 170
 
-/** 碰撞用的设备：马桶水箱比座便宽（toiletModel 的水箱 w + 6），按实际宽度算，旁边的马桶刷、垃圾桶不会贴进水箱里 */
-export const solidFixture = (f: Fixture): Fixture => (f.kind === 'toilet' ? { ...f, w: f.w + 6 } : f)
+/** 碰撞用的设备：马桶水箱比座便宽（toiletModel 的水箱 w + 6），按实际宽度算，旁边的马桶刷、垃圾桶不会贴进水箱里；洗面台的台面两侧各出挑 1、柜门凸出 1.5，淋浴房的玻璃门和把手凸出 4（前后一起加大，后面那份在墙里，不碍事） */
+export const solidFixture = (f: Fixture): Fixture => (f.kind === 'toilet' ? { ...f, w: f.w + 6 } : f.kind === 'basin' ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 3 } : f.kind === 'bathtub' && f.shower ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 8 } : f)
 
 /** 按层布置时塞进子户型的留空区（楼梯口 / 出梯口和通道、挑空栏杆里侧，见 stairs.ts withStairKeepout） */
 const isKeepout = (f: Fixture) => f.id.startsWith('stair-clear-') || f.id.startsWith('void-rail-')
@@ -434,7 +440,50 @@ export class Occupancy {
   private spanCache: [Box, number, number, string][] | null = null
   /** 设备的立体块：[平面包围盒, 底, 顶, 设备 id] */
   get fixtureBlocks() {
-    return (this.spanCache ??= this.plan.fixtures.flatMap((fx) => fixtureSpans(fx).map(([b, lo, hi]): [Box, number, number, string] => [b, lo, hi, fx.id])))
+    return (this.spanCache ??= this.plan.fixtures.flatMap((fx) => {
+      const out = fixtureSpans(fx).map(([b, lo, hi]): [Box, number, number, string] => [b, lo, hi, fx.id])
+      // 浴缸旁边墙上的淋浴（水栓、软管、滑杆、镜子、台面）：单独一个 id，浴缸边沿上的东西也要让开
+      const s = fx.kind === 'bathtub' ? showerSpot(this.plan, fx) : null
+      if (s) out.push([showerBox(s), 43, 195, showerId(fx.id)])
+      if (s?.rail) {
+        // 浴帘杆（高 190）+ 收在离水栓远的一端的帘子（house.ts buildShowers）
+        const [p0, p1] = s.rail
+        const len = Math.max(1, dist(p0, p1))
+        const u = mul(add(p1, mul(p0, -1)), 1 / len)
+        const far = (s.p.x - p0.x) * u.x + (s.p.y - p0.y) * u.y > len / 2 ? p0 : p1
+        const inn = far === p0 ? u : mul(u, -1)
+        const thick = (a: Vec, b: Vec, k: number) => {
+          const q = bbox([a, b])
+          return { x0: q.x0 - k, y0: q.y0 - k, x1: q.x1 + k, y1: q.y1 + k }
+        }
+        out.push([thick(p0, p1, 2.4), 187, 193, showerId(fx.id)], [thick(far, add(far, mul(inn, 24)), 2), 56, 193, showerId(fx.id)])
+      }
+      return out
+    }))
+  }
+
+  private leafCache: Box[] | null = null
+  /** 平开门开到底时门扇（连把手）占的一条：贴着铰链一侧，比扫过的范围（door-swing）往外多出半个门厚 */
+  get openLeaves() {
+    return (this.leafCache ??= this.plan.openings.flatMap((o) => {
+      const g = o.kind === 'door' ? openingGeom(this.plan.rooms, o) : null
+      if (!g) return []
+      const s = swingPose({ o, center: g.center, dir: g.e.dir, out: g.e.out, width: o.width, wall: this.plan.wall }, 1)
+      const b = bbox([s.origin, add(s.origin, mul(s.d, s.leaf))])
+      return [{ x0: b.x0 - 3, y0: b.y0 - 3, x1: b.x1 + 3, y1: b.y1 + 3 }]
+    }))
+  }
+
+  private swingCache: Box[] | null = null
+  /** 全层门扇扫过的范围（KEEP_ZONES 之外，给挂起的东西查） */
+  private get swings() {
+    return (this.swingCache ??= this.plan.rooms.flatMap((r) => doorSwings(r, this.plan)))
+  }
+
+  private deviceCache: [Box, number, number][] | null = null
+  /** 门边墙上自动画的开关、对讲、遥控面板：[平面包围盒, 底, 顶] */
+  get devices() {
+    return (this.deviceCache ??= deviceBlocks(this.plan))
   }
 
   private curtainCache: [Box, number, number][] | null = null
@@ -700,8 +749,15 @@ export class Occupancy {
       const chain = this.chainOf(o.parent)
       for (const [b, a0, a1, id] of this.fixtureBlocks) if (!chain.has(id) && boxesOverlap(box, b) && vclash(a0, a1)) return no('fixture', id)
     }
-    // 窗帘：帘子收在窗两侧、贴着墙面垂下来，高的家具、台面上的东西、壁挂物、挂件都不能插进去
-    if (!thin) for (const [b, a0, a1] of this.curtains) if (boxesOverlap(box, b) && vclash(a0, a1)) return no('curtain')
+    // 门开到底时门扇贴着的那一条；挂起的东西也不垂进门扇扫过的范围。贴附物可以贴在门上，不查
+    if (!def.stick && !thin && lo < 200) {
+      if (this.openLeaves.some((b) => boxesOverlap(box, b))) return no('door-leaf')
+      if (layer === 'hang' && this.swings.some((b) => boxesOverlap(box, b))) return no('door-swing')
+    }
+    // 墙上的开关、对讲：挂在墙上的东西不盖住它们（靠墙的高家具挡住的不管）
+    if (upper(layer)) for (const [b, a0, a1] of this.devices) if (boxesOverlap(box, b) && vclash(a0, a1)) return no('wall-device')
+    // 窗帘：帘子收在窗两侧、贴着墙面垂下来，高的家具、台面上的东西、壁挂物、挂件都不能插进去（铺在地上的毯子压在帘子下面，不管；桌上的键盘再薄也算）
+    if (!thin || (z ?? 0) > 3) for (const [b, a0, a1] of this.curtains) if (boxesOverlap(box, b) && vclash(a0, a1)) return no('curtain')
     return OK
   }
 

@@ -225,7 +225,9 @@ export function cabinetSurfaces(s: CabSpec): SurfaceDef[] {
     const glass = inside && f.door === 'glass'
     const ys = [fl[i], ...(sec.shelves ?? [])].sort((a, b) => a - b)
     ys.forEach((y, k) => {
-      const top = k + 1 < ys.length ? ys[k + 1] - 1.6 : sec.y1
+      const lid = k + 1 < ys.length ? ys[k + 1] - 1.6 : sec.y1
+      // 挂衣杆横穿这一格：净高只到杆底（杆半径 1.4，见 hangingPipe）
+      const top = sec.pipe && sec.pipe > y && sec.pipe < lid ? sec.pipe - 1.4 : lid
       const lv: SurfaceDef = { y, h: Math.round((top - y - 0.5) * 10) / 10, shape: [rectPoly(r.x0, r.z0, r.x1, r.z1)] }
       if (inside) lv.inside = true
       if (glass) lv.glass = true

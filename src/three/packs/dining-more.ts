@@ -201,6 +201,8 @@ const CI_DRAWERS = [
   { x0: -87, x1: -30, y0: 61.6, y1: 86.9 },
   { x0: 30, x1: 87, y0: 66, y1: 86.9 },
 ].map((o) => ({ ...o, z: CI.d / 2, depth: 50 }))
+/** 中间两扇门紧挨着两侧的抽屉：开到 85°，不越过铰链线挡住拉出来的抽屉 */
+const CI_DOOR = (85 * Math.PI) / 180
 function counterIsland(p: string[]) {
   const [body, top, metal] = p
   const g = new THREE.Group()
@@ -214,8 +216,8 @@ function counterIsland(p: string[]) {
   g.add(rbox(55, 1.8, 56, body, { x: 58.5, y: 64.2, z: idz }, 0.3))
   // 门、抽屉
   for (const o of CI_DRAWERS) g.add(drawerBox({ ...o, color: body, knob: metal }))
-  g.add(hingedDoor({ x0: -30, x1: 0, y0: 11, y1: 86.9, z: CI.d / 2, hinge: 'left', color: body, knob: metal }))
-  g.add(hingedDoor({ x0: 0, x1: 30, y0: 11, y1: 86.9, z: CI.d / 2, hinge: 'right', color: body, knob: metal }))
+  g.add(hingedDoor({ x0: -30, x1: 0, y0: 11, y1: 86.9, z: CI.d / 2, hinge: 'left', angle: CI_DOOR, color: body, knob: metal }))
+  g.add(hingedDoor({ x0: 0, x1: 30, y0: 11, y1: 86.9, z: CI.d / 2, hinge: 'right', angle: CI_DOOR, color: body, knob: metal }))
   g.add(hingedDoor({ x0: 30, x1: 87, y0: 11, y1: 66, z: CI.d / 2, hinge: 'right', color: body, knob: metal }))
   // 餐位一侧：背板外的竖条护墙板
   const n = 22

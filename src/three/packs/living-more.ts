@@ -1421,7 +1421,7 @@ function braidedRug(p: string[]) {
   const cols = [a, b, c, a, b, c, a]
   cols.forEach((col, i) => {
     const k = 1 - i * 0.135
-    g.add(rugBase(flatShape(ellipsePoly(90 * k, 60 * k, 0, 0, 48), 1.2 + i * 0.2, col, 0, 0.3), i === 0))
+    g.add(rugBase(flatShape(ellipsePoly(90 * k, 60 * k, 0, 0, 48), 1.2 + i * 0.1, col, 0, 0.3), i === 0))
   })
   return g
 }
@@ -1630,7 +1630,8 @@ export const LM_RUGS: AssetDef[] = [
       ['modern', M.light, M.white, '#e8b8a8'],
     ],
     bearRug,
-    RUG_SURF(2.4),
+    // 毯面 1.6，五官凸起到 2～2.4：东西按大面积的毯面放
+    RUG_SURF(2),
   ),
   define(
     'lm-rug-rainbow',
@@ -1665,7 +1666,7 @@ export const LM_RUGS: AssetDef[] = [
     'lm-rug-braided',
     '椭圆编织地毯',
     'living',
-    [180, 120, 2.4],
+    [180, 120, 1.8],
     [
       ['nordic', N.linen, N.gray, N.blue],
       ['retro', R.mustard, R.teal, R.cream],
@@ -1673,7 +1674,7 @@ export const LM_RUGS: AssetDef[] = [
       ['industrial', I.concrete, I.walnut, I.rust],
     ],
     braidedRug,
-    RUG_SURF(2.4),
+    RUG_SURF(1.6),
   ),
   define(
     'lm-hanamushiro',

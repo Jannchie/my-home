@@ -175,8 +175,8 @@ function airFryerRound(p: string[]) {
   g.add(rbox(4, 2, 3.4, acc, { y: 11.2, z: 12.9 }, 0.7))
   g.add(rbox(4, 2, 3, acc, { y: 4, z: 12.7 }, 0.7))
   g.add(rbox(4, 9.2, 2, acc, { y: 4, z: 15 }, 0.8))
-  // 指示灯嵌进圆筒机身（以前离筒壁 0.2）
-  g.add(lamp('#7fe08a', 6, 16, 9.45))
+  // 指示灯嵌进圆筒机身，只露一小半（x = 6 处筒壁在 z 9.1）
+  g.add(lamp('#7fe08a', 6, 16, 8.95))
   return g
 }
 
@@ -632,7 +632,9 @@ function yogurtMaker(p: string[]) {
   g.add(cyl(9, 9.5, 7, body, {}, 32))
   g.add(cup(6.5, 6.5, 5, 0.4, '#fffaf2', { y: 6.5 }))
   g.add(liquid(6.1, 11, '#fff7e6'))
-  g.add(clearDeep(dome(9, 7.5, lid, { y: 7 }), lid))
+  // 罩子原来只有四成不透明、下口没有边，整个看不出来，盖钮像悬在空中：罩子加实一点、下口加一圈边
+  g.add(clearDeep(dome(9, 7.5, lid, { y: 7 }), lid, 0.6))
+  g.add(torus(8.9, 0.45, acc, { y: 7.2, rx: PI / 2 }))
   g.add(puck(1.6, 1.2, acc, { y: 14.3 }))
   g.add(glow(4, 1.6, LCD, { y: 2.6, z: 9.4 }))
   return g
@@ -1067,7 +1069,7 @@ function liquidRepellent(p: string[]) {
   g.add(cyl(1, 1, 1.2, M.white, { y: 5.9 }, 12))
   g.add(rbox(6.6, 6.4, 4.6, body, { y: 6.8 }, 1.2))
   for (let i = 0; i < 3; i++) g.add(rbox(3.6, 0.4, 0.6, shade(body, -0.2), { y: 13.2, z: -1 + i, }, 0.15))
-  g.add(lamp('#ff7a45', 2.2, 9.5, 2.35, 0.35))
+  g.add(lamp('#ff7a45', 1.6, 9.5, 2.2, 0.35))
   g.add(rbox(2.2, 2.2, 0.4, acc, { x: -1, y: 8.5, z: 2.4 }, 0.3))
   return g
 }

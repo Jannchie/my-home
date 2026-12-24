@@ -1005,9 +1005,11 @@ function toyCar(p: string[]) {
   const [body, hub, light] = p
   const g = new THREE.Group()
   g.add(rbox(11, 2.8, 5.2, body, { y: 1.2 }, 1))
-  g.add(rbox(6, 2.4, 4.6, body, { x: -0.6, y: 3.7 }, 1.2))
-  g.add(rbox(5.2, 1.4, 4.8, C.glass, { x: -0.6, y: 4.3 }, 0.4))
-  g.add(rbox(6.2, 1.4, 3.8, C.glass, { x: -0.6, y: 4.3 }, 0.4))
+  // 车厢圆角收到 0.6，四面留出平面装车窗：以前整圈浅色玻璃和车身糊成一片，看不出有窗
+  g.add(rbox(6, 2.5, 4.6, body, { x: -0.6, y: 3.6 }, 0.6))
+  const pane = '#4d6675'
+  for (const sz of [-1, 1]) for (const x of [-1.8, 0.6]) g.add(noOutlineDeep(rbox(2, 1.2, 0.2, pane, { x, y: 4.2, z: sz * 2.28 }, 0.09)))
+  for (const sx of [-1, 1]) g.add(noOutlineDeep(rbox(0.2, 1.2, 3.2, pane, { x: -0.6 + sx * 2.98, y: 4.2 }, 0.09)))
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       g.add(hcyl(1.3, 1.3, 1, M.char, sx * 3.4, 1.3, sz * 2.4, 'z'))

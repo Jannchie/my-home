@@ -686,7 +686,7 @@ function shoeRack(w: number, d: number, h: number, n: number): Build {
       for (const y of shoeYs(n)) g.add(rbox(3, 2, d - 3, frame, { x, y: y - 2.5, z: 0 }, 0.4))
     }
     for (const y of shoeYs(n))
-      for (const z of [-d / 3, 0, d / 3]) g.add(cylX(1, w - 3, board, 0, y - 1, z))
+      for (const z of [-2, -1, 0, 1, 2].map((k) => (k * d) / 6)) g.add(cylX(1, w - 3, board, 0, y - 1, z))
     g.add(rbox(w, 2, d, board, { y: h - 2 }, 0.5))
     return g
   }

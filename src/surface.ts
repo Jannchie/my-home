@@ -136,9 +136,10 @@ function fixtureLevels(f: Fixture): Level[] {
       const back = 3 - r - 1
       const polys = [
         rect(-w / 2 + 1, -d / 2 + 1, -8, back),
-        rect(8, -d / 2 + 1, w / 2 - 1, back),
+        // 右后角是模型自带的牙刷杯（中心 w/2 - 9，半径 3）
+        rect(8, -d / 2 + 1, w / 2 - 13, back),
         rect(-w / 2 + 1, back, -bx, d / 2 - 1),
-        rect(bx, back, w / 2 - 1, d / 2 - 1),
+        rect(bx, Math.max(back, -d / 2 + 12), w / 2 - 1, d / 2 - 1),
       ].filter((pl) => Math.abs(pl[1][0] - pl[0][0]) > 4 && Math.abs(pl[2][1] - pl[1][1]) > 4)
       return [{ y: 83, polys, kind: 'shelf', h: Infinity }]
     }

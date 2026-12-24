@@ -25,7 +25,7 @@ import {
   type Room,
   type Vec,
 } from './model'
-import { isOpenBetween, sharedIntervals, wallThicknessAt } from './walls'
+import { isOpenBetween, sharedIntervals, wallHalf, wallThicknessAt } from './walls'
 import { stairKeepOut } from './stairs'
 import { floorOf, riseOf } from './floors'
 import { foldCount } from './doorMotion'
@@ -259,6 +259,8 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
     const inward = mul(e.out, -1)
     const mid = add(e.a, mul(e.dir, e.length / 2))
     const inset = wallThicknessAt(ctx, mid, e.out, room) / 2
+    // 家具（kind = ps）按背后那一截墙的实际厚度让；设备仍按边中点算——同一个种子的户型不能变
+    const halfOver = spec.kind === 'ps' ? wallHalf(ctx, room, e) : null
     // 两端让出相邻墙的半厚（按两端各自的墙厚）。探点往房间里挪一点，不落在这条边的延长线上
     // （延长线正好是隔壁房间的边界时会误判成隔墙：L 形 / 凹口旁的房间，端头那面其实是外墙）
     const lo = wallThicknessAt(ctx, add(add(e.a, mul(e.dir, 1)), mul(inward, 3)), mul(e.dir, -1), room) / 2
@@ -276,7 +278,7 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
       const hi = e.length - endB - L
       for (let t = lo; t <= hi + 0.01; t += 5) {
         if (blocked.some(([a, b]) => t < b && t + L > a)) continue
-        let a = add(add(e.a, mul(e.dir, t)), mul(inward, inset))
+        let a = add(add(e.a, mul(e.dir, t)), mul(inward, halfOver ? halfOver(t, t + L) : inset))
         let b = add(a, mul(e.dir, L))
         // 设备坐标会取整：按取整后的位置检查，免得取整后和贴着的设备压进 1 以上
         const c0 = mul(add(add(a, b), mul(inward, spec.depth)), 0.5)
@@ -320,6 +322,25 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
     }
   })
   return out.sort((a, b) => a.score - b.score).map((c) => c.f)
+}
+
+/**
+ * 摆在位上的机器、柜子（位按边中点的墙厚摆）背后有一截更厚的墙时，往前挪到不嵌进墙里；没有就原样返回。
+ */
+export function offThickWall<T extends { x: number; y: number; rot: number }>(ctx: Pick<Plan, 'rooms' | 'wall' | 'wallOuter'>, room: Room | undefined, f: T, w: number, d: number): T {
+  if (!room) return f
+  const a = (f.rot * Math.PI) / 180
+  const back = { x: Math.sin(a), y: -Math.cos(a) }
+  for (const e of edgesOf(room.points)) {
+    if (e.out.x * back.x + e.out.y * back.y < 0.99) continue
+    const t = (f.x - e.a.x) * e.dir.x + (f.y - e.a.y) * e.dir.y
+    if (t < 0 || t > e.length) continue
+    const gap = -((f.x - e.a.x) * e.out.x + (f.y - e.a.y) * e.out.y) - d / 2
+    const short = wallHalf(ctx, room, e)(t - w / 2 + 1, t + w / 2 - 1) - gap
+    // 差得更多的不是贴着这面墙（嵌在壁龛里的柜子整个在墙那边）
+    if (short > 0.05 && short <= (ctx.wallOuter - ctx.wall) / 2 + 1) return { ...f, x: Math.round((f.x - back.x * short) * 10) / 10, y: Math.round((f.y - back.y * short) * 10) / 10 }
+  }
+  return f
 }
 
 export function placeOnWall(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fixture | null {

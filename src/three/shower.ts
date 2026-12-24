@@ -160,9 +160,10 @@ export function showerModel(o: ShowerOpts, p: string[] = SHOWER_PALS[0][1]) {
     hose(
       [
         [ox, my - 2.2, mz + 1],
-        [ox + 1, my - 12, mz + 3],
-        [(ox + hx) / 2, sag, mz + 5],
-        [hx + 1, sag + 12, hz + 2],
+        // 带台面的：软管从台面前沿外面垂下去（台面前沿在 z = 14），不从台面里穿过
+        [ox + 1, my - 12, full ? 15 : mz + 3],
+        [(ox + hx) / 2, sag, full ? 15 : mz + 5],
+        [hx + 1, sag + 12, full ? 15 : hz + 2],
         [hx, hy - 6, hz + 0.6],
         [hx, hy - 0.6, hz - 0.2],
       ],

@@ -635,7 +635,7 @@ const PD_HOOKS: [number, number][] = [
   [17, 6],
 ]
 /** 小搁板：托架插在这两列、这一行 */
-const PD_SHELF = { cols: [2, 7], row: 4 }
+const PD_SHELF = { cols: [2, 7], row: 8 }
 const PD_SHELF_D = 10
 function pegboardDesk(p: string[]) {
   const [top, frame, board] = p

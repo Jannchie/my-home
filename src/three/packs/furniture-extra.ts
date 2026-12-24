@@ -156,11 +156,11 @@ function cornerPoly(r: number, inset = 0): Poly {
   }
   return pts
 }
-/** 可摆区：墙角和两条直角边端头各有一根立柱，三个角都切掉 */
-const cornerFree = (): Poly => {
+/** 可摆区：墙角和两条直角边端头各有一根立柱，三个角都切掉；edge：弧边往里收多少（最下面一层前沿有一圈直条拼的挡条，多收一点） */
+const cornerFree = (edge = 1): Poly => {
   const o = -CORNER_R / 2 + 1
   const e = o + CORNER_R - 6.4
-  const arc = cornerPoly(CORNER_R, 1).filter(([x, z]) => x > o && z > o && x < e && z < e)
+  const arc = cornerPoly(CORNER_R - edge + 1, 1).filter(([x, z]) => x > o && z > o && x < e && z < e)
   return [[o + 5, o], [e, o], ...arc, [o, e], [o, o + 5]]
 }
 function cornerShelf(p: string[]) {
@@ -170,7 +170,7 @@ function cornerShelf(p: string[]) {
   for (const y of CORNER_YS) g.add(slab(cornerPoly(CORNER_R), 2, board, y))
   // 三根立柱：墙角一根、两条直角边的端头各一根
   for (const [x, z] of [[o + 2, o + 2], [o + CORNER_R - 3, o + 2], [o + 2, o + CORNER_R - 3]] as const) g.add(rbox(2.6, CORNER_H, 2.6, post, { x, z }, 0.6))
-  // 弧形前沿的挡条（最下面一层）
+  // 弧形前沿的挡条（最下面一层；可摆区在挡条以里，见 cornerFree）
   for (let i = 0; i < 6; i++) {
     const a = ((i + 0.5) / 6) * (Math.PI / 2)
     g.add(P(rbox(CORNER_R * 0.27, 3, 1, acc, {}, 0.3), o + Math.cos(a) * (CORNER_R - 1), CORNER_YS[0] + 2, o + Math.sin(a) * (CORNER_R - 1), 0, -a + Math.PI / 2))
@@ -300,7 +300,7 @@ export const FURNITURE_EXTRA: AssetDef[] = [
     mats: ['wood', 'metal', 'wood'],
     surface: CORNER_YS[4] + 2,
     surfaceShape: [cornerFree()],
-    surfaces: CORNER_YS.slice(0, 4).map((y, i) => ({ y: y + 2, shape: [cornerFree()], h: CORNER_YS[i + 1] - y - 2 })),
+    surfaces: CORNER_YS.slice(0, 4).map((y, i) => ({ y: y + 2, shape: [cornerFree(i ? 1 : 3.5)], h: CORNER_YS[i + 1] - y - 2 })),
   }),
   define('fx-hammock', '吊床（带支架）', 'living', [HAM_W, HAM_D, HAM_H], HAM_PALS, hammock, { type: 'seat', tags: ['seat'], mats: ['wood', 'fabric', 'fabric'] }),
 ]

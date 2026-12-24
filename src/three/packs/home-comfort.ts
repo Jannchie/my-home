@@ -836,7 +836,8 @@ export const HOME_COMFORT: AssetDef[] = [
     mats: ['fabric', 'wood', 'fabric'],
     surface: TS.hi + 0.5,
     surfaceShape: [rectPoly(-TS.w / 2 + 9, -TS.d / 2 + 3, TS.w / 2 - 9, -1.5)],
-    surfaces: [{ y: TS.lo + 0.5, h: 40, shape: [rectPoly(-TS.w / 2 + 9, 3.6, TS.w / 2 - 9, TS.d / 2 - 3)] }, ...TS_DR.map((d) => drawerLevel(d))],
+    // 下一级踏面不摆东西：上面那只抽屉正好从它上方拉出来
+    surfaces: TS_DR.map((d) => drawerLevel(d)),
     openable: true,
   }),
   define('hc-divider-shelf', '双面错格书架', 'storage', [DS.w, DS.d, DS.h], DS_PALS, dividerCase, {

@@ -22,3 +22,10 @@ test('圆角多小，板面都不缺', () => {
   const want = frontArea(holePanel(46.2, 58.5, 1.8, '#ffffff', holes, {}, 0))
   for (const corner of [0.05, 0.1, 0.3, 0.4, 1.5]) expect(frontArea(holePanel(46.2, 58.5, 1.8, '#ffffff', holes, {}, corner)) / want).toBeGreaterThan(0.97)
 })
+
+test('方孔顶到板边时洞口是通的', () => {
+  // 40×40 的板，孔左右各留 5、下沿贴着板边：板面只剩左右两条和上面一条
+  const area = frontArea(holePanel(40, 40, 1.8, '#ffffff', [{ kind: 'rect', x: 0, y: 0, w: 30, h: 30 }], {}, 0))
+  expect(area).toBeGreaterThan(40 * 40 - 30 * 30 - 30)
+  expect(area).toBeLessThan(40 * 40 - 30 * 30 + 30)
+})
