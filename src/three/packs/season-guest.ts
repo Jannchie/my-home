@@ -640,7 +640,7 @@ export const SEASON_GUEST: AssetDef[] = [
   define('gs-drip-bucket', '湿伞甩水桶', 'storage', [37.7, 36, 97.8], DRIP_PALS, fitBuild(dripBucket), { type: 'umbrella-stand', tags: ['spot-entry'], mats: ['plastic', 'plastic', 'fabric', 'wood'] }),
   define('gs-cool-mat', '宠物降温垫', 'pets', [86.4, 62.4, 8.5], COOL_PALS, fitBuild(coolMat), { type: 'pet-supply', tags: ['cat', 'dog'], mats: ['plastic', 'fabric', 'ceramic'] }),
   define('gs-desk-fans', '桌面小风扇组', 'tabletop', [48.2, 14.6, 28.7], FANS_PALS, fitBuild(deskFans), { ...PROP, type: 'fan', tags: ['fan', 'spot-counter', 'spot-shelf'], mats: ['plastic', 'plastic', 'plastic'] }),
-  define('gs-heat-blanket', '叠好的电热毯', 'bedroom', [48, 38.2, 16.5], HEAT_PALS, fitBuild(heatBlanket), { ...PROP, type: 'bedding', tags: ['bed-ok', 'spot-shelf'], mats: ['pile', 'fabric', 'plastic'] }),
+  define('gs-heat-blanket', '叠好的电热毯', 'bedroom', [48, 38.2, 16.5], HEAT_PALS, fitBuild(heatBlanket), { ...PROP, type: 'bedding', tags: ['spot-shelf'], mats: ['pile', 'fabric', 'plastic'] }),
   define('gs-feast-table', '节日餐桌布置', 'tabletop', [103.4, 32, 27.1], FEAST_PALS, fitBuild(feastTable), { ...PROP, type: 'tableware', tags: ['tableware', 'no-stow', 'spot-table'], mats: ['fabric', 'ceramic', 'metal', 'fabric'] }),
   define('gs-summer-mat', '竹凉席套组', 'bedroom', [91.8, 44.2, 19.4], MAT_PALS, fitBuild(summerMat), { ...PROP, type: 'bedding', tags: ['bed-ok'], mats: ['wood', 'fabric', 'bedding'] }),
 ]
