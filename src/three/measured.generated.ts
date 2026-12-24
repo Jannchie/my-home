@@ -284,4 +284,7 @@ export const MEASURED: Record<string, readonly number[]> = {
   "innards:wet-drawer-chest": [],
   "innards:wet-washroom-tall-30": [],
   "innards:wet-washroom-tall-45": [],
+  "innards:wh-jiaji-desk": [],
+  "innards:wh-koshi-tv": [],
+  "innards:wh-rolltop-desk": [],
 }
