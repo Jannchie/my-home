@@ -103,6 +103,7 @@ export const DIMS: DimsTable = {
   "hg-trophy-tall-crystal": [25, 17, 42, 0],
   "hg-trophy-tall-gold": [25, 17, 42, 0],
   "hg-trophy-tall-silver": [25, 17, 42, 0],
+  "hm-shoe-dryer": [37, 28, 31, 0],
   "jp-butsudan": [55, 52, 61, 0],
   "jp-cha-tansu": [90, 43, 90, 0],
   "jp-kiri-tansu": [103, 49, 120, 0],
