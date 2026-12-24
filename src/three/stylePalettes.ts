@@ -330,8 +330,8 @@ function recolor(def: AssetMeta, style: StyleTag, variant = 0): string[] {
   for (const a of assigned) {
     for (const b of assigned) {
       if (a.i >= b.i) continue
-      const ta = toHsl(tpl[a.i]!)!
-      const tb = toHsl(tpl[b.i]!)!
+      const ta = slots[a.i].hsl!
+      const tb = slots[b.i].hsl!
       const ra = toHsl(res[a.i])!
       const rb = toHsl(res[b.i])!
       const same = hueDist(ra.h, rb.h) < 12 && Math.abs(ra.s - rb.s) < 0.15
