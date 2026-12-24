@@ -204,6 +204,7 @@ export const DIMS: DimsTable = {
   "wet-tp-12pack": [34, 24, 27, 0],
   "wet-tp-4pack": [23, 24, 12, 0],
   "wh-diner-chair": [43, 51, 86, 0],
+  "wl-foot-bucket": [43, 42, 47, 0],
 }
 
 /** id → 挂起形态模型前后（z）方向的中心（cm，往前为正）：只记偏离挂钩 ≥ 0.3 的。见 AssetMeta.hangZ */
