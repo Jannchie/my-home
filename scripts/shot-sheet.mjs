@@ -30,6 +30,11 @@ if (typeof args.match === 'string') base.set('match', args.match)
 
 const ids = typeof args.ids === 'string' ? args.ids.split(',').filter(Boolean) : null
 const from = Number(args.from ?? 0)
+// 范围要写明：--ids 后面的变量是空的时候，不能悄悄截完整个库（一百多张图，浏览器锁也一直占着）
+if (!ids?.length && !args.all && typeof args.cat !== 'string' && typeof args.match !== 'string' && args.from === undefined && args.to === undefined) {
+  console.error('没有指定要截哪些素材：--ids / --match / --cat / --from --to，或 --all 截全库')
+  process.exit(1)
+}
 
 const b = await launch({ width: cols * cell, height: 900 })
 const index = []
