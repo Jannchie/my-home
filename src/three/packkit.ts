@@ -64,6 +64,21 @@ export function definer(defaults: Partial<AssetDef> = {}, wrap?: (build: Build, 
     define(id, name, category, dims, pals, wrap ? wrap(build, extra) : build, { ...defaults, ...extra })
 }
 
+/**
+ * 带把手的柜子：按「柜体居中」搭，把手伸到前面去。这里把模型连同层板声明一起往后挪半个把手，
+ * d 写上把手的总深：背面正好落在 -d/2，贴墙不留缝。knob 为把手伸出柜体正面的量
+ */
+export function fronted(knob: number, id: string, name: string, cat: AssetCategory, [w, d, h]: Dims, pals: Pal[], build: Build, extra: Partial<AssetDef>) {
+  const shifted: Build = (p) => {
+    const g = new THREE.Group()
+    const m = build(p)
+    m.position.z = -knob / 2
+    g.add(m)
+    return g
+  }
+  return define(id, name, cat, [w, Math.round((d + knob) * 10) / 10, h], pals, shifted, shiftDeclared(extra, [0, 0, -knob / 2]))
+}
+
 // ---------- 常用的可摆放区形状 ----------
 
 /** 衣帽架一圈挂钩的挂点（kind 'hook' 的层）：每只钩末端（角度 a、半径 r 处）一块 4×4 的小方块 */

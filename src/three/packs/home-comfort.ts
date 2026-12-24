@@ -9,7 +9,7 @@ import { C, carcass, drawerBox, drawerLevel, hingedDoor, holePanel, movable, pip
 import { PI, bentPipe, cappedTube, cylX, cylZ, fitBuild, mesh, noOutline, sideSlab, strutBox, type V3 } from '../geo'
 import { cabinetModel, cabinetSurfaces, doorPanel, type CabSpec } from '../cabinetKit'
 import { pillowMesh } from '../bedding'
-import { CL, CN, F, I, J, M, N, R, define, shiftDeclared, type Build, type Dims, type Pal } from '../packkit'
+import { CL, CN, F, I, J, M, N, R, define, fronted, type Pal } from '../packkit'
 
 const BRASS = '#c9a25a'
 const STEEL = '#c3c7cc'
@@ -810,21 +810,6 @@ const FV_PALS: Pal[] = [
 ]
 
 // ---------- 定义 ----------
-
-/**
- * 带把手的柜子：按「柜体居中」搭，把手伸到前面去。这里把模型连同层板声明一起往后挪半个把手，
- * d 写上把手的总深：背面正好落在 -d/2，贴墙不留缝。knob 为把手伸出柜体正面的量
- */
-function fronted(knob: number, id: string, name: string, cat: AssetDef['category'], [w, d, h]: Dims, pals: Pal[], build: Build, extra: Partial<AssetDef>) {
-  const shifted: Build = (p) => {
-    const g = new THREE.Group()
-    const m = build(p)
-    m.position.z = -knob / 2
-    g.add(m)
-    return g
-  }
-  return define(id, name, cat, [w, Math.round((d + knob) * 10) / 10, h], pals, shifted, shiftDeclared(extra, [0, 0, -knob / 2]))
-}
 
 export const HOME_COMFORT: AssetDef[] = [
   define('hc-easy-chair-set', '木框单椅（带脚凳）', 'living', [72, 133.6, 90.4], EC_PALS, fitBuild(easyChairSet), {
