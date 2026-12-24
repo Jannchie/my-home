@@ -4595,12 +4595,17 @@ const SHAPE_STYLES = new Set<StyleTag>(['chinese', 'classic', 'farmhouse'])
 const GAME_TABLE = /^(int-mahjong-(table|shuffle|walls|win)$|hg-mj-|hg-jantaku$|hg-qizhuo$|hg-game-table|hg-pool-table)/
 
 /**
+ * 杂项类型：同类里装着用途完全不同的东西（appliance 有酒柜、三脚架、服务器机柜、烤箱灶），类型相同不等于能互相顶替
+ */
+const MIXED_TYPES = new Set<Tag>(['appliance', 'electronics', 'kitchenware', 'cookware', 'cleaning', 'personal-care', 'sundries', 'tool', 'garden-tool', 'pet-supply', 'instrument', 'sports-gear', 'outdoor-gear', 'craft-tool', 'science-kit', 'decor', 'audio', 'office-machine', 'model', 'puzzle', 'toy'])
+
+/**
  * a 能不能顶替 def 的位置换个造型（一键布置按风格换款、家具「只换风格」共用）：同细分类型、同形态，都是落地大件
  * （不是摆件 / 壁挂 / 贴附物 / 设备），牌桌棋桌不参与，儿童款只和儿童款换；床按宽度分档（单人、双人不混），
  * 其余宽深差 25% 以内、不高出太多
  */
 export function sameShapeSlot(def: AssetMeta, a: AssetMeta) {
-  if (a.id === def.id || a.type !== def.type || a.form !== def.form) return false
+  if (a.id === def.id || a.type !== def.type || a.form !== def.form || !a.type || MIXED_TYPES.has(a.type)) return false
   if (a.prop || a.mount || a.stick || a.fixture || GAME_TABLE.test(a.id) || GAME_TABLE.test(def.id)) return false
   if (hasTag(a, 'for-kids') !== hasTag(def, 'for-kids')) return false
   const near = (x: number, y: number, k: number, c = 0) => Math.abs(x - y) <= y * k + c

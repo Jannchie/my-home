@@ -2250,7 +2250,8 @@ export const isPlant = (asset: string) => {
   let v = plantCache.get(asset)
   if (v === undefined) {
     const d = ASSET_MAP.get(asset)
-    v = !!d && hasTag(d, 'plant') && !d.mount
+    // 带柜门的（雨林缸柜）是家具，柜身不能弯
+    v = !!d && hasTag(d, 'plant') && !d.mount && !d.openable
     plantCache.set(asset, v)
   }
   return v
@@ -2259,6 +2260,7 @@ export const isPlant = (asset: string) => {
 /**
  * 把绿植里越过墙面的部分往房间里弯回来：在家具局部坐标里，对每面墙算出允许伸到的距离，
  * 顶点越过就按高度渐进地推回（花盆不动，越往上弯得越多），法线不变（toon 着色下看不出来）。
+ * 整件都没碰到的墙不管：花架、格栅、水培架这类硬结构贴着墙放得下，不能被压弯。
  * 每次从原始几何重新算，拖来拖去不会累积变形。
  */
 export function bendToWalls(obj: THREE.Object3D, plan: Plan, fu: Pick<Furniture, 'x' | 'y' | 'rot' | 'asset'>) {
@@ -2267,7 +2269,7 @@ export function bendToWalls(obj: THREE.Object3D, plan: Plan, fu: Pick<Furniture,
   if (!def || !room) return
   // 各面墙在家具局部坐标里的法线（指向墙外）和允许的最远距离
   const a = (fu.rot * Math.PI) / 180
-  const walls: { nx: number; nz: number; lim: number }[] = []
+  let walls: { nx: number; nz: number; lim: number; face: number }[] = []
   const opens = wallSegments(plan.rooms).filter((w) => w.kind === 'open')
   for (const e of edgesOf(room.points)) {
     const mid = mul(add(e.a, e.b), 0.5)
@@ -2297,11 +2299,26 @@ export function bendToWalls(obj: THREE.Object3D, plan: Plan, fu: Pick<Furniture,
     const nx = e.out.x * Math.cos(a) + e.out.y * Math.sin(a)
     const nz = -e.out.x * Math.sin(a) + e.out.y * Math.cos(a)
     // 保护：无论如何不压到比花盆还窄（中心已经贴到墙上多半是摆错了位置，不该把整盆压扁）
-    walls.push({ nx, nz, lim: Math.max(dist - 3, Math.min(def.w, def.d) * 0.3) })
+    walls.push({ nx, nz, lim: Math.max(dist - 3, Math.min(def.w, def.d) * 0.3), face: dist })
   }
   obj.updateMatrixWorld(true)
   const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert()
   const v = new THREE.Vector3()
+  // 原始几何（没弯过的）往每面墙伸到多远
+  if (walls.length) {
+    const reach = walls.map(() => -Infinity)
+    obj.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh || o.userData.isOutline) return
+      const pos = ((o.userData.origGeo as THREE.BufferGeometry | undefined) ?? mesh.geometry).attributes.position
+      const M = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld)
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(M)
+        walls.forEach((w, k) => (reach[k] = Math.max(reach[k], v.x * w.nx + v.z * w.nz)))
+      }
+    })
+    walls = walls.filter((w, k) => reach[k] > w.face - 0.1)
+  }
   const box = new THREE.Box3().setFromObject(obj)
   const h = Math.max(1, box.max.y - box.min.y)
   const base = box.min.y
