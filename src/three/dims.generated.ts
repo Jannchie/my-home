@@ -68,6 +68,7 @@ export const DIMS: DimsTable = {
   "dg-bar-cabinet": [80, 43, 150, 0],
   "dg-counter-island": [180, 93, 92, 0],
   "dg-glass-hutch": [100, 48, 190, 0],
+  "do-origami-lamp": [22, 23, 29, 0],
   "dt-monitor-arm": [56, 45, 54, 0],
   "fit-bench-flat": [52, 125, 46, 0],
   "fit-bench-incline": [52, 125, 93, 0],
