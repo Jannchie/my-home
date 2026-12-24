@@ -53,6 +53,7 @@ export class NavGrid {
   ny = 0
   /** 每格所在房间的地面高度 */
   floor: Float32Array
+  /** 各类角色的 clearance，用到哪类才算哪类（一键布置校验通道只用 pet） */
   private clear: Record<NavClass, Float32Array>
 
   constructor(
@@ -181,7 +182,18 @@ export class NavGrid {
       return d
     }
     // walk 只在漫游的网格（sash）上用：别的网格不白算一遍距离变换
-    this.clear = { pet: dt(okPet), robot: dt(okRobot), walk: opts.sash ? dt(okWalk) : new Float32Array(n) }
+    const lazy: Partial<Record<NavClass, Float32Array>> = {}
+    this.clear = {
+      get pet() {
+        return (lazy.pet ??= dt(okPet))
+      },
+      get robot() {
+        return (lazy.robot ??= dt(okRobot))
+      },
+      get walk() {
+        return (lazy.walk ??= opts.sash ? dt(okWalk) : new Float32Array(n))
+      },
+    }
   }
 
   center(i: number, j: number): Vec {
@@ -333,6 +345,41 @@ export class NavGrid {
       if (this.clearAt(cls, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) < r) return false
     }
     return true
+  }
+
+  /**
+   * 从 from 出发走得到的格子（走法和 path 一样：8 邻接、斜走不切角），返回「to 走不走得到」。
+   * 只问通不通、不要路线时用它：一次铺开就能回答任意多个终点，不用每个终点跑一遍 A*
+   */
+  reach(cls: NavClass, from: Vec, r: number): (to: Vec) => boolean {
+    const s = this.nearest(cls, from, r, 80)
+    if (!s) return () => false
+    const W = this.nx
+    const clear = this.clear[cls]
+    const seen = new Uint8Array(W * this.ny)
+    const start = this.index(s)
+    const stack = [start]
+    seen[start] = 1
+    while (stack.length) {
+      const k = stack.pop()!
+      const i = k % W
+      const j = (k - i) / W
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const ni = i + di
+          const nj = j + dj
+          if (ni < 0 || nj < 0 || ni >= W || nj >= this.ny) continue
+          const nk = nj * W + ni
+          if (seen[nk] || clear[nk] < r) continue
+          if (di && dj && (clear[j * W + ni] < r || clear[nj * W + i] < r)) continue
+          seen[nk] = 1
+          stack.push(nk)
+        }
+    }
+    return (to) => {
+      const g = this.nearest(cls, to, r, 80)
+      return !!g && seen[this.index(g)] === 1
+    }
   }
 
   /**

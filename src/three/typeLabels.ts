@@ -276,6 +276,7 @@ export const TRAIT_NAMES: Record<TraitTag, [zh: string, ja: string, en: string]>
   'spot-workroom': ['适合兴趣房', '趣味部屋向き', 'Fits hobby rooms'],
   'spot-shelf': ['适合台面 / 层板', '棚・天板向き', 'Fits shelves and tabletops'],
   'spot-counter': ['适合厨房台面', 'キッチンカウンター向き', 'Fits kitchen counters'],
+  'spot-table': ['适合餐桌正中', '食卓の中央向き', 'Fits the middle of a dining table'],
   'open-shelf': ['开放格子', 'オープン棚', 'Open shelving'],
   'curio-shelf': ['多宝格', '飾り棚', 'Curio cabinet'],
   'collection-shelf': ['收藏展示柜', 'コレクション棚', 'Collection shelf'],

@@ -380,6 +380,8 @@ export function canOpen(c: StowCtx, cab: Furniture) {
     const ps = [b.min.x, b.max.x].flatMap((x) => [b.min.z, b.max.z].map((z) => toWorld(o, x, z)))
     others.push({ x0: Math.min(...ps.map((p) => p.x)), y0: Math.min(...ps.map((p) => p.y)), x1: Math.max(...ps.map((p) => p.x)), y1: Math.max(...ps.map((p) => p.y)) })
   }
+  // 窗帘垂在窗两侧：对开门开过来会扫进帘子里
+  for (const [b, lo, hi] of d.occ.curtains) if (Math.min(y1, hi) - Math.max(y0, lo) > 2) others.push(b)
   const solid = plan.fixtures.filter((fx) => fx.kind !== 'builtin' && fx.kind !== 'fridge' && fx.kind !== 'washer').map(fixtureBox)
   // 门扇开合范围、门口前的通道、楼梯口也不能挡（不含落地窗前：柜门开着也过得去）
   const doorZones = new Map<string, { x0: number; y0: number; x1: number; y1: number }[]>()
@@ -392,8 +394,13 @@ export function canOpen(c: StowCtx, cab: Furniture) {
       )
       .get(r.id)!
   const inBox = (b: { x0: number; y0: number; x1: number; y1: number }, p: { x: number; y: number }) => p.x > b.x0 + 1 && p.x < b.x1 - 1 && p.y > b.y0 + 1 && p.y < b.y1 - 1
-  for (let x = open.min.x; x <= open.max.x + 0.01; x += Math.max(1, Math.min(4, open.max.x - open.min.x)))
-    for (let z = open.min.z; z <= open.max.z + 0.01; z += Math.max(1, Math.min(4, open.max.z - open.min.z))) {
+  // 每 4cm 一个点，两头都要取到：只比柜体宽出一两厘米的推拉门扇，差的就是最后那一点
+  const steps = (lo: number, hi: number) => {
+    const n = Math.max(1, Math.ceil((hi - lo) / 4))
+    return Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n)
+  }
+  for (const x of steps(open.min.x, open.max.x))
+    for (const z of steps(open.min.z, open.max.z)) {
       if (x > closed.min.x - 0.5 && x < closed.max.x + 0.5 && z > closed.min.z - 0.5 && z < closed.max.z + 0.5) continue
       const p = toWorld(cab, x, z)
       const room = plan.rooms.find((r) => isIndoor(r) && pointInPolygon(p, r.points))

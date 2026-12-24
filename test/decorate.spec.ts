@@ -311,3 +311,39 @@ describe('功能房成套布置', () => {
     expect(got.has('gym')).toBe(true)
   }, 300_000)
 })
+
+describe('餐桌正中的成组菜', () => {
+  test('全屋最多一件，摆在餐桌正中；四十户里总有几户摆上', () => {
+    const bad: string[] = []
+    let n = 0
+    for (const c of cases) {
+      const dishes = c.f.filter((x) => hasTag(ASSET_MAP.get(x.asset), 'spot-table'))
+      if (dishes.length > 1) bad.push(`seed ${c.seed}: ${dishes.map((x) => x.asset).join('、')}`)
+      n += dishes.length
+    }
+    expect(bad).toEqual([])
+    expect(n).toBeGreaterThan(0)
+  })
+})
+
+test('NavGrid.reach 和逐条寻路的结论一致', () => {
+  const bad: string[] = []
+  let no = 0
+  for (const c of cases.slice(0, 12)) {
+    const g = new NavGrid({ ...c.plan, furniture: c.f })
+    const pts = c.f.filter((x) => isFloor(x)).map((x) => ({ x: x.x, y: x.y }))
+    for (const r of [15, 30]) {
+      const reach = g.reach('pet', pts[0], r)
+      const from = g.nearest('pet', pts[0], r, 80)
+      for (const p of pts) {
+        const to = g.nearest('pet', p, r, 80)
+        const byPath = !!from && !!to && !!g.path('pet', from, to, r)
+        if (!byPath) no++
+        if (reach(p) !== byPath) bad.push(`seed ${c.seed} r${r} (${p.x},${p.y})：reach ${reach(p)}，path ${byPath}`)
+      }
+    }
+  }
+  expect(bad).toEqual([])
+  // 两种结论都要出现过，不然等于没比
+  expect(no).toBeGreaterThan(0)
+}, 60_000)

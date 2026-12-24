@@ -6,7 +6,7 @@
 
 import 'virtual:asset-meta'
 
-export { ASSETS, ASSET_MAP } from './assetRegistry'
+export { ASSETS, ASSET_MAP, assetMemo } from './assetRegistry'
 export { CATEGORY_LABELS, STYLE_LABELS, type AssetCategory, type AssetMeta, type StyleTag } from './assetMeta'
 
 let loading: Promise<void> | null = null

@@ -10,14 +10,14 @@ import type { Furniture } from '../model'
 /** 一串三角面：9 个数一片 */
 export type Soup = Float32Array
 
-/** 一棵模型的三角面（root 所在的坐标系：root 自己的位移算在内） */
-export function soupOfObject(root: THREE.Object3D): Soup {
+/** 一棵模型的三角面（root 所在的坐标系：root 自己的位移算在内）；skip：不算的网格 */
+export function soupOfObject(root: THREE.Object3D, skip?: (m: THREE.Mesh) => boolean): Soup {
   root.updateMatrixWorld(true)
   const v = new THREE.Vector3()
   const out: number[] = []
   root.traverse((o) => {
     const m = o as THREE.Mesh
-    if (!m.isMesh || !m.visible) return
+    if (!m.isMesh || !m.visible || skip?.(m)) return
     const p = m.geometry.getAttribute('position')
     const ix = m.geometry.index
     const n = ix ? ix.count : p.count
@@ -30,15 +30,15 @@ export function soupOfObject(root: THREE.Object3D): Soup {
 }
 
 const soups = new Map<string, Soup>()
-/** 素材的三角面（局部坐标）；open：柜门 / 抽屉打开的样子 */
-export function soupOf(asset: string, open = false): Soup {
-  const key = open ? `${asset}|open` : asset
+/** 素材的三角面（局部坐标）；open：柜门 / 抽屉打开的样子；firm：不算被子（压得下去的部分，见 bedding.ts dentDuvets） */
+export function soupOf(asset: string, open = false, firm = false): Soup {
+  const key = `${asset}${open ? '|open' : ''}${firm ? '|firm' : ''}`
   let s = soups.get(key)
   if (s) return s
   const def = ASSET_MAP.get(asset)!
   const g = def.build(def.palettes[0] ?? [])
   if (open) poseDoors(g, true)
-  soups.set(key, (s = soupOfObject(g)))
+  soups.set(key, (s = soupOfObject(g, firm ? (m) => !!m.userData.duvet : undefined)))
   return s
 }
 
@@ -100,7 +100,7 @@ const h = new THREE.Vector3()
 const s = new THREE.Vector3()
 const q = new THREE.Vector3()
 /** a 有没有一条棱穿过 b 的三角面；穿过时把交点写进 hit */
-function crosses(a: Soup, ai: number[], ab: Float32Array, ao: number[], b: Soup, bi: number[], bb: Float32Array, bo: number[], hit: THREE.Vector3) {
+function crosses(a: Soup, ai: number[], ab: Float32Array, ao: number[], b: Soup, bi: number[], bb: Float32Array, bo: number[], hit: THREE.Vector3, at?: [number, number]) {
   for (let m = 0; m < bi.length; m++) {
     const j = bi[m]
     const M = m * 6
@@ -136,11 +136,16 @@ function crosses(a: Soup, ai: number[], ab: Float32Array, ao: number[], b: Soup,
         const t = e2.dot(q) / det
         if (t <= 0 || t >= 1) continue
         hit.set(px + dir.x * t, py + dir.y * t, pz + dir.z * t)
+        if (at) ((at[0] = i), (at[1] = j))
         return true
       }
     }
   }
   return false
+}
+/** 只看这一对三角面：a 的第 i 片有没有棱穿过 b 的第 j 片 */
+function pairCrosses(a: Soup, i: number, ao: number[], b: Soup, j: number, bo: number[], hit: THREE.Vector3) {
+  return crosses(a, [i], bounds(a, [i], ao), ao, b, [j], bounds(b, [j], bo), bo, hit)
 }
 
 const ZERO = [0, 0, 0]
@@ -171,11 +176,16 @@ export function clipPoint(a: Solid, b: Solid, tol: number): THREE.Vector3 | null
   if (!bi.length) return null
   const bb = bounds(b.tris, bi, ZERO)
   const first = new THREE.Vector3()
+  // 上一个方向上穿着的那一对三角面：挪了不到 tol，多半还穿着，先只看它，不穿了再全扫
+  const at: [number, number] = [-1, -1]
+  let byA = true
   for (const m of [ZERO, ...NUDGES.map((n) => n.map((v) => v * tol))]) {
+    if (m !== ZERO && (byA ? pairCrosses(a.tris, at[0], m, b.tris, at[1], ZERO, hit) : pairCrosses(b.tris, at[0], ZERO, a.tris, at[1], m, hit))) continue
     const ai = inside(a.tris, o, m)
     if (!ai.length) return null
     const ab = bounds(a.tris, ai, m)
-    if (!crosses(a.tris, ai, ab, m, b.tris, bi, bb, ZERO, hit) && !crosses(b.tris, bi, bb, ZERO, a.tris, ai, ab, m, hit)) return null
+    byA = crosses(a.tris, ai, ab, m, b.tris, bi, bb, ZERO, hit, at)
+    if (!byA && !crosses(b.tris, bi, bb, ZERO, a.tris, ai, ab, m, hit, at)) return null
     if (m === ZERO) first.copy(hit)
   }
   return first
@@ -190,15 +200,15 @@ function poseMatrix(f: Pick<Pose, 'x' | 'y' | 'rot' | 'z'>) {
 const meetCache = new Map<string, boolean>()
 /**
  * 两件摆好的东西（同一层楼）的模型是不是真的互相穿插，超过 tol 才算。
- * 只和相对位姿有关，按它缓存：同一款桌椅在一次布置、各次布置里反复出现
+ * 只和相对位姿有关，按它缓存：同一款桌椅在一次布置、各次布置里反复出现。firm：b 的被子不算
  */
-export function modelsMeet(a: Pose, b: Pose, tol = 1): boolean {
+export function modelsMeet(a: Pose, b: Pose, tol = 1, firm = false): boolean {
   if (!ASSET_MAP.has(a.asset) || !ASSET_MAP.has(b.asset)) return false
   const rel = poseMatrix(b).invert().multiply(poseMatrix(a))
-  const key = `${a.asset}${a.open ? '+' : ''}|${b.asset}${b.open ? '+' : ''}|${tol}|${[0, 2, 12, 13, 14].map((i) => rel.elements[i].toFixed(i < 12 ? 3 : 1)).join(',')}`
+  const key = `${a.asset}${a.open ? '+' : ''}|${b.asset}${b.open ? '+' : ''}${firm ? '!' : ''}|${tol}|${[0, 2, 12, 13, 14].map((i) => rel.elements[i].toFixed(i < 12 ? 3 : 1)).join(',')}`
   let hit = meetCache.get(key)
   if (hit === undefined) {
-    const src = soupOf(b.asset, !!b.open)
+    const src = soupOf(b.asset, !!b.open, firm)
     hit = !!clipPoint(solidOf(soupOf(a.asset, !!a.open), rel), { tris: src, box: boxOf(src) }, tol)
     if (meetCache.size > 20000) meetCache.clear()
     meetCache.set(key, hit)

@@ -250,6 +250,8 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
     .sort((a, b) => (spec.edges === 'inner' ? b.e.out.y - a.e.out.y : 0) || b.e.length - a.e.length)
 
   const out: { score: number; f: Fixture }[] = []
+  // 候选动辄几百个，id 共用一个前缀加序号，不逐个生成随机数
+  const idBase = uid('f')
   edges.forEach(({ i, e }, rank) => {
     // 只和边有关的量，每条边算一次
     const blocked: [number, number][] = ctx.openings
@@ -309,7 +311,7 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
         out.push({
           score,
           f: {
-            id: uid('f'),
+            id: `${idBase}-${out.length.toString(36)}`,
             kind: spec.kind,
             ...(spec.kind === 'kitchen' ? { variant: spec.variant ?? 'wall' } : { d: spec.depth }),
             x: Math.round(center.x),

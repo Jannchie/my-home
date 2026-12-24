@@ -4,7 +4,7 @@
 import { area, edgesOf, regionOf, type Plan, type Room } from './model'
 import { floorOf, isMultiFloor, planFloors } from './floors'
 import { sharedIntervals } from './walls'
-import { ASSETS, type AssetCategory, type AssetMeta, type StyleTag } from './three/assetIndex'
+import { ASSETS, assetMemo, type AssetCategory, type AssetMeta, type StyleTag } from './three/assetIndex'
 import { rng } from './three/assetMeta'
 import { hasTag, type Sel, type Tag } from './three/tags'
 import { t } from './i18n'
@@ -417,26 +417,35 @@ function matches(d: AssetMeta, id: InterestId, m: Matcher | undefined) {
   return (!!m.cats && m.cats.includes(d.category)) || (!!m.tagged && hasTag(d, `hobby:${id}`))
 }
 
+/** 按兴趣 / 职业筛一遍全部素材的结果（一次布置要问上百遍） */
+const pools = assetMemo<string, AssetMeta[]>()
+function pool(key: string, ok: (d: AssetMeta) => boolean) {
+  let hit = pools.get(key)
+  if (!hit) pools.set(key, (hit = ASSETS.filter(ok)))
+  // 调用方会往外取、打乱：给副本
+  return hit.slice()
+}
+
 /** 兴趣对应的落地家具（不含设备、壁挂、贴附物、太大的） */
 export function interestFloor(id: InterestId) {
-  return ASSETS.filter((d) => !d.fixture && !d.prop && !d.mount && !d.stick && Math.max(d.w, d.d) <= 200 && matches(d, id, INTERESTS[id].floor))
+  return pool(`floor|${id}`, (d) => !d.fixture && !d.prop && !d.mount && !d.stick && Math.max(d.w, d.d) <= 200 && matches(d, id, INTERESTS[id].floor))
 }
 /** 兴趣对应的桌面摆件 */
 export function interestProps(id: InterestId) {
-  return ASSETS.filter((d) => d.prop && !d.stick && !d.form?.includes('hanging') && matches(d, id, INTERESTS[id].props))
+  return pool(`props|${id}`, (d) => !!d.prop && !d.stick && !d.form?.includes('hanging') && matches(d, id, INTERESTS[id].props))
 }
 /** 兴趣对应的贴附物（海报、贴纸），贴在墙上 */
 export function interestStickers(id: InterestId) {
-  return ASSETS.filter((d) => !!d.stick && matches(d, id, INTERESTS[id].props))
+  return pool(`stickers|${id}`, (d) => !!d.stick && matches(d, id, INTERESTS[id].props))
 }
 /** 兴趣对应的壁挂物 */
 export function interestWall(id: InterestId) {
-  return ASSETS.filter((d) => !!d.mount && matches(d, id, INTERESTS[id].wall))
+  return pool(`wall|${id}`, (d) => !!d.mount && matches(d, id, INTERESTS[id].wall))
 }
 /** 职业的工作台摆件 */
 export function jobDeskProps(job: JobId) {
   const tags = JOBS[job].desk
-  return tags ? ASSETS.filter((d) => d.prop && d.form !== 'hanging' && hasTag(d, ...tags)) : []
+  return tags ? pool(`desk|${job}`, (d) => !!d.prop && d.form !== 'hanging' && hasTag(d, ...tags)) : []
 }
 
 // ---------- 房间分配（全户统一） ----------

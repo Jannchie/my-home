@@ -26,6 +26,14 @@ class AssetMap extends Map<string, AssetMeta> {
 export const ASSETS: AssetMeta[] = []
 export const ASSET_MAP: Map<string, AssetMeta> = new AssetMap()
 
+const memos: Map<unknown, unknown>[] = []
+/** 只取决于素材表的筛选结果的缓存：整表替换（快照 → 完整素材）时自动清空 */
+export function assetMemo<K, V>(): Map<K, V> {
+  const m = new Map<K, V>()
+  memos.push(m)
+  return m
+}
+
 /**
  * 登记素材表。isFull：带 build 的完整素材；完整素材登记过以后再来的快照忽略。
  * deriveResized：派生 id 的生成方式（完整素材连模型一起派生，快照只派生数据）
@@ -36,6 +44,7 @@ export function registerAssets(list: AssetMeta[], deriveResized: Derive, isFull:
   derive = deriveResized
   ASSETS.splice(0, ASSETS.length, ...list)
   ASSET_MAP.clear()
+  for (const m of memos) m.clear()
   for (const a of list) ASSET_MAP.set(a.id, a)
 }
 

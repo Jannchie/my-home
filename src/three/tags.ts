@@ -302,6 +302,7 @@ export const PLACEMENT_TAGS = [
   'spot-workroom', // 兴趣房、书房、健身房（裁剪台、纺车、普拉提床）
   'spot-shelf', // 客厅、书房、卧室的台面和层板（小摆件）
   'spot-counter', // 厨房台面（真空封口机、气泡水机）
+  'spot-table', // 餐桌正中的成组菜（铜锅、海鲜饭、塔吉锅、茶炊）：全屋最多一件
   'set-piece', // 成套摆放专用的部件（双人桌、棋罐、相机柜），通用查询不返回
   'retired', // 停用的旧素材：只为读旧存档保留（摆着的照常显示、能编辑），素材库不列；同时带 set-piece，一键布置不用
 ] as const
