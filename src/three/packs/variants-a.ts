@@ -334,6 +334,13 @@ function standLift(p: string[]) {
 
 // 和风竹竿式：两个圆墩底座（物干し台），立柱顶上是 Y 形托，托着一根带竹节的长竿
 const BAM = { w: 162, d: 44, post: 156, len: 162 }
+/** 竹竿架在两根立柱的 Y 托上：立柱左右各让出一截，挂的东西不跨立柱 */
+const BAM_HOOKS = (() => {
+  const x = (BAM.w - 44) / 2
+  const at = (x0: number, x1: number) => hookLayer(x0, x1, BAM.post + 2.1, 1.75, 0, BAM.post - 6)
+  const end = BAM.len / 2 - 4
+  return { ...at(-end, end), shape: [at(-end, -x - 3), at(-x + 3, x - 3), at(x + 3, end)].flatMap((l) => l.shape) }
+})()
 function standBamboo(p: string[]) {
   const [post, base, cane] = p
   const { w, post: py, len } = BAM
@@ -1674,7 +1681,7 @@ interface RackLayout {
   bar?: { y: number; z: number; r: number }
 }
 function rackSurfacesOf(L: RackLayout) {
-  const out: NonNullable<AssetDef['surfaces']> = L.shelves.map((s) => ({ y: s.y, h: s.h, shape: [rectPoly(-L.w / 2 + 3, s.z0, L.w / 2 - 3, s.z1)] }))
+  const out: NonNullable<AssetDef['surfaces']> = L.shelves.map((s) => ({ y: s.y, h: s.h, shape: [rectPoly(-L.w / 2 + 4.8, s.z0, L.w / 2 - 4.8, s.z1)] }))
   if (L.bar) out.push(hookLayer(-L.w / 2 + 6, L.w / 2 - 6, L.bar.y, L.bar.r, L.bar.z))
   return out
 }
@@ -2132,7 +2139,7 @@ const STANDS: AssetDef[] = [
     ['japanese', [J.dark, J.sumi, '#b9a55a']],
     ['nordic', [N.oak, N.white, '#cdb87a']],
     ['retro', [R.teal, R.cream, '#d8c47a']],
-  ], standBamboo, [hookLayer(-BAM.len / 2 + 4, BAM.len / 2 - 4, BAM.post + 2.1, 1.75, 0, BAM.post - 6)]),
+  ], standBamboo, [BAM_HOOKS]),
 ]
 
 const pl = (id: string, label: string, dims: Dims, pals: Pal[], build: Build) =>
@@ -2212,7 +2219,7 @@ const NIGHTSTANDS: AssetDef[] = [
   ], nsOpen, {
     build: nsOpen,
     openable: true,
-    surfaces: [{ y: NS_OPEN.leg + 1.8, h: 14.5, shape: [rectPoly(-NS_OPEN.w / 2 + 2.5, NS_OPEN_Z - 33 / 2 + 2.3, NS_OPEN.w / 2 - 2.5, NS_OPEN_Z + 33 / 2 - 1)] }, trayLevel(NS_OPEN_TRAY)],
+    surfaces: [{ y: NS_OPEN.leg + 1.8, h: 14.5, shape: [rectPoly(-NS_OPEN.w / 2 + 2.5, NS_OPEN_Z - 33 / 2 + 2.3, NS_OPEN.w / 2 - 2.5, NS_OPEN_Z + 33 / 2 - 2.2)] }, trayLevel(NS_OPEN_TRAY)],
   }),
   ns('va-ns-round', '圆柱', [NS_ROUND.r * 2, NS_ROUND.r * 2, NS_ROUND.h], [
     ['modern', [M.white, M.white, M.char]],
@@ -2434,7 +2441,7 @@ const lr = (id: string, label: string, L: RackLayout, pals: Pal[], build: Build)
   define(id, '洗衣机置物架', 'storage', [L.w, L.d, L.h], pals, fitted(build), {
     sizeLabel: label,
     surface: L.top,
-    surfaceShape: [rectPoly(-L.w / 2 + 3, -L.d / 2 + 2, L.w / 2 - 3, L.d / 2 - 2)],
+    surfaceShape: [rectPoly(-L.w / 2 + 4.8, -L.d / 2 + 2, L.w / 2 - 4.8, L.d / 2 - 2.8)],
     surfaces: rackSurfacesOf(L),
   })
 

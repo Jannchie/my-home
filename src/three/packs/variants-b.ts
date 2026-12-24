@@ -588,8 +588,9 @@ function rugMedallion(p: string[]) {
 /** 鼓形实木茶几：整块圆鼓身 + 两道刻线 + 收进去的底座 [木色, 刻线, -] */
 function ctDrum(p: string[]) {
   const [wood, line] = p
-  const g = G(cyl(35, 35, 2.2, shade(wood, -0.2), {}, 40))
-  g.add(cyl(39, 39, 35.6, wood, { y: 2 }, 48))
+  // 内收的踢脚高过地毯毛面，鼓身不陷进毯子里
+  const g = G(cyl(35, 35, 4.4, shade(wood, -0.2), {}, 40))
+  g.add(cyl(39, 39, 33.6, wood, { y: 4 }, 48))
   for (const y of [12, 26]) g.add(torus(39, 0.5, line, { y, rx: PI / 2 }, PI * 2))
   g.add(puck(40, 3, shade(wood, 0.04), { y: 37 }))
   return g
@@ -619,11 +620,14 @@ function ctTulip(p: string[]) {
     lathe(
       [
         [0, 0],
-        [22, 0],
-        [22, 0.8],
-        [16, 3],
-        [9, 7],
-        [5.5, 13],
+        // 底盘边沿有厚度：放在地毯上毛面埋不住底盘
+        [21.6, 0],
+        [22, 0.6],
+        [22, 2.6],
+        [21.2, 3.4],
+        [15, 5],
+        [9, 8.2],
+        [5.5, 13.5],
         [4.5, 20],
         [5.5, 27],
         [9, 32],
@@ -1156,7 +1160,7 @@ function drTansuTrays(): Tray[] {
   for (const x of [-24, 2]) out.push([x - 11.4, x + 11.4, 65.3, 22, 20, 39])
   return out
 }
-const DR_TANSU_SURF: SurfaceDef[] = [...drTansuTrays().map(trayLevel), { y: 65, h: 88.4 - 65 - 0.5, inside: true, shape: [rectPoly(16.6, -20, 37.8, 19.4)] }]
+const DR_TANSU_SURF: SurfaceDef[] = [...drTansuTrays().map(trayLevel), { y: 65, h: 88.4 - 65 - 0.5, inside: true, shape: [rectPoly(16.6, -20, 37.8, 18.8)] }]
 function drTansu(p: string[]) {
   const [wood, iron] = p
   const w = 80

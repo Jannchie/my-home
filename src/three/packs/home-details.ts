@@ -910,7 +910,7 @@ export const HOME_DETAILS: AssetDef[] = [
     tags: ['collection-shelf'],
     mats: ['wood', 'wood', 'metal'],
     surface: TC.h,
-    surfaces: lv.ys.map((y) => ({ y, h: lv.clear, inside: true, glass: true, shape: [rectPoly(-TC.w / 2 + TC.t + 1, TC_Z - (TC.d - TC_DOOR) / 2 + TC.t + 1, TC.w / 2 - TC.t - 1, TC_Z + (TC.d - TC_DOOR) / 2 - 1)] })),
+    surfaces: lv.ys.map((y) => ({ y, h: lv.clear - 1.2, inside: true, glass: true, shape: [rectPoly(-TC.w / 2 + TC.t + 1, TC_Z - (TC.d - TC_DOOR) / 2 + TC.t + 1, TC.w / 2 - TC.t - 1, TC_Z + (TC.d - TC_DOOR) / 2 - 1)] })),
     openable: true,
   }),
   define('hd-basketball-hoop', '落地篮球架', 'outdoor', [BH.w, BH.d, BH.h], BH_PALS, basketballHoop, {

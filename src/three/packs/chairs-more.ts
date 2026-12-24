@@ -6,7 +6,7 @@
 
 import * as THREE from 'three'
 import { ball, cup, cyl, puck, rbox, shade, torus } from '../toon'
-import { C, G, holePanel, type AssetDef } from '../kit'
+import { C, G, holePanel, rectPoly, type AssetDef } from '../kit'
 import { PI, cappedTube, fitChildren, mesh, strut, strutBox, type TubeOpts, type V3 } from '../geo'
 import { I, J, M, N, R, pal } from '../packkit'
 
@@ -755,8 +755,8 @@ export const CHAIRS_MORE: AssetDef[] = [
   A({ id: 'c2-stack-stool-5', name: '叠放塑料凳', sizeLabel: '叠 5 个', form: 'stacked', category: 'living', w: 31.2, d: 31.2, h: 68.2, ...PLASTIC_PAL, build: stackStool(5) }),
   A({ id: 'c2-piano-bench', name: '钢琴凳', category: 'music', w: 74, d: 35, h: 50, ...PIANO_PAL, build: pianoBench }),
   A({ id: 'c2-vanity-stool', name: '化妆凳', category: 'bedroom', w: 38, d: 38, h: 45.4, ...VANITY_PAL, build: vanityStool }),
-  A({ id: 'c2-shoe-bench-60', name: '穿鞋凳', sizeLabel: '60', category: 'entrance', w: 60, d: 34, h: 44, surface: 44, surfaces: [{ y: 11.6, h: 24 }], ...SHOE_PAL, build: shoeBench(60) }),
-  A({ id: 'c2-shoe-bench-90', name: '穿鞋凳', sizeLabel: '90', category: 'entrance', w: 90, d: 34, h: 44, surface: 44, surfaces: [{ y: 11.6, h: 24 }], ...SHOE_PAL, build: shoeBench(90) }),
+  A({ id: 'c2-shoe-bench-60', name: '穿鞋凳', sizeLabel: '60', category: 'entrance', w: 60, d: 34, h: 44, surface: 44, surfaces: [{ y: 11.6, h: 24, shape: [rectPoly(-26.6, -14.8, 26.6, 17)] }], ...SHOE_PAL, build: shoeBench(60) }),
+  A({ id: 'c2-shoe-bench-90', name: '穿鞋凳', sizeLabel: '90', category: 'entrance', w: 90, d: 34, h: 44, surface: 44, surfaces: [{ y: 11.6, h: 24, shape: [rectPoly(-41.6, -14.8, 41.6, 17)] }], ...SHOE_PAL, build: shoeBench(90) }),
 
   // 人体工学椅
   A({ id: 'c2-ergo', name: '网背人体工学椅', sizeLabel: '带头枕', category: 'study', w: 62.5, d: 71.5, h: 124.3, ...ERGO_PAL, build: ergo(false) }),

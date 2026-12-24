@@ -156,6 +156,13 @@ function cornerPoly(r: number, inset = 0): Poly {
   }
   return pts
 }
+/** 可摆区：墙角和两条直角边端头各有一根立柱，三个角都切掉 */
+const cornerFree = (): Poly => {
+  const o = -CORNER_R / 2 + 1
+  const e = o + CORNER_R - 6.4
+  const arc = cornerPoly(CORNER_R, 1).filter(([x, z]) => x > o && z > o && x < e && z < e)
+  return [[o + 5, o], [e, o], ...arc, [o, e], [o, o + 5]]
+}
 function cornerShelf(p: string[]) {
   const [board, post, acc] = p
   const g = new THREE.Group()
@@ -292,8 +299,8 @@ export const FURNITURE_EXTRA: AssetDef[] = [
     tags: ['bookshelf'],
     mats: ['wood', 'metal', 'wood'],
     surface: CORNER_YS[4] + 2,
-    surfaceShape: [cornerPoly(CORNER_R, 1)],
-    surfaces: CORNER_YS.slice(0, 4).map((y, i) => ({ y: y + 2, shape: [cornerPoly(CORNER_R, 1)], h: CORNER_YS[i + 1] - y - 2 })),
+    surfaceShape: [cornerFree()],
+    surfaces: CORNER_YS.slice(0, 4).map((y, i) => ({ y: y + 2, shape: [cornerFree()], h: CORNER_YS[i + 1] - y - 2 })),
   }),
   define('fx-hammock', '吊床（带支架）', 'living', [HAM_W, HAM_D, HAM_H], HAM_PALS, hammock, { type: 'seat', tags: ['seat'], mats: ['wood', 'fabric', 'fabric'] }),
 ]

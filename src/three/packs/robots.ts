@@ -466,7 +466,7 @@ function mecha(p: string[]) {
 }
 
 // 送餐机器人的托盘层（局部坐标）
-const TRAY_SHAPE = [rectPoly(-19, -14.5, 19, 19.5)]
+const TRAY_SHAPE = [rectPoly(-19, -8.8, 19, 19.5)] // 后面是立柱和上一层的托架
 const SERVER_SURF: Partial<AssetDef> = {
   surface: SERVER_TRAYS[2] + 0.8,
   surfaceShape: [rectPoly(-19, -3, 19, 19.5)],

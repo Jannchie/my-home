@@ -105,7 +105,7 @@ export function clTvStand(p: string[]) {
 }
 const CL_TV_ROWS = [15.4, 35.4]
 export const CL_TV_SURFACES: SurfaceDef[] = [
-  ...[-1, 1].map((s): SurfaceDef => ({ y: 14.6, h: 40.8, inside: true, shape: [s < 0 ? r(-76, -19.6, -29.2, 20.4) : r(29.2, -19.6, 76, 20.4)] })),
+  ...[-1, 1].map((s): SurfaceDef => ({ y: 14.6, h: 40.8, inside: true, shape: [s < 0 ? r(-75, -19.6, -29.2, 19.6) : r(29.2, -19.6, 75, 19.6)] })),
   ...CL_TV_ROWS.map((y) => drawerLv(-26, 26, y, 19, 21, 36)),
 ]
 

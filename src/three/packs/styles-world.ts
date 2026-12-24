@@ -416,7 +416,8 @@ function duobaoSurfaces() {
   const x1 = w / 2 - t
   const z0 = -d / 2 + 1.6
   const z1 = d / 2
-  const ceil = h - t
+  // 顶下前沿有一条 6cm 高的花牙
+  const ceil = h - t - 6.6
   const out: { y: number; shape: Poly[]; h: number }[] = []
   const col = (xa: number, xb: number, levels: number[]) => {
     const ys = [cab, ...levels]
@@ -440,7 +441,7 @@ function duobaoSurfaces() {
   return out
 }
 /** 多宝格下柜（对开门里）的一层 */
-const DUOBAO_LOWER: SurfaceDef = { y: 8, h: 41.5, inside: true, shape: [r(-37, -14.4, 37, 15.2)] }
+const DUOBAO_LOWER: SurfaceDef = { y: 8, h: 41.5, inside: true, shape: [r(-37, -14.4, 37, 13.8)] }
 function duobao(p: string[]) {
   const [wood, dark, brass] = p
   const { w, d, h, t, cab, split, left, right, subX, subY } = DB
@@ -1200,8 +1201,8 @@ function clArmoire(p: string[]) {
   return g
 }
 const CL_ARMOIRE_SURFACES: SurfaceDef[] = [
-  { y: 14.8, h: 150, inside: true, shape: [r(-57.6, -26.6, 57.6, 27.4)] },
-  { y: 170, h: 11, inside: true, shape: [r(-57.6, -26.6, 57.6, 27.4)] },
+  { y: 14.8, h: 150, inside: true, shape: [r(-57.6, -26.6, 57.6, 25.2)] },
+  { y: 170, h: 11, inside: true, shape: [r(-57.6, -26.6, 57.6, 25.2)] },
   pipeHook(-56, 56, 160, 0, 160 - 14.8 - 6),
 ]
 
@@ -1759,7 +1760,7 @@ function reclaimedShelf(p: string[]) {
 }
 function reclaimedSurfaces() {
   const { w, d, levels } = RS
-  return levels.slice(0, -1).map((y, i) => ({ y: y + 4, shape: [r(-(w / 2 - 3), -(d / 2 - 0.2), w / 2 - 3, d / 2 - 0.2)], h: levels[i + 1] - 3 - (y + 4) }))
+  return levels.slice(0, -1).map((y, i) => ({ y: y + 4, shape: [r(-(w / 2 - 3), -(d / 2 - 2.2), w / 2 - 3, d / 2 - 0.2)], h: levels[i + 1] - 3 - (y + 4) }))
 }
 
 /** 做旧皮革单人沙发：卷边扶手、铜钉滚边、圆包脚 */
@@ -1934,9 +1935,9 @@ function kurumaDansu(p: string[]) {
   return g
 }
 const KURUMA_SURFACES: SurfaceDef[] = [
-  ...[0, 1, 2].map((k) => drawerLv(-48.5, -1.5, 16 + k * 25, 23, 22.7, 42)),
-  { y: 15.6, h: 33.2, inside: true, shape: [r(0.6, -21.4, 47.8, 22)] },
-  { y: 52, h: 36.8, inside: true, shape: [r(0.6, -21.4, 47.8, 22)] },
+  ...[0, 1, 2].map((k) => drawerLv(-48.5, -1.5, 16 + k * 25, 23, 21.7, 41)),
+  { y: 15.6, h: 33.2, inside: true, shape: [r(0.6, -21.4, 47.8, 21)] },
+  { y: 52, h: 36.8, inside: true, shape: [r(0.6, -21.4, 47.8, 21)] },
 ]
 
 /** 丸行灯：三足圆筒纸灯，顶上提梁 */
@@ -2088,9 +2089,11 @@ function pipeBookshelf(p: string[]) {
   levels.forEach((y, i) => g.add(rbox(w, 3, d, tone(wood, (i % 2) * -0.05), { y }, 0.6)))
   return g
 }
+/** 四角立柱（连法兰）里侧的 x：放东西只能放在两排立柱之间 */
+const PB_IN = PB.w / 2 - 6.6
 function pipeSurfaces() {
-  const { w, d, levels } = PB
-  return levels.slice(0, -1).map((y, i) => ({ y: y + 3, shape: [r(-w / 2, -d / 2, w / 2, d / 2)], h: levels[i + 1] - 2.6 - y - 3 }))
+  const { d, levels } = PB
+  return levels.slice(0, -1).map((y, i) => ({ y: y + 3, shape: [r(-PB_IN, -d / 2, PB_IN, d / 2)], h: levels[i + 1] - 2.6 - y - 3 }))
 }
 
 /** 三门铁皮更衣柜：百叶通风孔、号码牌、把手；每格一块顶层板 */
@@ -2117,7 +2120,7 @@ function locker3(p: string[]) {
   }
   return g
 }
-const LOCKER_SURFACES: SurfaceDef[] = [r(-43.8, -21.3, -15.3, 21.4), r(-14.1, -21.3, 14.1, 21.4), r(15.3, -21.3, 43.8, 21.4)].flatMap((shape): SurfaceDef[] => [
+const LOCKER_SURFACES: SurfaceDef[] = [r(-43.8, -21.3, -15.3, 20), r(-14.1, -21.3, 14.1, 20), r(15.3, -21.3, 43.8, 20)].flatMap((shape): SurfaceDef[] => [
   { y: 7.2, h: 141, inside: true, shape: [shape] },
   { y: 150, h: 28.6, inside: true, shape: [shape] },
 ])
@@ -2746,7 +2749,7 @@ export const SW_FARMHOUSE: AssetDef[] = [
     [FA, FH.oak, FH.black, IRON],
     [FA, FH.white, FH.black, IRON],
     ['industrial', I.walnut, I.steel, I.iron],
-  ], crateCoffee, { surface: 45, surfaces: [{ y: 11.4, shape: [r(-49, -25, 49, 25)], h: 30.6 }] }),
+  ], crateCoffee, { surface: 45, surfaces: [{ y: 11.4, shape: [r(-47.6, -25, 47.6, 25)], h: 30.6 }] }),
   D('sw-fh-ladder', '梯子毯架', 'living', [48.5, 28.8, 167.3], [
     [FA, FH.pine, FH.plaid, FH.cream],
     [FA, FH.oak, FH.denim, FH.white],
@@ -2758,7 +2761,7 @@ export const SW_FARMHOUSE: AssetDef[] = [
     [FA, FH.oak, '#d6b77e', FH.white],
     [FA, FH.sage, '#c9a66b', FH.white],
     ['nordic', N.oak, N.linen, N.white],
-  ], basketShelf, { surface: 85, surfaces: [{ y: 62, shape: [r(-32, -16.5, 32, 16.5)], h: 20.5 }] }),
+  ], basketShelf, { surface: 85, surfaces: [{ y: 62, shape: [r(-32, -15, 32, 16.5)], h: 20.5 }] }),
   D('sw-fh-lantern', '铸铁灯笼落地灯', 'lighting', [38, 38, 166.2], [
     [FA, FH.black, '#ffe9b0', BRASS],
     [FA, '#3a4a3c', '#ffe9b0', BRASS],
@@ -2802,7 +2805,7 @@ export const SW_FARMHOUSE: AssetDef[] = [
     [FA, FH.oak, FH.sage, FH.black],
     [FA, FH.pine, FH.denim, BRASS],
     [FA, FH.oak, FH.black, BRASS],
-  ], fhNightstand, { sizeLabel: '农舍', surface: 57, surfaces: [{ y: 14, shape: [r(-19.3, -15.3, 19.3, 15.3)], h: 22 }, drawerLv(-18, 18, 38, 14, 16.3, 30)], openable: true }),
+  ], fhNightstand, { sizeLabel: '农舍', surface: 57, surfaces: [{ y: 14, shape: [r(-17.2, -14.2, 17.2, 14.2)], h: 22 }, drawerLv(-18, 18, 38, 14, 16.3, 30)], openable: true }),
   ...fhHome(),
 ]
 
@@ -2910,7 +2913,7 @@ export const SW_JAPANESE: AssetDef[] = [
     ['japanese', J.wood, '#e9dcc0', J.dark],
     ['japanese', J.dark, J.washi, J.sumi],
     ['modern', M.walnut, M.white, M.black],
-  ], chigaidana, { surface: 112.4, surfaces: [{ y: 32.4, shape: [r(-42.6, -16.4, 42.6, 17)], h: 29.6 }, { y: 64.2, shape: [r(-42.6, -15.5, -0.5, 16.5)], h: 23.8 }, { y: 76.2, shape: [r(1.5, -15.5, 42.6, 16.5)], h: 11.8 }, { y: 3.5, h: 26.2, inside: true, shape: [r(-42.6, -16.4, 42.6, 15.4)] }, { y: 90, h: 19.8, inside: true, shape: [r(-42.6, -16.4, 42.6, 15.4)] }], openable: true }),
+  ], chigaidana, { surface: 112.4, surfaces: [{ y: 32.4, shape: [r(-42.6, -16.4, 42.6, 17)], h: 29.6 }, { y: 64.2, shape: [r(-39.6, -15.5, -0.5, 16.5)], h: 23.8 }, { y: 76.2, shape: [r(1.5, -15.5, 40.6, 16.5)], h: 11.8 }, { y: 3.5, h: 26.2, inside: true, shape: [r(-42.6, -16.4, 42.6, 15.4)] }, { y: 90, h: 19.8, inside: true, shape: [r(-42.6, -16.4, 42.6, 15.4)] }], openable: true }),
   D('sw-jp-zafu', '坐禅蒲团', 'japanese', [60, 60, 21.9], [
     ['japanese', J.ai, J.sumi, J.shu],
     ['japanese', J.tatami, J.dark, J.shu],
@@ -2932,7 +2935,7 @@ export const SW_INDUSTRIAL: AssetDef[] = [
     ['industrial', '#a87a52', I.iron, BRASS],
     ['industrial', I.concrete, I.iron, I.rust],
     [FA, FH.pine, FH.black, FH.black],
-  ], pipeBookshelf, { sizeLabel: '铁管', surface: 179, surfaces: pipeSurfaces() }),
+  ], pipeBookshelf, { sizeLabel: '铁管', surface: 179, surfaceShape: [r(-PB_IN, -15, PB_IN, 15)], surfaces: pipeSurfaces() }),
   D('sw-in-locker', '三门更衣柜', 'storage', [91, 48.6, 182], [
     ['industrial', '#5f7a7c', BRASS, I.iron],
     ['industrial', I.steel, '#f2f2f2', I.iron],
@@ -2964,7 +2967,7 @@ export const SW_INDUSTRIAL: AssetDef[] = [
     ['industrial', I.iron, I.steel, '#3a3a3c'],
     ['retro', R.teal, '#3a3030', '#3a3030'],
     ['modern', M.white, M.char, M.black],
-  ], toolCart, { surface: 80.6, surfaceShape: [r(-31.8, -20.8, 31.8, 20.8)], surfaces: TOOLCART_DRAWERS.map(({ h, y }) => drawerLv(-30, 30, y, h, 20.8, 38)), openable: true }),
+  ], toolCart, { surface: 80.6, surfaceShape: [r(-31.8, -20.8, 31.8, 20)], surfaces: TOOLCART_DRAWERS.map(({ h, y }) => drawerLv(-30, 30, y, h, 20.8, 38)), openable: true }),
   D('sw-in-concrete-side', '水泥台面边桌', 'living', [45, 45, 55.3], [
     ['industrial', I.concrete, I.iron, I.walnut],
     ['industrial', '#8f8c87', I.iron, '#a87a52'],
@@ -2976,7 +2979,7 @@ export const SW_INDUSTRIAL: AssetDef[] = [
     ['industrial', '#a87a52', I.iron, '#c0392b'],
     ['industrial', '#6a4a32', I.steel, I.iron],
     [FA, FH.pine, FH.black, FH.black],
-  ], factoryCart, { surface: 37 }),
+  ], factoryCart, { surface: 37, surfaceShape: [r(-50.6, -33.5, 50.6, 33.5)] }),
   D('sw-in-nightstand', '床头柜', 'bedroom', [42, 37.4, 55], [
     ['industrial', '#5f7a7c', '#f2efe6', I.walnut],
     ['industrial', I.steel, '#f2efe6', I.walnut],

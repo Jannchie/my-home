@@ -693,7 +693,10 @@ function loftBed(p: string[]) {
   for (const y of [26, 52, 78, 104, 150, 164]) g.add(cylX(1.6, 37, frame, 29, y, 97))
   // 书桌：桌面 + 抽屉柜 + 端板
   g.add(rbox(50, 3, 120, desk, { x: -21, y: 70, z: -20 }, 1))
-  g.add(rbox(42, 70, 36, frame, { x: -25, z: -60 }, 1.2))
+  // 抽屉柜：空心，+x 一面是抽屉口（抽屉拉出来，里面的东西不会穿着柜面）
+  for (const s of [-1, 1]) g.add(rbox(42, 70, 1.8, frame, { x: -25, z: -60 + s * 17.1 }, 0.6))
+  g.add(rbox(1.8, 67, 33, shade(frame, -0.06), { x: -45, y: 1.5, z: -60 }, 0.4))
+  for (const y of [0, 23.3, 45.3, 68.2]) g.add(rbox(41, 1.7, 33, frame, { x: -25, y, z: -60 }, 0.4))
   // 三斗抽屉朝 +x 拉出：在转了 90° 的局部坐标里做（局部 +z = 世界 +x，局部 x = 世界 -z）
   const chest = new THREE.Group()
   chest.rotation.y = Math.PI / 2
@@ -1032,7 +1035,7 @@ export const KIDS_BEDS: AssetDef[] = [
     // 上下两层床面上没被枕头、被子盖住的那段
     surfaces: [
       { y: 34, shape: [rectPoly(-40, -60, 40, -12)], h: 66 },
-      { y: 118, shape: [rectPoly(-40, -60, 40, -12)], h: 40 },
+      { y: 118, shape: [rectPoly(-18.5, -60, 40, -12)], h: 40 },
     ],
     build: bunkBed,
   }, [
@@ -1051,9 +1054,9 @@ export const KIDS_BEDS: AssetDef[] = [
     h: 180,
     surfaces: [
       { y: 73, shape: [rectPoly(-45, -79, 3, 39)], h: 51 },
-      { y: 142, shape: [rectPoly(-40, -60, 40, -12)], h: 40 },
+      { y: 142, shape: [rectPoly(-20, -60, 40, -12)], h: 40 },
       // 书桌下抽屉柜的三只抽屉（朝 +x 拉，层不跟着动）
-      ...LOFT_DRAWERS.map((y): SurfaceDef => ({ y: y + 1.3, h: 15, inside: true, slideX: 22, shape: [rectPoly(-39.2, -72.8, -5.6, -47.2)] })),
+      ...LOFT_DRAWERS.map((y): SurfaceDef => ({ y: y + 1.3, h: 14.8, inside: true, slideX: 22, shape: [rectPoly(-39.2, -72.8, -5.6, -47.2)] })),
     ],
     openable: true,
     build: loftBed,
@@ -1084,7 +1087,7 @@ export const KIDS_BEDS: AssetDef[] = [
     h: 92,
     surfaces: [
       { y: 92, shape: [rectPoly(-47, -97, 47, -77)] },
-      { y: 64.5, shape: [rectPoly(-44, -95, 44, -77)], h: 24.5 },
+      ...[-1, 0, 1].map((k): SurfaceDef => ({ y: 64.5, h: 24.5, shape: [k ? rectPoly(k < 0 ? -44 : 16.8, -95, k < 0 ? -16.8 : 44, -77) : rectPoly(-13.4, -95, 13.4, -77)] })),
       // 床座 +x 侧的三只抽屉（朝侧面拉，层不跟着动：东西收在床座里）
       ...STORAGE_DRAWERS.map((z): SurfaceDef => ({ y: 6.3, h: 17, inside: true, slideX: 30, shape: [rectPoly(8, z - 24.8, 45.6, z + 24.8)] })),
     ],

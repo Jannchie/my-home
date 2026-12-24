@@ -1199,7 +1199,7 @@ const RACKS: AssetDef[] = [
       sizeLabel: `${n} 层`,
       surface: tops[n - 1],
       surfaceShape: rackShape(2.8, 0.4),
-      surfaces: tops.slice(0, -1).map((y) => ({ y, shape: rackShape(2.8, 0.4), h: r1(17 - 0.8) })),
+      surfaces: tops.slice(0, -1).map((y) => ({ y, shape: rackShape(2.8, 0.4), h: 14.8 })),
     })
   }),
 ]

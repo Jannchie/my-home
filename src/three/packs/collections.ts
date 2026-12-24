@@ -1926,6 +1926,8 @@ const BOGU_CELLS: [number, number, number, number][] = [
   [-17, 59, 150, 179],
 ]
 
+/** 上沿有挂牙的格子（下标） */
+const BOGU_HUNG = [2, 6, 9]
 function bogu(p: string[]) {
   const [wood, back, acc] = p
   const { w, d, h } = BOGU
@@ -1940,7 +1942,7 @@ function bogu(p: string[]) {
     if (x1 < 59) g.add(rbox(2, y1 - y0 - 2, bd, wood, { x: x1, y: y0 + 1, z: bz }, 0.4))
   }
   // 几处格口上沿的如意小挂牙
-  for (const [x0, x1, , y1] of [BOGU_CELLS[2], BOGU_CELLS[6], BOGU_CELLS[9]]) {
+  for (const [x0, x1, , y1] of BOGU_HUNG.map((i) => BOGU_CELLS[i])) {
     for (const s of [-1, 1]) {
       const x = s < 0 ? x0 + 1 : x1 - 1
       g.add(rbox(4, 1.2, 1, acc, { x: x - s * 2, y: y1 - 2.2, z: d / 2 - 0.5 }, 0.3))
@@ -2441,7 +2443,8 @@ export const COLLECTIONS: AssetDef[] = [
   }),
   define('col-bogu-shelf', '博古架', 'storage', [BOGU.w, BOGU.d, BOGU.h], BOGU_PALS, bogu, {
     surface: BOGU.h,
-    surfaces: BOGU_CELLS.map(([x0, x1, y0, y1]) => ({ y: y0 + 1, h: y1 - y0 - 2, shape: [rectPoly(x0 + 1, -BOGU.d / 2 + 0.8, x1 - 1, BOGU.d / 2)] })),
+    // 格口上沿前面有挂牙的三格，前沿让出 1cm
+    surfaces: BOGU_CELLS.map(([x0, x1, y0, y1], i) => ({ y: y0 + 1, h: y1 - y0 - 2, shape: [rectPoly(x0 + 1, -BOGU.d / 2 + 0.8, x1 - 1, BOGU.d / 2 - (BOGU_HUNG.includes(i) ? 1.2 : 0))] })),
   }),
   define(
     'col-wall-showcase',
@@ -2487,7 +2490,7 @@ export const COLLECTIONS: AssetDef[] = [
   }),
   define('col-lit-showcase', '带灯展示柜', 'storage', [LS.w, LS.d, LS.h], LS_PALS, litShowcase, {
     surface: LS.h,
-    surfaces: lsSpec().ys.map((y) => ({ y, h: lsSpec().clear, inside: true, glass: true, shape: [rectPoly(-LS.w / 2 + 2, -LS.d / 2 + 1.5, LS.w / 2 - 2, LS.d / 2 - 1.5)] })),
+    surfaces: lsSpec().ys.map((y) => ({ y, h: lsSpec().clear - 0.8, inside: true, glass: true, shape: [rectPoly(-LS.w / 2 + 2, -LS.d / 2 + 1.5, LS.w / 2 - 2, LS.d / 2 - 1.5)] })),
     openable: true,
   }),
 ]

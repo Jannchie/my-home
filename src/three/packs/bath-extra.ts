@@ -342,7 +342,7 @@ const OTHER: AssetDef[] = [
     return G(g)
   }, {
     mount: 43.3,
-    surfaces: [{ y: 60.4, shape: [rectPoly(-30, -SHOWER_SET_D / 2 + 1, 30, -SHOWER_SET_D / 2 + 13)], h: 16 }],
+    surfaces: [{ y: 60.4, shape: [rectPoly(-30, -SHOWER_SET_D / 2 + 1, 0, -SHOWER_SET_D / 2 + 13)], h: 16 }],
   }),
 ]
 

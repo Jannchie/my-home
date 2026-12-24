@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { ball, box, cached, capsule, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, G, movable, paintPanel, rectPoly, rng, shell, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { P, PI, batten, cappedTube, cylX, cylZ, fitGroup, ghostDeep, lit, mesh, noOutlineDeep, rod3, type TubeOpts, type V3 } from '../geo'
+import { hollow } from '../cabinetKit'
 import { I, J, M, N, PROP, R, define, type PalFlat } from '../packkit'
 
 /** 本包弯管的默认参数（段数、截面段数、球帽 / 外包 Group 的约定） */
@@ -2233,10 +2234,13 @@ function toolChest(p: string[]) {
       g.add(cylX(4, 3, RUBBER, sx * 29, 4, sz * 18, 24))
       g.add(cylX(1.5, 3.2, '#c9cdd2', sx * 29, 4, sz * 18, 12))
     }
-  g.add(rbox(68, 73, 46, body, { y: 9 }, 1))
+  // 空心箱体：抽屉拉出来时后半截和里面的东西还在箱子里
+  g.add(hollow(68, 73, 46, body, { y: 9 }, 1.8, shade(body, -0.25)))
   let y = 10
   for (const h of CHEST_DRAWERS) {
     g.add(movable(G(rbox(64, h - 0.6, 0.6, shade(body, 0.04), { y, z: 23.1 }, 0.3), rbox(56, 1.2, 1.4, handle, { y: y + h - 2.6, z: 23.9 }, 0.4), tray(62, h - 3, 42, 0.6, shade(body, -0.12), { y: y + 0.5, z: 22.8 - 21 }, 0.2)), { kind: 'drawer', dz: 26 }))
+    // 抽屉滑轨：固定在箱体侧板上，托着抽屉盒
+    for (const s of [-1, 1]) g.add(box(1.4, 1, 42, CHROME, { x: s * 31.6, y: y + 1.2, z: 1.5 }))
     y += h
   }
   for (const s of [-1, 1]) g.add(cylX(0.6, 4, handle, 36, 74, s * 15, 10))

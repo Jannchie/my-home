@@ -878,7 +878,7 @@ export const STUDY_MORE: AssetDef[] = [
     sizeLabel: '110×55',
     // 桌面：格架前面那一截；格架顶、信插格、抽屉另算
     surface: WD.top,
-    surfaceShape: [rectPoly(-WD.w / 2 + 1, WD_GZ1 + 0.5, WD.w / 2 - 1, WD.d / 2 - 1)],
+    surfaceShape: [rectPoly(-WD.w / 2 + 1, WD_GZ1 + 1.6, WD.w / 2 - 1, WD.d / 2 - 1)],
     surfaces: WD_SURF,
     openable: true,
   }),

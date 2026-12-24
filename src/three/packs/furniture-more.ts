@@ -7,6 +7,7 @@ import { ball, cached, cup, cyl, markMirror, puck, rbox, shade, toon, torus, tra
 import { duvet as duvetMesh, pillowMesh } from '../bedding'
 import { C, SWING_OPEN, gridHoles, hangingPipe, holePanel, innards, legs, movable, paintPanel, pipeHook, rectPoly, shell, slab, type AssetDef, type DoorMotion, type Hole, type Poly, type SurfaceDef } from '../kit'
 import { batten, cylX, cylZ, glassPane, lit, meshWith, rod3, type V3 } from '../geo'
+import { hollow } from '../cabinetKit'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
 
 const BRASS = '#d4b25a'
@@ -1217,7 +1218,9 @@ function kyodai(p: string[]) {
   const fr = shade(wood, 0.06)
   const inner = shade(wood, 0.1)
   g.add(rbox(56, 1.4, 30, shade(wood, -0.2), { z: -1 }, 0.4))
-  g.add(rbox(60, 33, 33, wood, { y: 1, z: -1 }, 1))
+  // 空心柜体：抽屉拉出来，里面的东西不会穿着柜面；上下两层抽屉之间一块隔板
+  g.add(hollow(60, 33, 33, wood, { y: 1, z: -1 }, 1.4, shade(wood, -0.12)))
+  g.add(rbox(57.4, 1, 31, wood, { y: 20.9, z: -0.4 }, 0.2))
   for (const s of [-1, 1]) g.add(pullOut([rbox(28.4, 9, 1.4, fr, { x: s * 14.5, y: 22, z: 15.9 }, 0.5), knob(s * 14.5, 26.5, 16.9, metal, 1), drawerTray(26, 6, 28, inner, s * 14.5, 22.5, 15.2)], 17))
   g.add(pullOut([rbox(57.6, 17, 1.4, fr, { y: 3.5, z: 15.9 }, 0.5), torus(1.8, 0.35, metal, { y: 10.5, z: 16.9 }), drawerTray(55, 13, 28, inner, 0, 4, 15.2)], 17))
   g.add(rbox(61, 1.6, 34, shade(wood, -0.06), { y: 33.4, z: -1 }, 0.6))
@@ -1414,6 +1417,18 @@ function barCounter(p: string[]) {
 // =====================================================================
 
 /** 隔断书架：两面通透，错落格子，部分格子带色板 */
+/** 每层的 [层底, 层顶, 竖隔板 x] */
+const DIVIDER_ROWS: [number, number, number[]][] = [
+  [6.5, 50, [-20, 25]],
+  [52.5, 97, [-35, 5, 35]],
+  [99.5, 147.5, [-10, 30]],
+]
+/** 每一格一层：格子之间有竖隔板，跨格的东西放不进去；前后各让出挡板的位置 */
+const dividerSurfaces = (): SurfaceDef[] =>
+  DIVIDER_ROWS.flatMap(([y, top, xs]) => {
+    const edges = [-58.6, ...xs, 58.6]
+    return xs.concat(0).map((_, i) => ({ y, h: top - y, shape: [r(edges[i] + 1.4, -15.6, edges[i + 1] - 1.4, 15.6)] }))
+  })
 function dividerShelf(p: string[]) {
   const [frame, panel] = p
   const g = new THREE.Group()
@@ -1421,12 +1436,7 @@ function dividerShelf(p: string[]) {
   for (const s of [-1, 1]) g.add(rbox(2.5, 143.5, 35, frame, { x: s * 58.75, y: 4 }, 0.8))
   for (const y of [4, 50, 97]) g.add(rbox(115.4, 2.5, 35, frame, { y }, 0.6))
   g.add(rbox(120, 2.5, 35, frame, { y: 147.5 }, 0.8))
-  const rows: [number, number, number[]][] = [
-    [6.5, 50, [-20, 25]],
-    [52.5, 97, [-35, 5, 35]],
-    [99.5, 147.5, [-10, 30]],
-  ]
-  for (const [y0, y1, xs] of rows) for (const x of xs) g.add(rbox(2.2, y1 - y0 + 0.2, 34.6, frame, { x, y: y0 - 0.1 }, 0.5))
+  for (const [y0, y1, xs] of DIVIDER_ROWS) for (const x of xs) g.add(rbox(2.2, y1 - y0 + 0.2, 34.6, frame, { x, y: y0 - 0.1 }, 0.5))
   g.add(rbox(36.2, 43.5, 1.2, panel, { x: -39.3, y: 6.5, z: -16.4 }, 0.3))
   g.add(rbox(27.6, 44.5, 1.2, panel, { x: 20, y: 52.5, z: 16.4 }, 0.3))
   g.add(rbox(26.2, 48, 1.2, panel, { x: 44.3, y: 99.5, z: -16.4 }, 0.3))
@@ -1614,7 +1624,6 @@ function mizuyaSurfaces(): SurfaceDef[] {
   return [
     { y: 7, h: 29, inside: true, shape: lo },
     { y: 38, h: 28, inside: true, shape: lo },
-    { y: 86, h: 10.5, inside: true, shape: up },
     { y: 98.6, h: 34, inside: true, shape: up },
     { y: 134.6, h: 36.5, inside: true, shape: up },
     ...[0, 1, 2].map((i) => drawerSurf(-40 + i * 40 - 18, -40 + i * 40 + 18, 69.8, 20.9, 38, 9, 23)),
@@ -1797,7 +1806,7 @@ export const FURNITURE_MORE: AssetDef[] = [
     ['retro', R.red, R.cream, R.caramel],
     ['modern', M.char, M.light, M.black],
   ]),
-  withPals({ id: 'fm-iron-bed', name: '铁艺床', category: 'bedroom', w: 147, d: 213, h: 113, styles: ['retro', 'industrial', 'cute'], surfaces: [{ y: 0.2, shape: [r(-67, -100, 67, 100)], h: 32.6 }], build: ironBed }, [
+  withPals({ id: 'fm-iron-bed', name: '铁艺床', category: 'bedroom', w: 147, d: 213, h: 113, styles: ['retro', 'industrial', 'cute'], surfaces: [{ y: 0.2, shape: [r(-67, -100, 67, 100)], h: 32 }], build: ironBed }, [
     ['retro', R.mustard, R.cream, '#3a3030'],
     ['industrial', I.rust, I.concrete, I.iron],
     ['cute', C.pink, C.white, C.white],
@@ -1876,7 +1885,7 @@ export const FURNITURE_MORE: AssetDef[] = [
     surface: 180,
     surfaceShape: [r(-50.5, -22.5, 50.5, 10)],
     surfaces: [
-      { y: 85, shape: [r(-50, -22.5, 50, 22.5)], h: 37 },
+      { y: 85, shape: [r(-47.2, -21, 47.2, 22.5)], h: 37 },
       { y: 153, shape: [r(-47.5, -21, 47.5, 7.5)], h: 24.5, inside: true, glass: true },
       // 下柜：门里两层、两个抽屉
       { y: 8.9, shape: [r(-47.5, -20.5, 47.5, 20.5)], h: 26.5, inside: true },
@@ -1991,8 +2000,8 @@ export const FURNITURE_MORE: AssetDef[] = [
     h: 88,
     surface: 88,
     surfaces: [
-      { y: 15, shape: [r(-32, -18, 32, 18)], h: 33 },
-      { y: 49, shape: [r(-32, -18, 32, 18)], h: 36 },
+      { y: 15, shape: [r(-30.4, -18, 30.4, 18)], h: 33 },
+      { y: 49, shape: [r(-30.4, -18, 30.4, 18)], h: 36 },
     ],
     styles: ['industrial', 'retro', 'cute'],
     build: kitchenCart,
@@ -2156,7 +2165,7 @@ export const FURNITURE_MORE: AssetDef[] = [
   ]),
 
   // ---------- 其他 ----------
-  withPals({ id: 'fm-divider-shelf', name: '隔断书架', category: 'storage', w: 120, d: 35, h: 150, surface: 150, surfaces: [6.5, 52.5, 99.5].map((y, i) => ({ y, shape: [r(-57.5, -17.5, 57.5, 17.5)], h: [43.5, 44.5, 48][i] })), styles: ['nordic', 'modern', 'industrial'], build: dividerShelf }, [
+  withPals({ id: 'fm-divider-shelf', name: '隔断书架', category: 'storage', w: 120, d: 35, h: 150, surface: 150, surfaces: dividerSurfaces(), styles: ['nordic', 'modern', 'industrial'], build: dividerShelf }, [
     ['nordic', N.white, N.sage, N.oak],
     ['nordic', N.oak, N.white, N.oak],
     ['modern', M.white, M.char, M.black],
@@ -2225,7 +2234,7 @@ export const FURNITURE_MORE: AssetDef[] = [
     w: 70,
     d: 40,
     h: 181,
-    surfaces: LADDER_YS.map((y, i) => ({ y: y + 2, shape: [r(-31, -19.5, 31, ladderFront(y + 1) + 1.5)], h: i === 3 ? 25 : 38 })),
+    surfaces: LADDER_YS.map((y, i) => ({ y: y + 2, shape: [r(-31, -19.5, 31, ladderFront(y + 1) + 1.5)], h: i === 3 ? 24 : 38 })),
     styles: ['nordic', 'industrial', 'modern'],
     build: ladderShelf,
   }, [

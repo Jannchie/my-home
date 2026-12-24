@@ -127,7 +127,7 @@ const KITCHEN_SHELVES: AssetDef[] = [60, 90, 120].flatMap((w) => [
     sizeLabel: `双层 ${w}`,
     mount: K_MOUNT,
     surface: K_MOUNT + 38,
-    surfaces: [{ y: K_MOUNT + 8, h: 28 }],
+    surfaces: [{ y: K_MOUNT + 8, h: 27 }],
   }),
 ])
 
@@ -153,7 +153,7 @@ const TOILET: AssetDef[] = [
     sizeLabel: '双层',
     mount: T_MOUNT,
     surface: T_MOUNT + 38,
-    surfaces: [{ y: T_MOUNT + 8, h: 28 }],
+    surfaces: [{ y: T_MOUNT + 8, h: 27 }],
     category: 'toiletry',
   }),
   define('ws-toilet-shelf-1', '马桶上方搁板', 'storage', [60, 16, 8], SHELF_PALS, openShelf(60, 16, 1, 0, T_MOUNT + 15), {
@@ -164,7 +164,7 @@ const TOILET: AssetDef[] = [
   }),
   define('ws-toilet-cab', '马桶上方吊柜', 'storage', [60, 25, 60], CAB_PALS, wallCabinet(60, 25, 60, T_MOUNT, 20), {
     mount: T_MOUNT,
-    surfaces: [{ y: T_MOUNT + 2, h: 18 }, ...cabLevels(60, 25, 60, T_MOUNT, 20)],
+    surfaces: [{ y: T_MOUNT + 2, h: 18, shape: [rectPoly(-27.8, -11.4, 27.8, 12)] }, ...cabLevels(60, 25, 60, T_MOUNT, 20)],
     openable: true,
     category: 'toiletry',
   }),

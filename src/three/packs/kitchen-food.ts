@@ -544,7 +544,7 @@ export const KITCHEN_FOOD: AssetDef[] = [
   ...toolDefs('tongs'),
   def({ id: 'kf-board-stand', name: '砧板立架', w: 30, d: 12, h: 23, pals: BOARD_PALS, build: boardStand }),
   def({ id: 'kf-pan-rack', name: '锅具收纳架', w: 24, d: 36, h: 37.4, pals: PANRACK_PALS, build: panRack }),
-  def({ id: 'kf-range-rack', name: '微波炉架', w: MW.w, d: MW.d, h: MW.h, prop: false, surface: MW.h, surfaces: [{ y: MW.shelves[0] + 2, h: 120 }, { y: MW.shelves[1] + 2, h: 36 }, { y: MW.shelves[2] + 2, h: 28 }], pals: SHELF_PALS, build: rangeRack }),
+  def({ id: 'kf-range-rack', name: '微波炉架', w: MW.w, d: MW.d, h: MW.h, prop: false, surface: MW.h, surfaces: MW.shelves.map((y, i) => ({ y: y + 2, h: (MW.shelves[i + 1] ?? MW.h - 2) - y - 2, shape: [r(-27.2, -19.2, 27.2, 21)] })), pals: SHELF_PALS, build: rangeRack }),
   def({ id: 'kf-counter-rack', name: '台面置物架（跨电器）', w: 58, d: 36, h: 42, surface: 42, pals: SHELF_PALS, build: counterRack }),
   def({ id: 'kf-gap-wagon', name: '冰箱夹缝推车（带调料）', w: 15, d: 55.9, h: 80.2, prop: false, pals: GAP_PALS, build: gapWagon }),
   def({ id: 'kf-cupboard-80', name: '玻璃门食器棚', sizeLabel: '80', category: 'dining', w: 81, d: 46.8, h: 180, prop: false, surface: 180, surfaceShape: [r(-40, -22.5, 40, 9)], openable: true, surfaces: cupSurf(80), pals: CUPBOARD_PALS, build: (p) => cupboard(p, 80) }),

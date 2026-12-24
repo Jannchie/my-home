@@ -16,6 +16,7 @@ import { wallThicknessAt } from './walls'
 import { isMainAppliance } from './appliance'
 import { hasTag, type Sel } from './three/tags'
 import { hasScreen } from './three/screenContent'
+import { flatFront, modelsMeet, panelFront } from './three/meshclip'
 import { HARD_ZONES, type Occupancy, type PlaceOpts } from './occupancy'
 
 /** Decorator 里这里要用到的部分（都是公开成员） */
@@ -454,6 +455,8 @@ function putOn(c: DeskCtx, parent: Furniture, asset: string, lx: number, lz: num
   if (!fitsOnSurface(parent, z, asset, f.x, f.y, f.rot)) return null
   // 同一台面上的东西（含主机）重叠不超过 1.8（贴着放）、不顶到墙上挂的东西…（Occupancy.canPlace）
   if (!c.d.canPlace(asset, f.x, f.y, f.rot, z, { parent: parent.id, surfaceTol: 1.8, ignore })) return null
+  // 占地挨着的（容差里那 1.8）按模型看：真碰上就换地方
+  if (c.d.out.some((o) => c.d.parentOf.get(o.id) === parent.id && !ignore?.has(o.id) && boxOverlaps(furnitureBox(o.asset, o.x, o.y, o.rot), furnitureBox(asset, f.x, f.y, f.rot)) && modelsMeet(f, o, 0.4))) return null
   c.d.out.push(f)
   c.d.flat.add(f.id)
   c.d.parentOf.set(f.id, parent.id)
@@ -540,6 +543,8 @@ function floorTower(c: DeskCtx, s: Seat, asset: string, side: number, outside = 
   // 门的开合范围、过道不能堵：放到桌子外面时也要在房间里留出门前空间
   if (outside && openingsOn(s.room, c.plan).some((o) => o.o.kind !== 'window' && dist(o.center, p) < o.o.width / 2 + tw.w / 2 + 50)) return null
   const f: Furniture = { id: uid('u'), asset, x: round1(p.x), y: round1(p.y), rot: s.desk.rot, color: c.d.colorFor(tw) }
+  // 桌子的抽屉柜、侧板、桌腿，还有塞在桌下的椅子（椅脚、扶手）：按真实模型再查一遍
+  if (modelsMeet(f, s.desk) || c.d.out.some((o) => isSeat(o) && !o.z && dist(o, p) < 120 && modelsMeet(f, o))) return null
   c.d.out.push(f)
   return f
 }
@@ -836,8 +841,9 @@ function bezelNotes(c: DeskCtx, mon: Furniture, n: number) {
     const y = s.y + a.h / 2 + 0.5 + c.rand() * Math.max(0, s.h - a.h - 1)
     if (used.some((u) => u.e === ei && y + a.h / 2 > u.y0 && y - a.h / 2 < u.y1)) continue
     const u = side * (s.w / 2 - a.w * 0.32)
-    const bow = (s.bow ?? 0) * (u / (s.w / 2)) ** 2
-    const [lx, lz] = screenPoint(s, u, s.t / 2 + 0.06 + bow)
+    // 贴在边框和画面的外面：便签盖住的那一块里最凸的地方
+    const [u0, u1] = [Math.max(u - a.w / 2, -s.w / 2), Math.min(u + a.w / 2, s.w / 2)]
+    const [lx, lz] = screenPoint(s, u, panelFront(mon.asset, screens.indexOf(s), u0, u1, y - a.h / 2, y + a.h / 2) + 0.06)
     const p = toWorld(mon, lx, lz)
     stickNote(c, a.id, p.x, p.y, mon.rot - ((s.ry ?? 0) * 180) / Math.PI, (mon.z ?? 0) + y, mon)
     used.push({ e: ei, y0: y - a.h / 2, y1: y + a.h / 2 })
@@ -900,19 +906,47 @@ function wallNotes(c: DeskCtx, s: Seat, mon: Furniture | undefined, n: number) {
   return done
 }
 
+/**
+ * 冰箱门上贴一件 w × h 的东西：随机找一块整片平的门面（flatFront：避开把手、门缝、门边），
+ * 和这台冰箱上已经贴着的（stuck）错开 1cm。返回平面坐标（贴附物浮出门面 0.3）和高度；十几次都找不到就不贴。
+ */
+export function fridgeSpot(fr: Furniture, a: AssetMeta, stuck: Furniture[], rand: () => number) {
+  const fd = def(fr)!
+  const top = fd.h
+  for (let k = 0; k < 14; k++) {
+    const lx = (rand() - 0.5) * (fd.w - Math.max(20, a.w + 4))
+    // 高度在冰箱顶以下（两门小冰箱、迷你冰箱矮）
+    const z = Math.min(top - Math.max(15, a.h / 2 + 3), 95 + rand() * 60) - (top < 140 ? Math.min(40, top - 50) * rand() : 0)
+    const clash = stuck.some((o) => {
+      const od = def(o)!
+      return Math.abs(toLocal(fr, o).x - lx) < (od.w + a.w) / 2 + 1 && Math.abs((o.z ?? 0) - z) < (od.h + a.h) / 2 + 1
+    })
+    if (clash) continue
+    const face = flatFront(fd.id, lx - a.w / 2 - 0.5, lx + a.w / 2 + 0.5, z - a.h / 2 - 0.5, z + a.h / 2 + 0.5)
+    if (face === null) continue
+    const p = toWorld(fr, lx, face + 0.3)
+    return { x: round1(p.x), y: round1(p.y), z: round1(z) }
+  }
+  return null
+}
+/** 已经贴在这台冰箱门上的东西 */
+const onFridge = (out: Furniture[], fr: Furniture) => out.filter((o) => def(o)?.stick && o.rot === fr.rot && Math.abs(toLocal(fr, o).y - def(fr)!.d / 2) < 4 && Math.abs(toLocal(fr, o).x) < def(fr)!.w / 2)
+
 /** 冰箱门：和冰箱贴一起贴 0–3 张 */
 function fridgeNotes(c: DeskCtx) {
   const pool = stickNotes()
   for (const fr of c.d.out.filter((f) => !f.z && isMainAppliance(def(f), 'fridge'))) {
-    const fd = def(fr)!
+    const stuck = onFridge(c.d.out, fr)
     // 冰箱贴那一步可能已经贴过便签：合起来 0–3 张
-    const had = c.d.out.filter((o) => o.asset.startsWith('sn-') && dist(o, fr) < fd.w / 2 + fd.d / 2 + 2).length
+    const had = stuck.filter((o) => pool.some((a) => a.id === o.asset)).length
     const n = Math.min(3, Math.floor(c.rand() * (0.8 + 1.6 * c.d.clutter))) - had
     for (let i = 0; i < n; i++) {
       const a = c.d.pick(pool)
-      const p = toWorld(fr, (c.rand() - 0.5) * (fd.w - 20), fd.d / 2 - 3 + 0.3)
-      const top = fd.h
-      stickNote(c, a.id, p.x, p.y, fr.rot, Math.min(top - 15, 95 + c.rand() * 60) - (top < 140 ? Math.min(40, top - 50) * c.rand() : 0))
+      const p = fridgeSpot(fr, a, stuck, c.rand)
+      if (!p) continue
+      const before = c.d.out.length
+      stickNote(c, a.id, p.x, p.y, fr.rot, p.z)
+      stuck.push(...c.d.out.slice(before))
     }
   }
 }

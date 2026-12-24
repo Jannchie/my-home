@@ -102,7 +102,7 @@ function kachakaSet(tiers: 0 | 2 | 3) {
 
 function kachakaSurfaces(tiers: 2 | 3): Partial<AssetDef> {
   const lv = kachakaLevels(tiers)
-  const shape = [rectPoly(-KACHAKA.shelfW / 2 + 1.2, KC_Z - KACHAKA.shelfD / 2 + 1.2, KACHAKA.shelfW / 2 - 1.2, KC_Z + KACHAKA.shelfD / 2 - 1.2)]
+  const shape = [rectPoly(-KACHAKA.shelfW / 2 + 2.8, KC_Z - KACHAKA.shelfD / 2 + 1.2, KACHAKA.shelfW / 2 - 2.8, KC_Z + KACHAKA.shelfD / 2 - 1.2)]
   return {
     surface: lv[lv.length - 1],
     surfaceShape: shape,

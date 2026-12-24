@@ -144,7 +144,9 @@ export function holePanel(
   corner = 1.5,
   o: { seg?: number; bevel?: number } = {},
 ) {
-  const r = Math.min(corner, w / 2, h / 2)
+  const bevel = o.bevel ?? Math.min(0.4, t * 0.2)
+  // 圆角不能小于倒角：轮廓往里收 bevel 时四角会自交，板面三角化丢一大块（直接看穿）
+  const r = corner > 0 ? Math.min(Math.max(corner, bevel), w / 2, h / 2) : 0
   const s = new THREE.Shape()
   if (r <= 0) s.setFromPoints([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(w / 2, h), new THREE.Vector2(-w / 2, h)])
   else {
@@ -164,7 +166,6 @@ export function holePanel(
     corner(-w / 2, r, -w / 2, 0, -w / 2 + r, 0)
   }
   for (const hole of holes) s.holes.push(holePath(hole))
-  const bevel = o.bevel ?? Math.min(0.4, t * 0.2)
   const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, t - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: o.seg ?? 16 })
   geo.translate(0, 0, -t / 2 + bevel)
   const m = new THREE.Mesh(geo, toon(color))
@@ -608,7 +609,7 @@ export function drawerLevel(o: { x0: number; x1: number; y0: number; y1: number;
   const bw = w - 2
   const bd = o.depth - th - 1
   const cx = (o.x0 + o.x1) / 2
-  return { y: o.y0 + gap + DRAWER_FLOOR, h: Math.max(2, h - 3), inside: true, slide: o.pull ?? drawerPull(o.depth), shape: [rectPoly(cx - bw / 2 + 1.2, o.z - th - bd + 1.2, cx + bw / 2 - 1.2, o.z - th - 0.2)] }
+  return { y: o.y0 + gap + DRAWER_FLOOR, h: Math.max(2, h - 3.6), inside: true, slide: o.pull ?? drawerPull(o.depth), shape: [rectPoly(cx - bw / 2 + 1.2, o.z - th - bd + 1.2, cx + bw / 2 - 1.2, o.z - th - 0.2)] }
 }
 
 /**

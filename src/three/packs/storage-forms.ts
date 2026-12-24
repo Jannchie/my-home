@@ -433,7 +433,7 @@ const WALL_TIERS: AssetDef[] = TIER_SPECS.map((t) => {
     sizeLabel: t.label,
     mount: t.mount,
     surface: t.mount + h,
-    surfaces: Array.from({ length: t.n - 1 }, (_, i) => ({ y: t.mount + TIER_BR + i * TIER_GAP + 2, h: TIER_GAP - 2 })),
+    surfaces: Array.from({ length: t.n - 1 }, (_, i) => ({ y: t.mount + TIER_BR + i * TIER_GAP + 2, h: TIER_GAP - 2, shape: [rectPoly(-20.6, -TIER_D / 2 + 0.6, 20.6, TIER_D / 2)] })),
   })
 })
 
@@ -466,6 +466,8 @@ function quarterPoly(r: number, inset = 0): Poly {
   }
   return pts
 }
+/** 可摆区：墙角、两条直角边端头和弧边中间各有一根立柱，弧往里收、墙角切掉 */
+const cornerFree = (): Poly => [[-12, -15], ...quarterPoly(28.5, 1).slice(1), [-15, -12]]
 function cornerShelf(p: string[]) {
   const [board, frame] = p
   const g = new THREE.Group()
@@ -481,8 +483,8 @@ function cornerShelf(p: string[]) {
 }
 const CORNER_SHELF = define('sf-corner-shelf', '转角架', 'storage', [32, 32, 116], SHELF_PALS, cornerShelf, {
   surface: 116,
-  surfaceShape: [quarterPoly(CORNER.r, 1)],
-  surfaces: CORNER.ys.slice(0, 4).map((y) => ({ y: y + 2, h: 26, shape: [quarterPoly(CORNER.r, 1)] })),
+  surfaceShape: [cornerFree()],
+  surfaces: CORNER.ys.slice(0, 4).map((y) => ({ y: y + 2, h: 26, shape: [cornerFree()] })),
 })
 
 /** 开放式层架：四柱 + n 层板（宽的加中柱） */
@@ -590,7 +592,8 @@ function kitchenRack(p: string[]) {
 const KITCHEN_RACK = define('sf-kitchen-rack', '厨房置物架', 'storage', [KR.w, 42.8, KR.h], SHELF_PALS, kitchenRack, {
   surface: KR.h,
   surfaces: [
-    ...KR.ys.slice(0, -1).map((y) => ({ y: y + 2, h: 30, shape: [rectPoly(-KR.w / 2 + 3, -19.6, KR.w / 2 - 3, 16.8)] })),
+    // 最上一层头顶横着挂钩杆和它的托板，净高小一截
+    ...KR.ys.slice(0, -1).map((y, i) => ({ y: y + 2, h: i === 3 ? 21.6 : 30, shape: [rectPoly(-KR.w / 2 + 3, -19.6, KR.w / 2 - 3, 16.8)] })),
     // 挂杆：杆顶 + 2.32（让 J 钩横臂搭在杆上）；ground 后 z 整体偏移 -1.4
     { y: KR_BAR_Y + 0.6 + 2.32, kind: 'hook' as const, h: Math.round((KR_BAR_Y + 0.6 + 2.32 - KR.ys[3] - 2) * 10) / 10, shape: [rectPoly(-KR.w / 2 + 3, KR.d / 2 + 2.2 - 1.4 - 1.5, KR.w / 2 - 3, KR.d / 2 + 2.2 - 1.4 + 1.5)] },
   ],
@@ -610,6 +613,7 @@ function counterRack(p: string[]) {
 }
 const COUNTER_RACK = prop('sf-counter-rack', '桌面置物架', 'storage', [44.6, 20.6, 36.6], SHELF_PALS, (p) => ground(counterRack(p)), {
   surface: 34,
+  surfaceShape: [rectPoly(-20.4, -8.6, 20.4, 10)],
   surfaces: [{ y: 4, h: 28, shape: [rectPoly(-20.5, -8.5, 20.5, 9)] }],
 })
 
@@ -664,7 +668,8 @@ function displayCube(p: string[]) {
 const DISPLAY_CUBE = define('sf-display-cube', '壁挂展示格', 'storage', [DC.w, DC.d, DC.h], SHELF_PALS, displayCube, {
   mount: DC.mount,
   surface: DC.mount + DC.h,
-  surfaces: [{ y: DC.mount + DC.t, h: (DC.h - DC.t * 3) / 2 }, { y: DC.mount + (DC.h - DC.t) / 2 + DC.t, h: (DC.h - DC.t * 3) / 2 }],
+  // 两块竖隔板把每层分成三格
+  surfaces: [DC.t, (DC.h - DC.t) / 2 + DC.t].flatMap((y) => [-1, 0, 1].map((k) => ({ y: DC.mount + y, h: (DC.h - DC.t * 3) / 2, shape: [k ? rectPoly(k < 0 ? -43 : 15.8, -7.9, k < 0 ? -15.8 : 43, 9) : rectPoly(-13.6, -7.9, 13.6, 9)] }))),
 })
 
 /** 鞋架：每层三根横杆，顶上一块板 */

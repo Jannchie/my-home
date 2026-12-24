@@ -284,7 +284,13 @@ function cabSurfaces(s: WetCabSpec, y0 = 0): SurfaceDef[] {
   const L = cabLayout(s)
   const r1 = (v: number) => Math.round(v * 10) / 10
   const shape = [rectPoly(-s.w / 2 + T + 0.5, -s.d / 2 + 1.2, s.w / 2 - T - 0.5, s.d / 2 - 2.3)]
-  const out: SurfaceDef[] = L.surf.map((y) => ({ y: r1(y0 + y), shape }))
+  // 开放格：净高到上面那块板为止
+  const tops = [...L.surf.slice(1).map((y) => y - T), Infinity]
+  const open = L.ranges.filter((_, i) => s.secs[i].kind === 'open')
+  const out: SurfaceDef[] = L.surf.map((y, i) => {
+    const b = open.find(([lo, hi]) => y >= lo - 0.01 && y < hi)![1]
+    return { y: r1(y0 + y), h: r1(Math.min(b, tops[i]) - y), shape }
+  })
   // 门里 / 抽屉里的层（和 cabinet() 的板对得上）
   s.secs.forEach((sec, i) => {
     const [a, b] = L.ranges[i]
@@ -345,7 +351,7 @@ function rack(s: RackSpec): Build {
 }
 function rackSurfaces(s: RackSpec) {
   const shape = [rectPoly(-s.w / 2 + 3, -s.d / 2 + 2, s.w / 2 - 3, s.d / 2 - 1)]
-  const out: NonNullable<AssetDef['surfaces']> = s.tops.slice(0, -1).map((y) => ({ y, shape }))
+  const out: NonNullable<AssetDef['surfaces']> = s.tops.slice(0, -1).map((y, i) => ({ y, h: s.tops[i + 1] - BOARD_T - y, shape }))
   if (s.hookBar) out.push({ y: s.hookBar + 1.0 + 0.5, kind: 'hook', shape: [rectPoly(-s.w / 2 + 5, s.d / 2 - POST_R - 1.5, s.w / 2 - 5, s.d / 2 - 0.2)] })
   return out
 }
@@ -811,6 +817,8 @@ const TRI = (inset = 0): Poly => [
   [12 - inset * 2.4, -12 + inset],
   [-12 + inset, 12 - inset * 2.4],
 ]
+/** 可摆区：墙角有立杆和吸盘座，切掉那个角 */
+const TRI_FREE: Poly = [[-7.6, -10.5], ...TRI(1.5).slice(1), [-10.5, -7.6]]
 function cornerShelf(n: number): Build {
   return (p) => {
     const [main, acc] = p
@@ -1535,8 +1543,8 @@ const BATH: AssetDef[] = [
       sizeLabel: `三角钢丝 ${n} 层`,
       mount: CORNER_MOUNT - 4.4,
       surface: CORNER_MOUNT + (n - 1) * CORNER_GAP + 1.2,
-      surfaceShape: [TRI(1.5)],
-      surfaces: Array.from({ length: n - 1 }, (_, i) => ({ y: CORNER_MOUNT + i * CORNER_GAP + 1.2, shape: [TRI(1.5)] })),
+      surfaceShape: [TRI_FREE],
+      surfaces: Array.from({ length: n - 1 }, (_, i) => ({ y: CORNER_MOUNT + i * CORNER_GAP + 1.2, h: CORNER_GAP - 1.2, shape: [TRI_FREE] })),
     }),
   ),
   define('wet-wire-basket', '不锈钢挂篮', 'storage', [WB.w, WB.d, WB.h], WIRE_PALS, wireBasket, {

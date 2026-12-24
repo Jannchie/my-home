@@ -185,7 +185,11 @@ interface Owner {
 /** 素材是不是挂在墙上 / 贴在竖直面上的 */
 export const isWallOwner = (asset: string) => {
   const d = ASSET_MAP.get(asset)
-  return !!d && isWallMounted(d)
+  if (!d) return false
+  if (isWallMounted(d)) return true
+  // 靠墙站的衣帽架：挂钩一排都在后半边，挂的东西也朝正前方（独立的衣帽架挂钩朝四面，不在此列）
+  const hooks = (d.surfaces ?? []).filter((l) => l.kind === 'hook').flatMap((l) => l.shape ?? [])
+  return hooks.length > 1 && hooks.every((q) => q.every(([, z]) => z < 0))
 }
 export function owners(plan: Plan): Owner[] {
   return [

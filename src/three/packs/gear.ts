@@ -1685,6 +1685,7 @@ const SPORTS: AssetDef[] = [
 const RACKS: AssetDef[] = [
   def('gr-gear-rack', '玄关运动装备架', 'entrance', [100, 38, 180], RACK_PALS, gearRack, {
     surface: 175,
+    surfaceShape: [rectPoly(-45.6, -19, 45.6, 19)],
     surfaces: [
       { y: 11, shape: [rectPoly(-46, -15, 46, 19)], h: 33 },
       { y: 47, shape: [rectPoly(-46, -15, 46, 19)], h: 33 },

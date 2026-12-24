@@ -897,7 +897,7 @@ export const MISC_MORE: AssetDef[] = [
     tags: ['hobby:boardgames'],
     mats: ['fabric', 'leather', 'wood'],
     surface: PK.felt,
-    surfaceShape: [PK_IN.map(([x, z]): [number, number] => [x, z])],
+    surfaceShape: [PK_IN.map(([x, z]): [number, number] => [x * 0.95, z * 0.95])],
   }),
   define('mm-trophy-wall', '奖牌墙挂架', 'deco', [63, 5, 40], TW_PALS, trophyWall, { type: 'trophy', tags: ['hobby:sports', 'decor'], mount: TW_MOUNT, mats: ['metal', 'fabric', 'fabric'] }),
   define('mm-climbing-wall', '家用攀岩墙板', 'fitness', [120, 82.7, 240], CLIMB_PALS, climbingWall, { type: 'sports-gear', tags: ['hobby:outdoor'], mats: ['wood', 'wood', 'fabric'] }),

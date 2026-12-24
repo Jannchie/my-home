@@ -575,8 +575,9 @@ function webcamClip(p: string[]) {
   const [body, ring, foot] = p
   const g = new THREE.Group()
   const D = CLIP_DROP
-  g.add(rbox(3.6, D + 0.6, 0.6, foot, { z: -1.6 }, 0.25))
-  g.add(rbox(3.6, 0.6, 3.9, foot, { y: D, z: 0 }, 0.25))
+  // 后脚让开带金属背壳的屏幕（比面板再厚 1.2）
+  g.add(rbox(3.6, D + 0.6, 0.6, foot, { z: -2.6 }, 0.25))
+  g.add(rbox(3.6, 0.6, 4.9, foot, { y: D, z: -0.5 }, 0.25))
   g.add(rbox(3.6, 1.4, 0.5, foot, { y: D - 0.8, z: 1.55 }, 0.2))
   g.add(cyl(0.7, 0.7, 1.2, foot, { y: D + 0.6, z: 0 }, 12))
   const cy = D + 3.4
@@ -607,8 +608,8 @@ function tvCamera(p: string[]) {
   const [body, foot, ring] = p
   const g = new THREE.Group()
   const D = CLIP_DROP
-  g.add(rbox(8, D + 0.6, 0.6, foot, { z: -1.9 }, 0.25))
-  g.add(rbox(8, 0.6, 4.4, foot, { y: D, z: 0 }, 0.25))
+  g.add(rbox(8, D + 0.6, 0.6, foot, { z: -2.7 }, 0.25))
+  g.add(rbox(8, 0.6, 5.2, foot, { y: D, z: -0.4 }, 0.25))
   g.add(rbox(8, 1.4, 0.5, foot, { y: D - 0.8, z: 1.85 }, 0.2))
   const y = D + 0.6
   g.add(rbox(22, 3.4, 4.4, body, { y, z: 0.3 }, 1.2))

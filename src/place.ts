@@ -63,14 +63,29 @@ export interface PlaceSpec {
   guardFront?: boolean
 }
 
+/** 探测点的横向 / 纵向分数，四角在前：绝大多数不合格的盒子第一个角就落在外面 */
+const PROBE_X = [0, 1, 0.5, 0.25, 0.75]
+const PROBE_Y = [0, 1, 0.5]
+// 找位置时每个候选点都要问一次（一户几十万次），所以不建临时数组、碰到第一个不合格的点就返回
 export function boxInside(b: Box, room: Room) {
   const e = 1
-  const probes: Vec[] = []
-  for (const fx of [0, 0.25, 0.5, 0.75, 1])
-    for (const fy of [0, 0.5, 1]) probes.push({ x: b.x0 + e + (b.x1 - b.x0 - 2 * e) * fx, y: b.y0 + e + (b.y1 - b.y0 - 2 * e) * fy })
-  if (!probes.every((p) => pointInPolygon(p, room.points))) return false
+  const pts = room.points
+  // 矩形房间（多数）：两个对角在里面就整块在里面，结果和下面逐点探测一样
+  if (pts.length === 4 && ((pts[0].x === pts[1].x && pts[1].y === pts[2].y && pts[2].x === pts[3].x && pts[3].y === pts[0].y) || (pts[0].y === pts[1].y && pts[1].x === pts[2].x && pts[2].y === pts[3].y && pts[3].x === pts[0].x))) {
+    const [xa, xb, ya, yb] = [pts[0].x, pts[2].x, pts[0].y, pts[2].y]
+    const [bx0, bx1, by0, by1] = [b.x0 + e, b.x1 - e, b.y0 + e, b.y1 - e]
+    return Math.min(bx0, bx1) >= Math.min(xa, xb) && Math.max(bx0, bx1) < Math.max(xa, xb) && Math.min(by0, by1) >= Math.min(ya, yb) && Math.max(by0, by1) < Math.max(ya, yb)
+  }
+  const p = { x: 0, y: 0 }
+  for (const fy of PROBE_Y)
+    for (const fx of PROBE_X) {
+      p.x = b.x0 + e + (b.x1 - b.x0 - 2 * e) * fx
+      p.y = b.y0 + e + (b.y1 - b.y0 - 2 * e) * fy
+      if (!pointInPolygon(p, pts)) return false
+    }
   // 凹多边形：房间顶点不能落在盒子内部
-  return !room.points.some((p) => p.x > b.x0 + e && p.x < b.x1 - e && p.y > b.y0 + e && p.y < b.y1 - e)
+  for (const q of pts) if (q.x > b.x0 + e && q.x < b.x1 - e && q.y > b.y0 + e && q.y < b.y1 - e) return false
+  return true
 }
 
 const innerCache = new WeakMap<Room, { rooms: Room[]; inner: Room }>()

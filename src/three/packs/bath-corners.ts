@@ -465,7 +465,12 @@ interface Spec {
 function def(s: Spec): AssetDef {
   const { u } = s
   const top = deckTop(u)
-  const ins = u.rim?.kind === 'panel' || u.rim?.kind === 'wirewall' ? 1.4 : u.rim ? 1.1 : 0.8
+  const ins = (u.rim?.kind === 'panel' || u.rim?.kind === 'wirewall' ? 1.4 : u.rim ? 1.1 : 0.8) + (u.topH || u.hold === 'suction' ? 1.2 : 0)
+  // 墙角的立杆：切掉那个角（杆贴着墙角，占掉的直角边长 = 圆心 + 半径 × √2，再减去内缩）
+  const post = u.hold === 'pole' ? 8.8 : u.hold === 'rod' ? 4.4 : 0
+  const free = (q: Poly): Poly => (post ? [[q[0][0] + post - ins * 2, q[0][1]], ...q.slice(1), [q[0][0], q[0][1] + post - ins * 2]] : q)
+  // 上一层板底下的横撑 / 托架
+  const under = u.deck === 'slat' ? 1.2 : u.deck === 'glass' && u.hold === 'brackets' ? 5.2 : u.hold === 'pole' ? 1.6 : 0
   const [w, d, h, mount] = DIMS[s.id] ?? [u.w, u.d, u.ys[u.ys.length - 1] + 10 - u.ys[0], u.ys[0] - 5]
   return {
     id: s.id,
@@ -479,8 +484,8 @@ function def(s: Spec): AssetDef {
     ...(s.floor ? {} : { mount }),
     surfaces: u.ys.map((y, i) => ({
       y: Math.round((y + top) * 10) / 10,
-      h: i < u.ys.length - 1 ? Math.floor((u.ys[i + 1] - y - top) * 10) / 10 : (u.topH ?? 32),
-      shape: [u.shape(ins)],
+      h: i < u.ys.length - 1 ? Math.floor((u.ys[i + 1] - y - top - under) * 10) / 10 : (u.topH ?? 32),
+      shape: [free(u.shape(ins))],
     })),
     build: unit(u),
   }

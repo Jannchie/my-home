@@ -657,7 +657,8 @@ export class Occupancy {
     const box = bodyBox(asset, x, y, rot)
     const gap = o.gap ?? -1
     const vclash = (a0: number, a1: number) => Math.min(hi, a1) - Math.max(lo, a0) > -gap
-    if (o.room && o.inside !== false && !boxInsideWalls(furnitureBox(asset, x, y, rot), o.room, this.plan)) return no('wall')
+    // 挂件的本体在挂钩前面（hangZ），查墙也按本体的位置
+    if (o.room && o.inside !== false && !boxInsideWalls(def.form === 'hanging' ? box : furnitureBox(asset, x, y, rot), o.room, this.plan)) return no('wall')
     if (o.room && o.fixtureFree && this.zoneBoxes(o.room, [HARD_ZONES]).some((z) => boxesOverlap(box, z))) return no('over-fixture')
     if (o.room && o.openings !== undefined && this.nearOpening(o.room, box, o.openings)) return no('opening')
     if (layer === 'prop' && (z ?? 0) + def.h > this.ceiling - 8) return no('ceiling')

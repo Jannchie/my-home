@@ -506,7 +506,7 @@ const LIFT_SURF_OPEN: Partial<AssetDef> = {
   surfaceShape: [rectPoly(-55, -10, 55, 30)],
   surfaces: [
     { y: 42, shape: [rectPoly(-55, -30, 55, -10.5)] },
-    { y: 27, shape: [rectPoly(-51, -8, 51, 28)], h: 12 },
+    { y: 27, shape: [rectPoly(-51, -8, 51, 28)], h: 11 },
     { y: 10, shape: [rectPoly(-51, -28, 51, 28)], h: 16 },
   ],
 }
@@ -517,6 +517,15 @@ const NEST: { x: number; z: number; r: number; h: number }[] = [
   { x: 24.5, z: -6.5, r: 23, h: 44 },
   { x: 2.5, z: 23.5, r: 17, h: 38 },
 ]
+/** 低的两张被上一张桌面盖住一条边：露在外面的那块取一个贴着外沿的小圆 */
+function nestTop(i: number): Poly {
+  const t = NEST[i]
+  const up = NEST[0]
+  const dist = Math.hypot(t.x - up.x, t.z - up.z)
+  const r = Math.min(t.r - 1, (dist + t.r - 1 - up.r - 0.8) / 2)
+  const k = (t.r - 1 - r) / dist
+  return ellipsePoly(r, r, t.x + (t.x - up.x) * k, t.z + (t.z - up.z) * k)
+}
 function nestTables(p: string[]) {
   const [top, leg, acc] = p
   const g = new THREE.Group()
@@ -671,8 +680,8 @@ export const LM_TABLES: AssetDef[] = [
       surface: 50,
       surfaceShape: [ellipsePoly(29, 29, NEST[0].x, NEST[0].z)],
       surfaces: [
-        { y: 44, shape: [ellipsePoly(22, 22, NEST[1].x, NEST[1].z)] },
-        { y: 38, shape: [ellipsePoly(16, 16, NEST[2].x, NEST[2].z)] },
+        { y: 44, shape: [nestTop(1)] },
+        { y: 38, shape: [ellipsePoly(12, 12, 3, 27.5)] },
       ],
     },
   ),
@@ -719,10 +728,11 @@ export const LM_TABLES: AssetDef[] = [
     surfaceShape: [rectPoly(80, -22.2, 120, 9.8)],
     surfaces: [
       { y: 40, shape: [rectPoly(-120, -22.2, 80, 20.8), rectPoly(80, 10.3, 120, 20.8)], h: 97 },
-      { y: 143, shape: [rectPoly(-100, -22.2, 80, 1.8)] },
-      { y: 42, shape: [rectPoly(82, -21.2, 118, 9.8)], h: 33 },
+      { y: 143, shape: [rectPoly(-100, -20.8, 80, 1.8)] },
+      // 有书的两格只剩书前面那一条
+      { y: 42, shape: [rectPoly(82, 0.4, 118, 9.8)], h: 33 },
       { y: 76.6, shape: [rectPoly(82, -21.2, 118, 9.8)], h: 33.4 },
-      { y: 111.6, shape: [rectPoly(82, -21.2, 118, 9.8)], h: 33.4 },
+      { y: 111.6, shape: [rectPoly(82, 0.4, 118, 9.8)], h: 33.4 },
       { y: 146.6, shape: [rectPoly(82, -21.2, 118, 9.8)], h: 31.4 },
       { y: 8.2, shape: [rectPoly(-38, -21.2, 38, 19.8)], h: 29.6 },
       // 左边两扇门里、右边三只抽屉
@@ -3058,9 +3068,9 @@ export const LM_KIDS: AssetDef[] = [
     dollhouse,
     {
       surfaces: [
-        { y: 2, shape: [rectPoly(-33, -13, 33, 15)], h: 31 },
-        { y: 34.5, shape: [rectPoly(-33, -13, 33, 15)], h: 26 },
-        { y: 62, shape: [rectPoly(-20, -13, 20, 15)], h: 10 },
+        { y: 2, shape: [rectPoly(-33, -5.4, 33, 15)], h: 31 },
+        { y: 34.5, shape: [rectPoly(-33, -1.4, 33, 15)], h: 26 },
+        { y: 62, shape: [rectPoly(-15.4, -13, 15.4, 15)], h: 10 },
       ],
     },
   ),

@@ -2587,7 +2587,7 @@ const MIRRORS: AssetDef[] = [
       mount: CAB_MOUNT,
       surfaces: [
         { y: CAB_MOUNT + 1.5, h: 9.5, shape: [rectPoly(-28.5, -7.5, 28.5, 4.9)] },
-        ...[13.2, 32, 51].map((y) => ({ y: CAB_MOUNT + y, h: 17.4, inside: true, shape: [rectPoly(-28.6, -6.8, 28.6, 4.3)] })),
+        ...[13.2, 32, 51].map((y) => ({ y: CAB_MOUNT + y, h: 17.4, inside: true, shape: [rectPoly(-28.6, -5.8, 28.6, 4.3)] })),
       ],
       openable: true,
     },
