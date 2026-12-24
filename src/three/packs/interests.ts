@@ -297,7 +297,7 @@ const SPORTS: AssetDef[] = [
     ['nordic', N.white, N.blue, N.mustard],
     ['industrial', I.leather, I.iron, I.rust],
   ], golfBag),
-  define('int-boxing-gloves', '拳击手套', 'hobby', [28.5, 23, 12.6], [
+  define('int-boxing-gloves', '拳击手套', 'hobby', [28.5, 23, 14.2], [
     ['retro', R.red, '#fbfaf6', R.cream],
     ['modern', '#26262a', '#3d3f44', '#c8473a'],
     ['cute', C.pink, C.white, C.lemon],
@@ -425,7 +425,7 @@ const COLLECT: AssetDef[] = [
     ['modern', '#f4f4f2', '#3d3f44', '#c8473a'],
     ['retro', R.caramel, R.orange, R.teal],
   ], vinylRack, { surface: 79 }),
-  define('int-trophy-cup', '奖杯', 'deco', [19.4, 13, 23.5], [
+  define('int-trophy-cup', '奖杯', 'deco', [16, 13, 23.5], [
     ['modern', '#26262a', GOLD, GOLD],
     ['retro', R.caramel, BRASS, BRASS],
     ['nordic', N.white, '#c9ced6', '#c9ced6'],

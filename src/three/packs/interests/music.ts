@@ -2,6 +2,7 @@
 // 只放建模函数和它们用到的常量，素材表在 ../interests.ts（PACKS 只收集 packs/ 下一层的文件）。
 
 import * as THREE from 'three'
+import { rearPanel } from '../../rear'
 import { ball, box, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../../toon'
 import { paintPanel } from '../../kit'
 import { G, P, PI, bentPipe, cylX, cylZ, fitGroup, litOutlined, noOutline, rod3, taperRod3, type V2, type V3 } from '../../geo'
@@ -381,6 +382,7 @@ export function guitarAmp(p: string[]) {
   const [tolex, grille, panel] = p
   const g = new THREE.Group()
   g.add(rbox(50, 40, 26, tolex, { y: 1.5 }, 1.8))
+  g.add(rearPanel(44, 32, 'gear', tolex, -13, 5.5))
   g.add(rbox(44, 27, 0.6, grille, { y: 4.5, z: 13 }, 0.4))
   for (let i = 0; i < 6; i++) g.add(noOutline(rbox(43, 0.3, 0.2, shade(grille, -0.12), { y: 6.5 + i * 4.2, z: 13.35 }, 0.1)))
   g.add(rbox(44, 7, 0.6, panel, { y: 33, z: 13 }, 0.3))
@@ -473,7 +475,7 @@ export function harmonica(p: string[]) {
   g.add(rbox(10.2, 0.8, 3.6, comb, { x: -1, y: 0.4, z: -1.6 }, 0.2))
   // 口琴斜靠在盒前
   const h = new THREE.Group()
-  h.add(rbox(10.4, 1, 2.6, comb, { y: 0.6 }, 0.2))
+  h.add(rbox(10.4, 1.6, 2.6, comb, { y: 0.3 }, 0.1))
   h.add(rbox(10.6, 0.6, 2.8, cover, {}, 0.25), rbox(10.6, 0.6, 2.8, cover, { y: 1.6 }, 0.25))
   for (let i = 0; i < 10; i++) h.add(noOutline(rbox(0.55, 0.5, 0.2, DARK, { x: -4.5 + i, y: 0.85, z: 1.25 }, 0.1)))
   g.add(P(h, 0.5, 0, 2.6))

@@ -8,6 +8,8 @@
 //   - 挂起形态（剥线钳、杜邦线）原点 = 洞洞板挂点，自带 J 形钩（横臂 y = -2，钩尾往 -z 插进板 1cm），本体 z ≥ 0.3。
 
 import * as THREE from 'three'
+import { rearPanel } from '../rear'
+import { boxWire } from '../clearEdge'
 import { ball, box, cached, capsule, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, G, movable, paintPanel, rectPoly, rng, shell, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { P, PI, batten, cappedTube, cylX, cylZ, fitGroup, ghostDeep, lit, mesh, noOutlineDeep, rod3, type TubeOpts, type V3 } from '../geo'
@@ -1010,11 +1012,11 @@ function partsBox(p: string[]) {
   const W = 19
   const D = 12
   const H = 3.2
-  g.add(ghostDeep(tray(W, H, D, 0.25, tint, {}, 0.3), tint, 0.4))
+  g.add(ghostDeep(tray(W, H, D, 0.25, tint, {}, 0.3), shade(tint, -0.08), 0.5), boxWire(W, H + 0.25, D, shade(tint, -0.08)))
   const cw = (W - 0.5) / 6
   const cd = (D - 0.5) / 3
-  for (let i = 1; i < 6; i++) g.add(ghostDeep(rbox(0.12, H - 0.3, D - 0.5, tint, { x: -W / 2 + 0.25 + cw * i, y: 0.2 }, 0.05), tint, 0.4))
-  for (let j = 1; j < 3; j++) g.add(ghostDeep(rbox(W - 0.5, H - 0.3, 0.12, tint, { y: 0.2, z: -D / 2 + 0.25 + cd * j }, 0.05), tint, 0.4))
+  for (let i = 1; i < 6; i++) g.add(ghostDeep(rbox(0.12, H - 0.3, D - 0.5, tint, { x: -W / 2 + 0.25 + cw * i, y: 0.2 }, 0.05), shade(tint, -0.15), 0.6))
+  for (let j = 1; j < 3; j++) g.add(ghostDeep(rbox(W - 0.5, H - 0.3, 0.12, tint, { y: 0.2, z: -D / 2 + 0.25 + cd * j }, 0.05), shade(tint, -0.15), 0.6))
   const r = rng(17)
   for (let i = 0; i < 6; i++)
     for (let j = 0; j < 3; j++) {
@@ -1344,6 +1346,7 @@ function solderStation(p: string[]) {
   const [unit, holder, glowC] = p
   const g = new THREE.Group()
   g.add(rbox(10, 9, 15, unit, { x: -7, z: -1 }, 0.8))
+  g.add(rearPanel(7.8, 6.8, 'gear', unit, -8.5, 1.1, -7))
   g.add(rbox(8.6, 6.4, 0.3, '#232428', { x: -7, y: 1.3, z: 6.55 }, 0.2))
   g.add(paintPanel(4.6, 2.0, `mk-seg-350-${glowC}`, drawSeg('350', glowC, '#160c0a', '°C'), { x: -7, y: 5.0, z: 6.75 }, 0.9))
   g.add(cylZ(1.1, 1.0, '#2b2b2b', -8.4, 3.0, 7.2, 20))
@@ -1379,6 +1382,7 @@ function hotAirStation(p: string[]) {
   const [unit, gun, glowC] = p
   const g = new THREE.Group()
   g.add(rbox(14, 10, 18, unit, { x: -3 }, 0.8))
+  g.add(rearPanel(11.8, 7.8, 'gear', unit, -9, 1.1, -3))
   g.add(rbox(12.6, 7.6, 0.3, '#232428', { x: -3, y: 1.2, z: 9.0 }, 0.2))
   g.add(paintPanel(4.4, 1.8, `mk-seg-320-${glowC}`, drawSeg('320', glowC, '#160c0a', '°C'), { x: -6, y: 6.0, z: 9.2 }, 0.9))
   g.add(paintPanel(4.4, 1.8, `mk-seg-45-${glowC}`, drawSeg('45', '#7cff8a', '#08140a', '%'), { x: 0, y: 6.0, z: 9.2 }, 0.9))
@@ -1541,6 +1545,7 @@ function oscilloscope(p: string[]) {
   const g = new THREE.Group()
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rbox(2.4, 1.0, 1.6, RUBBER, { x: sx * 13, z: sz * 4.5 }, 0.3))
   g.add(rbox(31, 15, 12, body, { y: 1.0 }, 1.2))
+  g.add(rearPanel(28, 12, 'gear', body, -6, 2.5))
   g.add(rbox(30.2, 14.2, 0.4, panel, { y: 1.4, z: 6.1 }, 0.5))
   g.add(rbox(18, 11.4, 0.3, '#111216', { x: -5.5, y: 3.0, z: 6.35 }, 0.3))
   g.add(paintPanel(17, 10.5, `mk-scope-${trace}`, drawScope(trace), { x: -5.5, y: 3.45, z: 6.6 }, 0.9))
@@ -1582,6 +1587,7 @@ function benchPsu(p: string[]) {
   const g = new THREE.Group()
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rbox(1.6, 1.0, 1.6, RUBBER, { x: sx * 5, z: sz * 10.5 }, 0.3))
   g.add(rbox(13, 15, 25, body, { y: 1.0 }, 0.8))
+  g.add(rearPanel(10.8, 12.8, 'gear', body, -12.5, 2.1))
   g.add(rbox(12.4, 14.4, 0.3, panel, { y: 1.3, z: 12.55 }, 0.4))
   g.add(paintPanel(7.2, 2.5, 'mk-psu-v', drawSeg('12.00', '#ff4a3a', '#160a0a', 'V'), { x: -2.0, y: 11.6, z: 12.85 }, 0.9))
   g.add(paintPanel(7.2, 2.5, 'mk-psu-a', drawSeg('0.523', '#7cff6a', '#0a160a', 'A'), { x: -2.0, y: 8.4, z: 12.85 }, 0.9))
@@ -1612,6 +1618,7 @@ function sigGen(p: string[]) {
   const g = new THREE.Group()
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rbox(2, 1.0, 1.6, RUBBER, { x: sx * 9.5, z: sz * 11 }, 0.3))
   g.add(rbox(23, 9.5, 26, body, { y: 1.0 }, 0.8))
+  g.add(rearPanel(20.8, 7.3, 'gear', body, -13, 2.1))
   g.add(rbox(22.4, 8.9, 0.3, panel, { y: 1.3, z: 13.05 }, 0.4))
   g.add(rbox(10.8, 6.6, 0.25, '#111216', { x: -5.2, y: 2.8, z: 13.3 }, 0.2))
   g.add(paintPanel(10, 6, 'mk-siglcd', drawSigLcd, { x: -5.2, y: 3.1, z: 13.5 }, 0.8))
@@ -2398,7 +2405,7 @@ function screwSorter(p: string[]) {
       }
     }
   const lid = new THREE.Group()
-  lid.add(ghostDeep(rbox(W, 0.3, D, tint, { z: D / 2 }, 0.2), tint, 0.4))
+  lid.add(ghostDeep(rbox(W, 0.3, D, tint, { z: D / 2 }, 0.2), shade(tint, -0.1), 0.5), boxWire(W, 0.3, D, shade(tint, -0.1), { z: D / 2 }, 0.1))
   lid.position.set(0, H, -D / 2)
   lid.rotation.x = -1.8
   g.add(lid)

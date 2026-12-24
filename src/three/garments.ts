@@ -213,9 +213,9 @@ function cy(rt: number, rbm: number, h: number, mat: THREE.Material, x = 0, y = 
 }
 
 /** 低面数椭球 */
-function bl(r: number, mat: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+function bl(r: number, mat: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seg = 10) {
   r = rk(r)
-  const geo = cg(`bl${r}`, () => new THREE.SphereGeometry(r, 10, 6))
+  const geo = cg(`bl${r},${seg}`, () => new THREE.SphereGeometry(r, seg, Math.max(6, seg / 3)))
   const m = mesh(geo, mat, x, y, z)
   m.scale.set(sx, sy, sz)
   return m
@@ -224,7 +224,7 @@ function bl(r: number, mat: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1,
 /** 半球（开口朝下，底面在 y） */
 function dome(r: number, mat: THREE.Material, y = 0, sy = 1) {
   r = rk(r)
-  const geo = cg(`dm${r}`, () => new THREE.SphereGeometry(r, 12, 5, 0, PI * 2, 0, PI / 2))
+  const geo = cg(`dm${r}`, () => new THREE.SphereGeometry(r, 24, 8, 0, PI * 2, 0, PI / 2))
   const m = mesh(geo, mat, 0, y, 0)
   m.scale.y = sy
   return m
@@ -873,25 +873,28 @@ function buildTies(s: GarmentSpec, m: Mats, inPlane: boolean) {
 function buildHat(s: GarmentSpec, m: Mats) {
   const v = s.variant || 'cap'
   const g = new THREE.Group()
+  // 帽口：底面一圈深色的凹口，挂起来从背后看是帽子里面，不是一块实心圆盘
+  const inside = toon(new THREE.Color((m.dark as THREE.MeshToonMaterial).color).multiplyScalar(0.3).getHex())
+  const mouth = (r: number) => cy(r, r, 0.2, inside, 0, 0, 0, 0, 0, 24)
   switch (v) {
     case 'beanie':
-      g.add(cy(8.6, 8.8, 4.5, m.sub, 0, 2.25, 0, 0, 0, 14), dome(8.4, m.main, 4.3, 1.15), bl(2.8, m.acc, 0, 4.3 + 8.4 * 1.15 + 1.8))
+      g.add(cy(8.6, 8.8, 4.5, m.sub, 0, 2.25, 0, 0, 0, 24), dome(8.4, m.main, 4.3, 1.15), mouth(7.8), bl(2.8, m.acc, 0, 4.3 + 8.4 * 1.15 + 1.8, 0, 1, 1, 1, 18))
       break
     case 'bucket':
-      g.add(cy(8.2, 12, 3, m.main, 0, 1.5, 0, 0, 0, 14), cy(7, 7.8, 6.5, m.main, 0, 6, 0, 0, 0, 14), cy(7, 7, 1, m.main, 0, 9.6, 0, 0, 0, 14), cy(7.9, 7.9, 1.2, m.sub, 0, 3.6, 0, 0, 0, 14))
+      g.add(cy(8.2, 12, 3, m.main, 0, 1.5, 0, 0, 0, 24), cy(7, 7.8, 6.5, m.main, 0, 6, 0, 0, 0, 24), cy(7, 7, 1, m.main, 0, 9.6, 0, 0, 0, 24), mouth(6.8), cy(7.9, 7.9, 1.2, m.sub, 0, 3.6, 0, 0, 0, 24))
       break
     case 'straw':
-      g.add(cy(17, 17, 0.8, m.main, 0, 0.4, 0, 0, 0, 16), cy(6.4, 7, 8, m.main, 0, 4.6, 0, 0, 0, 14), cy(6.4, 6.4, 0.8, m.main, 0, 8.9, 0, 0, 0, 14), cy(7.3, 7.3, 1.8, m.acc, 0, 1.8, 0, 0, 0, 14))
+      g.add(cy(17, 17, 0.8, m.main, 0, 0.4, 0, 0, 0, 28), cy(6.4, 7, 8, m.main, 0, 4.6, 0, 0, 0, 24), cy(6.4, 6.4, 0.8, m.main, 0, 8.9, 0, 0, 0, 24), mouth(6.2), cy(7.3, 7.3, 1.8, m.acc, 0, 1.8, 0, 0, 0, 24))
       break
     case 'fedora':
-      g.add(cy(15, 15, 0.8, m.main, 0, 0.4, 0, 0, 0, 16), cy(7, 8, 10, m.main, 0, 5.4, 0, 0, 0, 14), bl(7, m.main, 0, 10.4, 0, 1, 0.3, 1.1), cy(8.1, 8.1, 2, m.sub, 0, 1.8, 0, 0, 0, 14))
+      g.add(cy(15, 15, 0.8, m.main, 0, 0.4, 0, 0, 0, 28), cy(7, 8, 10, m.main, 0, 5.4, 0, 0, 0, 24), bl(7, m.main, 0, 10.4, 0, 1, 0.3, 1.1, 24), mouth(7), cy(8.1, 8.1, 2, m.sub, 0, 1.8, 0, 0, 0, 24))
       break
     case 'beret':
-      g.add(bl(12, m.main, 0, 2.6, 0, 1, 0.24, 1), cy(9, 9, 1.4, m.main, 0, 0.7, 0, 0, 0, 14), cy(0.5, 0.5, 1.6, m.main, 0, 5.8))
+      g.add(bl(12, m.main, 0, 2.7, 0, 1, 0.215, 1, 30), mouth(7.8), cy(9, 9, 1.4, m.main, 0, 0.7, 0, 0, 0, 24), cy(0.5, 0.5, 1.6, m.main, 0, 5.8))
       break
     default: {
       // 棒球帽：帽冠 + 帽檐
-      g.add(dome(9, m.main, 0, 0.95), cy(9, 9, 0.6, m.main, 0, 0.3, 0, 0, 0, 14), bl(1.1, m.acc, 0, 8.6))
+      g.add(dome(9, m.main, 0, 0.95), mouth(8.2), cy(9, 9, 0.6, m.main, 0, 0.3, 0, 0, 0, 24), bl(1.1, m.acc, 0, 8.6))
       // 帽檐：后半截是藏在帽冠里的半圆，前半截是往前伸出约 7cm 的半椭圆（比帽冠窄一点，从帽冠前面 1/3 处伸出来）。
       // 原来前半截的半轴只有 8，比帽冠半径还小，帽檐整个缩在帽冠里看不见。
       const brim = cg('capbrim2', () => {
@@ -997,7 +1000,7 @@ function buildFolded(s: GarmentSpec, m: Mats, dims = foldDims(s)) {
   if (s.kind === 'tie') {
     // 卷起来的领带：竖着放的一卷，顶面露出一圈圈的卷纹，大剑的尖头搭在外侧（光一个圆柱认不出是领带）
     const r = w / 2
-    g.add(cy(r, r, h, m.main, 0, h / 2, 0, 0, 0, 12))
+    g.add(cy(r, r, h, m.main, 0, h / 2, 0, 0, 0, 20))
     const coil: V3[] = []
     for (let i = 0; i <= 26; i++) {
       const a = i * 0.55

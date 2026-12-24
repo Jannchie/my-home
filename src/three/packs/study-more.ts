@@ -827,7 +827,8 @@ const LB_LEVELS = [LB_FLOOR, ...LB_SHELVES]
 const LB_SURF: SurfaceDef[] = LB_LEVELS.map((y, i) => ({
   y,
   h: (LB_SHELVES[i] ?? LB_CEIL + 1.8) - 1.8 - y,
-  shape: lbBays().map(([x0, x1]) => rectPoly(x0 + 0.4, -LB.d / 2 + 2.2, x1 - 0.4, LB_FRONT - 0.6)),
+  // 梯子挡着的列前沿往里收：探出层板的东西不碰到横档
+  shape: lbBays().map(([x0, x1]) => rectPoly(x0 + 0.4, -LB.d / 2 + 2.2, x1 - 0.4, LB_FRONT - (x0 < LB_LADDER_X + 23 && x1 > LB_LADDER_X - 23 ? 4 : 0.6))),
 }))
 const BR_SURF: SurfaceDef[] = Array.from({ length: BR.n }, (_, i) => ({
   y: brY(i) + 2,

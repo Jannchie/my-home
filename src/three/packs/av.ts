@@ -8,6 +8,7 @@ import { artFace } from '../artwork'
 import { C, glow, rng, holePanel, paintPanel, rectPoly, type AssetDef } from '../kit'
 import { P, cylX, cylZ, ghost, litOutlined, noOutline } from '../geo'
 import { I, J, M, N, PROP, R, define, type Pal } from '../packkit'
+import { rearPanel } from '../rear'
 
 // ---------- 配色 / 定义 ----------
 
@@ -607,6 +608,7 @@ function cdPlayer(open: boolean) {
     const g = new THREE.Group()
     feet4(g, 18, 11)
     g.add(rbox(43, 8, 29, body, { y: 1 }, 1))
+    g.add(rearPanel(40.4, 5.4, 'av', body, -14.5, 2.3))
     g.add(rbox(42.6, 7.6, 0.8, face, { y: 1.2, z: 14.6 }, 0.6))
     g.add(rbox(20, 1.4, 0.4, '#18181c', { x: -8, y: 5.9, z: 15.1 }, 0.2))
     if (open) {
@@ -627,6 +629,7 @@ function boombox(p: string[]) {
   const [body, grille, acc] = p
   const g = new THREE.Group()
   g.add(rbox(52, 22, 16, body, {}, 3))
+  g.add(rearPanel(44, 14, 'battery', body, -8, 4))
   for (const s of [-1, 1]) {
     g.add(cylZ(8, 0.6, shade(body, -0.15), s * 16.5, 10.5, 7.9))
     g.add(driver(7, grille, shade(grille, -0.2), s * 16.5, 10.5, 8.1))
@@ -685,6 +688,7 @@ function miniCompo(p: string[]) {
   const [body, spk, disp] = p
   const g = new THREE.Group()
   g.add(rbox(22, 26, 26, body, {}, 1.5))
+  g.add(rearPanel(18.4, 22.4, 'av', body, -13, 1.8))
   g.add(cyl(7.5, 7.5, 0.5, shade(body, -0.1), { y: 25.8, z: 1 }, 32))
   readout(g, 14, 2.4, disp, 0, 19.5, 13.1)
   g.add(rbox(16, 6, 0.5, DARK, { y: 7.5, z: 13.1 }, 0.3))
@@ -693,6 +697,7 @@ function miniCompo(p: string[]) {
   g.add(led(-8.5, 3.5, 13.1, '#7dffa0', 0.3))
   for (const s of [-1, 1]) {
     g.add(rbox(15, 25, 22, spk, { x: s * 19.5, z: -2 }, 1.2))
+    g.add(rearPanel(7, 6, 'speaker', spk, -13, 5, s * 19.5))
     g.add(driver(5, DARK, shade(spk, -0.2), s * 19.5, 8.5, 9))
     g.add(driver(1.8, DARK, shade(spk, -0.2), s * 19.5, 19.5, 9))
   }
@@ -705,6 +710,7 @@ function bdPlayer(p: string[]) {
   const g = new THREE.Group()
   feet4(g, 18, 7, 0.8, 1.2)
   g.add(rbox(43, 4.4, 20, body, { y: 0.8 }, 0.8))
+  g.add(rearPanel(41, 2.6, 'av', body, -10, 1.7))
   g.add(rbox(42.6, 4, 0.6, face, { y: 1, z: 10.1 }, 0.3))
   g.add(rbox(18, 0.5, 0.4, '#101014', { x: -6, y: 3.6, z: 10.5 }, 0.15))
   g.add(glow(6, 0.35, ledC, { x: -6, y: 1.9, z: 10.45 }, 0.9))
@@ -719,6 +725,7 @@ function cassetteDeck(p: string[]) {
   const g = new THREE.Group()
   feet4(g, 18, 11)
   g.add(rbox(43, 12, 28, body, { y: 1 }, 1))
+  g.add(rearPanel(40.4, 9.4, 'av', body, -14, 2.3))
   g.add(rbox(42.6, 11.6, 0.8, face, { y: 1.2, z: 14.2 }, 0.6))
   g.add(rbox(16, 8.5, 0.6, shade(face, -0.12), { x: -11, y: 3.2, z: 14.7 }, 0.3))
   g.add(rbox(11, 3.4, 0.3, '#2c2f38', { x: -11, y: 6, z: 15.1 }, 0.1))
@@ -745,6 +752,7 @@ function avReceiver(p: string[]) {
   const g = new THREE.Group()
   feet4(g, 18, 15, 1.2, 1.8)
   g.add(rbox(43, 15, 37, body, { y: 1.2 }, 1))
+  g.add(rearPanel(40.4, 12.4, 'av', body, -18.5, 2.5))
   g.add(rbox(42.6, 14.6, 1, face, { y: 1.4, z: 18.3 }, 0.6))
   g.add(knob(4.5, 2, shade(face, -0.08), 14, 9, 18.7))
   g.add(knob(2.6, 1.6, shade(face, -0.08), -15, 9.5, 18.7))
@@ -762,6 +770,7 @@ function soundbar(p: string[]) {
   const [body, fabric, ledC] = p
   const g = new THREE.Group()
   g.add(rbox(90, 6.5, 10, body, {}, 1.5))
+  g.add(rearPanel(34, 3.2, 'av', body, -5, 1.65))
   g.add(rbox(86, 4, 0.6, fabric, { y: 1.25, z: 5 }, 0.3))
   for (let i = 0; i < 4; i++) g.add(glow(0.5, 0.5, ledC, { x: -1.8 + i * 1.2, y: 0.6, z: 5.05 }, 0.9))
   g.add(rbox(4, 0.4, 2, shade(body, -0.15), { x: 38, y: 6.3 }, 0.15))
@@ -774,6 +783,7 @@ function subwoofer(p: string[]) {
   const g = new THREE.Group()
   feet4(g, 10, 15, 1.5, 2)
   g.add(rbox(26, 36, 36, body, { y: 1.5 }, 1.5))
+  g.add(rearPanel(18, 22, 'gear', body, -18, 6))
   g.add(cylZ(10.5, 0.6, shade(body, -0.15), 0, 20.5, 18))
   g.add(driver(9.5, grille, acc, 0, 20.5, 18.2))
   g.add(cylZ(2.4, 0.6, DARK, 0, 6, 18.1, 20))
@@ -787,6 +797,7 @@ function htTower(p: string[]) {
   const g = new THREE.Group()
   g.add(rbox(26, 2.5, 30, shade(body, -0.1), {}, 0.8))
   g.add(rbox(22, 98, 26, body, { y: 2.5 }, 1.5))
+  g.add(rearPanel(9, 9, 'speaker', body, -13, 14))
   g.add(driver(2, cone, ring, 0, 88, 13))
   g.add(driver(7, cone, ring, 0, 72, 13))
   g.add(driver(7, cone, ring, 0, 54, 13))
@@ -800,6 +811,7 @@ function htCenter(p: string[]) {
   const g = new THREE.Group()
   feet4(g, 22, 7, 1, 1.2)
   g.add(rbox(52, 16, 20, body, { y: 1 }, 1.5))
+  g.add(rearPanel(9, 7, 'speaker', body, -10, 5.5))
   for (const s of [-1, 1]) g.add(driver(5, cone, ring, s * 14, 9, 10))
   g.add(driver(1.9, cone, ring, 0, 9, 10))
   return ctr(g)
@@ -810,6 +822,7 @@ function htSurround(p: string[]) {
   const [body, cone, ring] = p
   const g = new THREE.Group()
   g.add(rbox(15, 24, 14, body, {}, 1.2))
+  g.add(rearPanel(8, 7, 'speaker', body, -7, 5))
   g.add(driver(4.6, cone, ring, 0, 9, 7))
   g.add(driver(1.6, cone, ring, 0, 19, 7))
   return ctr(g)
@@ -822,6 +835,7 @@ function hifiTower(W: number, H: number, D: number, twoWoofers: boolean) {
     const g = new THREE.Group()
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(1.2, 0.2, 4, '#c3c7cc', { x: sx * (W / 2 - 3), z: sz * (D / 2 - 3) }, 12))
     g.add(rbox(W, H, D, wood, { y: 4 }, 1.2))
+    g.add(rearPanel(W * 0.45, W * 0.45, 'speaker', wood, -D / 2, 12))
     g.add(rbox(W - 2, H - 2, 0.8, baffle, { y: 5, z: D / 2 }, 0.5))
     const z = D / 2 + 0.4
     const top = 4 + H
@@ -839,6 +853,7 @@ function tubeAmp(p: string[]) {
   const [wood, plate, tf] = p
   const g = new THREE.Group()
   g.add(rbox(38, 9, 26, wood, {}, 1.2))
+  g.add(rearPanel(35, 6, 'av', wood, -13, 1.5))
   g.add(rbox(36, 0.8, 24, plate, { y: 8.8 }, 0.3))
   for (const x of [-12, 0, 12]) g.add(rbox(8, x === 0 ? 9 : 7.5, 7, tf, { x, y: 9.6, z: -7.5 }, 1))
   for (const x of [-10.5, -3.5, 3.5, 10.5]) {
@@ -872,11 +887,20 @@ function btRetro(p: string[]) {
   const [leather, metal, strap] = p
   const g = new THREE.Group()
   g.add(rbox(18, 11, 8, leather, {}, 1.5))
-  const holes: { kind: 'circle'; x: number; y: number; r: number }[] = []
-  // 网孔 4 × 7、孔略大：每个真开孔约 270 个三角面，以前 5 × 9 个孔让这只小音箱有 1.3 万面
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) holes.push({ kind: 'circle', x: -5.4 + c * 1.8, y: 1.3 + r * 1.6, r: 0.5 })
-  g.add(holePanel(14.4, 7.4, 0.6, metal, holes, { y: 1.8, z: 4.05 }, 0.6))
-  g.add(rbox(13, 6, 0.4, DARK, { y: 2.5, z: 3.7 }, 0.3))
+  // 金属网面：孔是画上去的（以前 28 个真开的圆孔占了六千多面，这个大小看不出差别）
+  g.add(rbox(14.4, 7.4, 0.8, metal, { y: 1.8, z: 4 }, 0.3))
+  g.add(paintPanel(13.6, 6.6, `av-retro-mesh-${metal}`, (c, W, H) => {
+    c.fillStyle = metal
+    c.fillRect(0, 0, W, H)
+    c.fillStyle = DARK
+    const u = W / 13.6
+    for (let r = 0; r < 6; r++)
+      for (let k = 0; k < 13 - (r % 2); k++) {
+        c.beginPath()
+        c.arc(((r % 2 ? 1.3 : 0.8) + k) * u, (0.8 + r) * u, 0.32 * u, 0, Math.PI * 2)
+        c.fill()
+      }
+  }, { y: 2.2, z: 4.45 }))
   g.add(cyl(1.3, 1.3, 0.9, metal, { x: 5.5, y: 10.9 }, 16))
   g.add(P(torus(4, 0.5, strap, {}, Math.PI), 0, 10.6, 0))
   return g
@@ -903,6 +927,7 @@ function headAmp(p: string[]) {
   const [body, face, kc] = p
   const g = new THREE.Group()
   g.add(rbox(12, 5, 18, body, {}, 0.8))
+  g.add(rearPanel(9.8, 2.8, 'av', body, -9, 1.1))
   g.add(rbox(11.6, 4.6, 0.6, face, { y: 0.2, z: 9 }, 0.3))
   g.add(knob(1.6, 1.4, kc, 2.6, 2.5, 9.2))
   g.add(cylZ(0.8, 0.4, '#c3c7cc', -2.8, 2.5, 9.4, 16))

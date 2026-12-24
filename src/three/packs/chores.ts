@@ -4,7 +4,7 @@
 //     自带 S 钩（上环内顶 y ≈ -0.5），挂件的环套在 S 钩下环上。
 
 import * as THREE from 'three'
-import { ball, capsule, cup, cyl, puck, rbox, shade, toon, torus, tray, type At } from '../toon'
+import { ball, cached, capsule, cup, cyl, puck, rbox, shade, toon, torus, tray, type At } from '../toon'
 import { C, G, glow, paintPanel, rectPoly, rng, shell, type AssetCategory, type AssetDef, type Fx } from '../kit'
 import { P, PI, bakeMeshes, cappedTube, clearMat, cylX, cylZ, lit, noOutline, rod3, type TubeOpts, type V3 } from '../geo'
 import { I, J, M, N, R, definer, type Build, type Dims, type Pal } from '../packkit'
@@ -739,6 +739,13 @@ function sprayBottle(p: string[]) {
   return g
 }
 
+/** 把一张平的贴标弯到半径 r 的圆瓶身上（底边高度不变，正面朝 +z） */
+function wrapLabel(r: number, label: THREE.Mesh) {
+  const { width: w, height: h } = (label.geometry as THREE.PlaneGeometry).parameters
+  label.geometry = cached(`wraplabel${r},${w},${h}`, () => new THREE.CylinderGeometry(r, r, h, 12, 1, true, -w / 2 / r, w / r).translate(0, h / 2, 0))
+  return label
+}
+
 /** 厨房泡沫清洁剂：圆瓶 + 泡沫喷头 */
 function foamBottle(p: string[]) {
   const [body, head, lab] = p
@@ -750,12 +757,11 @@ function foamBottle(p: string[]) {
   g.add(cylZ(1.3, 1.6, C.white, 0, 22.8, 5.6, 14))
   // 扳机上端插进喷头底面的前圆角里（以前停在圆角外 0.2cm）
   g.add(rbox(1.8, 4.5, 1.2, head, { y: 16.8, z: 4.5, rx: 0.2 }, 0.5))
-  g.add(rbox(5.2, 8.4, 1.6, C.white, { y: 3.6, z: 3.1 }, 0.4))
-  g.add(paintPanel(4.6, 7.8, `chore-foam-${lab}-${signLang()}`, drawLabel('#ffffff', lab, say<Line[]>({
+  g.add(wrapLabel(3.64, paintPanel(5.4, 7.8, `chore-foam-${lab}-${signLang()}`, drawLabel('#ffffff', lab, say<Line[]>({
     zh: [['厨房', 0.4, 0.12, '#3e3a39'], ['泡沫', 0.62, 0.2, lab], ['重油污净', 0.84, 0.1, '#3e3a39']],
     ja: [['キッチン', 0.4, 0.12, '#3e3a39'], ['泡', 0.62, 0.24, lab], ['クリーナー', 0.84, 0.1, '#3e3a39']],
     en: [['KITCHEN', 0.4, 0.12, '#3e3a39'], ['FOAM', 0.62, 0.18, lab], ['DEGREASER', 0.84, 0.1, '#3e3a39']],
-  }), 0.18), { y: 3.9, z: 4.2 }))
+  }), 0.18), { y: 3.9 })))
   return g
 }
 
@@ -894,12 +900,11 @@ function cleanser(p: string[]) {
     g.add(noOutline(cyl(0.35, 0.35, 0.3, M.char, { x: Math.cos(a) * 1.8 - 0.6, y: 14.5, z: Math.sin(a) * 1.8 }, 8)))
   }
   g.add(rbox(2, 0.5, 1.6, cap, { x: 2.2, y: 14.5, z: 0 }, 0.2))
-  g.add(rbox(5.6, 8.4, 1.6, can, { y: 2.6, z: 3.3 }, 0.4))
-  g.add(paintPanel(5, 7.8, `chore-cleanser-${can}-${lab}-${signLang()}`, drawLabel(can, lab, say<Line[]>({
+  g.add(wrapLabel(3.84, paintPanel(5.8, 7.8, `chore-cleanser-${can}-${lab}-${signLang()}`, drawLabel(can, lab, say<Line[]>({
     zh: [['去污粉', 0.42, 0.16, '#3e3a39'], ['强力去渍', 0.66, 0.12, lab]],
     ja: [['クレンザー', 0.42, 0.13, '#3e3a39'], ['みがき粉', 0.66, 0.16, lab]],
     en: [['CLEANSER', 0.42, 0.13, '#3e3a39'], ['with Bleach', 0.66, 0.11, lab]],
-  }), 0.2), { y: 2.9, z: 4.4 }))
+  }), 0.2), { y: 2.9 })))
   return g
 }
 
@@ -907,11 +912,13 @@ function cleanser(p: string[]) {
 function deodorizer(p: string[]) {
   const [gel, cap, lab] = p
   const g = new THREE.Group()
-  g.add(rbox(6.8, 4.4, 4.8, gel, { y: 0.4 }, 0.8))
-  g.add(clearMat(rbox(7.6, 7, 5.6, C.glass, {}, 1), C.glass))
-  g.add(rbox(8, 3, 6, cap, { y: 6.6 }, 1))
+  // 凝胶装在实色的底托里（以前透明罐连底都看不见，凝胶像浮在半空）
+  g.add(rbox(7.8, 1.2, 5.8, cap, {}, 0.5))
+  g.add(rbox(6.8, 4, 4.8, gel, { y: 1 }, 0.8))
+  g.add(clearMat(rbox(7.6, 6.4, 5.6, C.glass, { y: 0.6 }, 1), '#a9d3e2', 0.4))
+  g.add(rbox(8, 3, 6, cap, { y: 6.6 }, 0.5))
   for (const x of [-2.2, 0, 2.2]) g.add(noOutline(rbox(1, 0.3, 4, shade(cap, -0.25), { x, y: 9.5 }, 0.15)))
-  g.add(paintPanel(6, 2.2, `chore-deo-${cap}-${lab}-${signLang()}`, drawLabel(cap, null, [[say({ zh: '除臭', ja: '消臭', en: 'FRESH' }), 0.5, 0.62, lab]]), { y: 7, z: 3.35 }))
+  g.add(paintPanel(5.6, 1.8, `chore-deo-${cap}-${lab}-${signLang()}`, drawLabel(cap, null, [[say({ zh: '除臭', ja: '消臭', en: 'FRESH' }), 0.5, 0.62, lab]]), { y: 7.2, z: 3.06 }))
   return g
 }
 

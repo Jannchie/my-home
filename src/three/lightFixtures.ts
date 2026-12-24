@@ -134,7 +134,7 @@ const WARM_BULB = '#ffe6b0'
 const PAPER = '#fbf3e2'
 const BRASS = '#cfae63'
 const IRON = '#3a3a3c'
-const CRYSTAL = '#e6f3ff'
+const CRYSTAL = '#bcd9f0'
 
 /** 沿控制点的细管 */
 function tubeMesh(pts: [number, number, number][], r: number, color: string) {
@@ -352,9 +352,13 @@ export function fixtureModel(s: RoomLightSpec, { outline = true } = {}): { obj: 
           const r = R * Math.sqrt(1 - 0.7 * t * t)
           pts.push([Math.sin(a) * r, cy + (t * H) / 2, Math.cos(a) * r])
         }
+        // 上端收拢到灯头上（以前停在半空，笼子和灯头不相连）
+        pts.push([Math.sin(a) * 1.5, H + 1.4, Math.cos(a) * 1.5])
         g.add(tubeMesh(pts, 0.3, IRON))
       }
       g.add(hRing(R, 0.35, IRON, cy))
+      // 笼口：下端一圈铁箍
+      g.add(hRing(R * Math.sqrt(0.3), 0.3, IRON, 0.3))
       const bulb = glow(WARM_BULB)
       const bulbTop = cy + R * 0.42 * 1.35
       g.add(lit(ball(R * 0.42, WARM_BULB, { y: cy }, [1, 1.35, 1]), bulb, false))
@@ -457,7 +461,7 @@ export function fixtureModel(s: RoomLightSpec, { outline = true } = {}): { obj: 
     case 'chandelier': {
       // 水晶吊灯：黄铜中柱、一圈 S 形烛臂、烛焰灯泡、挂一圈水晶坠
       const R = S * 1.05
-      const crystal = toon(CRYSTAL, { transparent: 0.6 })
+      const crystal = toon(CRYSTAL, { transparent: 0.85 })
       g.add(latheMesh([[0.001, 0], [2.6, 1], [3.4, 5], [1.6, 9], [2.2, 14], [1, 20]], toon(BRASS), -2))
       const flame = glow('#ffe6b0')
       for (let k = 0; k < 6; k++) {
@@ -490,7 +494,7 @@ export function fixtureModel(s: RoomLightSpec, { outline = true } = {}): { obj: 
       g.add(hRing(R * 0.92, 0.6, BRASS, 1.4))
       g.add(hRing(R * 0.84, 0.5, BRASS, H + 1.4))
       g.add(cyl(R * 0.3, R * 0.3, 1.6, BRASS, { y: H + 1.4 }, 24))
-      const crystal = toon(CRYSTAL, { transparent: 0.6 })
+      const crystal = toon(CRYSTAL, { transparent: 0.85 })
       const n = small ? 8 : 14
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2
@@ -663,7 +667,7 @@ export function fixtureModel(s: RoomLightSpec, { outline = true } = {}): { obj: 
     default: {
       if (s.kind === 'ceiling' || s.kind === 'small') {
         const r = s.kind === 'ceiling' ? 24 : 13
-        const dome = cyl(r * 0.92, r, r * 0.26, '#fff6e6')
+        const dome = cyl(r * 0.92, r, r * 0.26, '#fff6e6', {}, 48)
         dome.material = glow('#fff6e6')
         g.add(dome)
         g.add(cyl(r * 0.55, r * 0.55, 2, rim, { y: r * 0.26 }))

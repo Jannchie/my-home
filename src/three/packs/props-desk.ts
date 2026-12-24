@@ -3,6 +3,8 @@
 // prop-game-console / prop-book-stack / prop-books-upright / prop-monitor / prop-keyboard-mouse。
 
 import * as THREE from 'three'
+import { rearPanel } from '../rear'
+import { rimWire } from '../clearEdge'
 import { ball, capsule, cup, cyl, face, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { artFace } from '../artwork'
 import { C, clipLevels, glow, rng, rod, shell, type AssetDef, type Fx, type ScreenPanel, paintPanel, paintLandscape } from '../kit'
@@ -287,6 +289,7 @@ function deskSpeakers(p: string[]) {
   for (const s of [-1, 1]) {
     const x = s * 16
     g.add(rbox(10, 16, 11, body, { x, ry: -s * 0.15 }, 1.6))
+    g.add(P(new THREE.Group().add(rearPanel(5.5, 5.5, 'speaker', body, -5.5, 4)), x, 0, 0, 0, -s * 0.15))
     const fz = 5.5
     const k = new THREE.Group()
     k.add(cylZ(3.4, 0.8, ring, 0, 5.5, 0.3))
@@ -319,7 +322,8 @@ function headphoneStand(p: string[]) {
 function alarmClock(p: string[]) {
   const [body, bell, hand] = p
   const g = new THREE.Group()
-  for (const s of [-1, 1]) g.add(ball(1.1, bell, { x: s * 3.6, y: 1.1 }, [1, 0.9, 1]))
+  // 脚球用短腿接到钟身下侧（以前球和钟身之间空着 0.7cm）
+  for (const s of [-1, 1]) g.add(ball(1.1, bell, { x: s * 3.6, y: 1.1 }, [1, 0.9, 1]), rod(s * 3.6, 1.2, s * 2.9, 3.6, 0.55, shade(bell, -0.15)))
   g.add(cylZ(6, 4.5, body, 0, 8, 0, 32))
   g.add(cylZ(5.1, 0.4, C.white, 0, 8, 2.3, 32))
   for (let i = 0; i < 4; i++) {
@@ -346,6 +350,7 @@ function digitalClock(p: string[]) {
   const [body, led] = p
   const g = new THREE.Group()
   g.add(rbox(15, 7, 5, body, {}, 1.6))
+  g.add(rearPanel(11, 3.4, 'battery', body, -2.5, 1.8))
   g.add(rbox(13, 5, 0.4, '#34303f', { y: 1, z: 2.45 }, 0.2))
   digits(g, '07:30', led, -5.6, 1.9, 2.9, 1.6, 3.2)
   g.add(rbox(3, 0.6, 1.2, shade(body, -0.1), { x: 4, y: 6.8, z: -0.5 }, 0.25))
@@ -374,6 +379,7 @@ function crtTv(p: string[]) {
   const g = new THREE.Group()
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(1.1, 0.7, 3.2, R.caramel, { x: sx * 11, z: sz * 9 }, 10))
   g.add(rbox(30, 26, 26, body, { y: 3 }, 4))
+  g.add(rearPanel(21, 17, 'gear', body, -13, 7.5))
   g.add(rbox(21, 18, 1, bezel, { x: -3.5, y: 7, z: 13 }, 1.5))
   g.add(glow(18.6, 15.4, '#b8e8d8', { x: -3.5, y: 8.3, z: 13.7 }, 0.5))
   g.add(disc(2.2, '#fff3a0', 0, 19, 14.2))
@@ -397,6 +403,7 @@ function radio(p: string[]) {
   const g = new THREE.Group()
   for (const s of [-1, 1]) g.add(rbox(3, 1, 7, shade(body, -0.2), { x: s * 9 }, 0.4))
   g.add(rbox(24, 13, 9, body, { y: 0.8 }, 2.2))
+  g.add(rearPanel(18.6, 7.8, 'battery', body, -4.5, 3.4))
   g.add(cylZ(4.6, 0.6, grille, -5, 7.2, 4.6, 32))
   for (let i = -2; i <= 2; i++) g.add(rbox(7 - Math.abs(i) * 1.2, 0.4, 0.3, shade(grille, -0.18), { x: -5, y: 7 + i * 1.5, z: 5 }, 0.15))
   g.add(rbox(8, 3, 0.4, C.cream, { x: 6, y: 9, z: 4.6 }, 0.3))
@@ -1083,8 +1090,8 @@ function gacha(p: string[]) {
     const d = r() * 2.6
     g.add(ball(1.3, cols[i % cols.length], { x: Math.cos(a) * d, y: 10.6 + (i % 3) * 1.8 + r() * 0.5, z: Math.sin(a) * d }))
   }
-  g.add(ghostOutlined(ball(5.2, C.glass, { y: 13.2 }), C.glass))
-  g.add(puck(2.2, 1.4, top, { y: 18 }))
+  g.add(ghostOutlined(ball(5.2, C.glass, { y: 13.2 }), C.glass, 0.42), rimWire(5.2, 13.2, C.glass, 0.05))
+  g.add(puck(3.4, 2.5, top, { y: 16.9 }))
   return g
 }
 

@@ -9,9 +9,9 @@
 //   - 尺寸、mount 用 build 后实测的包围盒（见文件末尾的 DIMS 表，改造型后用 scratchpad 的测量脚本重新量）。
 
 import * as THREE from 'three'
-import { ball, cyl, puck, rbox, toon, torus } from '../toon'
+import { ball, cyl, puck, rbox, shade, toon, torus } from '../toon'
 import { C, type AssetDef, type Poly } from '../kit'
-import { PI, clearDeep, rod3 } from '../geo'
+import { PI, clearDeep, rod3, noOutline } from '../geo'
 import { CL, CN, F, I, J, M, N, R, pal, type Build, type Pal } from '../packkit'
 
 /** 层板形状：ins 为向内收的距离（摆放区域用），0 为实际轮廓 */
@@ -268,7 +268,9 @@ function unit(u: Unit): Build {
         const [x0, x1] = range(poly0, 0)
         for (const x of [x0 + 2.2, x0 + (x1 - x0) * 0.45]) for (const [a, b] of intersect(spansAt(poly0, x - 0.8, 'x'), spansAt(poly0, x + 0.8, 'x'))) g.add(rbox(1.6, 1, b - a - 0.6, u.hold === 'frame' ? main : acc, { x, y: y - 1, z: (a + b) / 2 }, 0.2))
       } else if (u.deck === 'glass' || u.deck === 'acrylic') {
-        g.add(clearDeep(plank(poly0, t, u.deck === 'acrylic' ? main : GLASS, y), u.deck === 'acrylic' ? main : GLASS, u.deck === 'acrylic' ? 0.55 : 0.4))
+        g.add(clearDeep(plank(poly0, t, u.deck === 'acrylic' ? main : GLASS, y), u.deck === 'acrylic' ? main : GLASS, u.deck === 'acrylic' ? 0.6 : 0.5))
+        // 板边一圈轮廓线：透明板在浅墙前几乎看不见
+        poly0.forEach((q, k) => g.add(noOutline(rod3([q[0], y + t / 2, q[1]], [poly0[(k + 1) % poly0.length][0], y + t / 2, poly0[(k + 1) % poly0.length][1]], 0.16, shade(u.deck === 'acrylic' ? main : GLASS, -0.25), 4))))
         // 玻璃前沿包一圈金属边（亚克力不包）
         if (u.deck === 'glass') polyline(g, ch.map((q) => toward(poly0, q, 0.2)), y + t / 2, 0.32, main)
       } else {

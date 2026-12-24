@@ -9,6 +9,7 @@ import { ball, cached, cup, cyl, rbox, shade, toon, torus, tray } from '../toon'
 import { C, glow, paintPanel, pinwheelWalls, type AssetDef } from '../kit'
 import { G, P, PI, cylX, cylZ, fitGroup, latheAt, mesh, noOutline } from '../geo'
 import { CL, CN, F, I, J, M, N, PROP, define, type PalFlat } from '../packkit'
+import { boxWire } from '../clearEdge'
 import { signLang } from '../signLang'
 import type { Lang } from '../../i18n'
 
@@ -23,7 +24,7 @@ const paintTop = (w: number, d: number, key: string, draw: Draw, x: number, y: n
 // ---------- 材质：金 / 银 / 铜 / 水晶 ----------
 
 type Mat = 'gold' | 'silver' | 'bronze' | 'crystal'
-const METAL: Record<Mat, string> = { gold: '#e3b549', silver: '#c9ced6', bronze: '#c8875a', crystal: '#d6f0fb' }
+const METAL: Record<Mat, string> = { gold: '#e3b549', silver: '#c9ced6', bronze: '#c8875a', crystal: '#a8d3ea' }
 const MAT_LABEL: Record<Mat, string> = { gold: '金', silver: '银', bronze: '铜', crystal: '水晶' }
 
 /** 把一组网格做成该材质：水晶半透明、不描边、不投影 */
@@ -32,7 +33,7 @@ function finish(o: THREE.Object3D, mat: Mat) {
     const mesh = m as THREE.Mesh
     if (!mesh.isMesh) return
     if (mat === 'crystal') {
-      mesh.material = toon(METAL.crystal, { transparent: 0.55 })
+      mesh.material = toon(METAL.crystal, { transparent: 0.72 })
       mesh.castShadow = false
       mesh.userData.noOutline = true
     } else mesh.material = toon(METAL[mat], { emissive: 0.08 })
@@ -152,9 +153,9 @@ function medalStand(mat: Mat) {
     g.add(rbox(9, 1, 5, '#e9eef2', {}, 0.3))
     // 斜靠的透明亚克力背板
     const back = rbox(7.5, 13, 0.4, '#e9f4fb', { y: 1 }, 0.1)
-    back.material = toon('#e9f4fb', { transparent: 0.4 })
+    back.material = toon('#b9dced', { transparent: 0.5 })
     back.userData.noOutline = true
-    const lean = P(G(back), 0, 0, -1.2, -0.12)
+    const lean = P(G(back, boxWire(7.5, 13, 0.4, '#b9dced', { y: 1 }, 0.06)), 0, 0, -1.2, -0.12)
     g.add(lean)
     // 缎带和奖牌跟背板一起后仰、贴在板面上（板面在 z = 0.2）；两条缎带前后错开一层，交叠处不共面
     for (const s of [-1, 1]) lean.add(P(rbox(1.6, 8, 0.15, s > 0 ? r1 : r2, {}, 0.05), s * 0.9, 6.6, s > 0 ? 0.3 : 0.5, 0, 0, -s * 0.18))
@@ -631,7 +632,7 @@ function goBowl(stone: 'black' | 'white', woven: boolean) {
     const col = stone === 'black' ? '#26262a' : '#f8f6f0'
     // 罐身是真开口的扁圆罐（车削：外壁 → 口沿 → 内壁 → 内底）。原来是实心球 + 实心口圈，棋子埋在里面看不见，黑子 / 白子两款分不出来
     const prof: [number, number][] = [[0, 0], [3.4, 0], [4.6, 0.9], [5.3, 2.6], [5.4, 3.6], [5.1, 5], [4.5, 6.2], [4.2, 6.9], [3.9, 7.1], [3.6, 6.9], [3.9, 6], [4.2, 5], [0, 5]]
-    g.add(latheAt(prof, body))
+    g.add(latheAt(prof, body, {}, 44))
     // 藤编箍贴着外壁（半径取自轮廓，浮出 0.3）
     if (woven) for (const [r, y] of [[4.9, 1.6], [5.4, 3.4], [5, 5.2]]) g.add(torus(r + 0.05, 0.28, band, { y, rx: PI / 2 }))
     // 一罐棋子：底下一摊（压扁的球），上面散着几颗，都在口沿（y = 7.1）以下
@@ -639,7 +640,7 @@ function goBowl(stone: 'black' | 'white', woven: boolean) {
     g.add(ball(0.95, col, { y: 6.1 }, [1, 0.42, 1]))
     for (let k = 0; k < 6; k++) g.add(ball(0.95, col, { x: Math.cos(k * 1.05 + 0.3) * 2.3, y: 5.9, z: Math.sin(k * 1.05 + 0.3) * 2.3 }, [1, 0.42, 1]))
     // 盖子摘下来斜靠在罐身右侧：下沿着地，上沿搭在口沿外
-    g.add(P(ball(4.6, body, {}, [1, 0.3, 1]), 6.45, 4.21, 0, 0, 0, -1.134))
+    g.add(P(ball(4.6, body, {}, [1, 0.3, 1], [36, 12]), 6.45, 4.21, 0, 0, 0, -1.134))
     return fitGroup(g)
   }
 }
@@ -654,8 +655,8 @@ function qizhuo([wood, top]: string[]) {
 /** 独脚圆桌（游戏桌）：[桌木] */
 function roundGameTable([wood]: string[]) {
   const g = new THREE.Group()
-  g.add(cyl(18, 22, 3, wood, {}, 24), cyl(4, 5, 64, wood, { y: 3 }, 16))
-  g.add(cyl(32, 32, 3.4, wood, { y: 67 }, 32))
+  g.add(cyl(18, 22, 3, wood, {}, 40), cyl(4, 5, 64, wood, { y: 3 }, 24))
+  g.add(cyl(32, 32, 3.4, wood, { y: 67 }, 56))
   return fitGroup(g)
 }
 /** 日式足付き碁盤（厚盘 + 四只脚，盘上有棋局）：[盘木, 脚] */
@@ -676,7 +677,18 @@ function shogiBan([wood, leg]: string[]) {
   let s = 9
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
   // P 设的是中心：棋子厚 0.8，中心放在盘面（21.05）上方 0.4，整枚立在盘面上（原来一半埋在盘里）
-  for (let i = 0; i < 16; i++) g.add(P(rbox(2.4, 0.8, 2.8, '#e9cf98', {}, 0.2), (Math.floor(rnd() * 9) - 4) * 3.3, 21.45, (Math.floor(rnd() * 9) - 4) * 3.6, 0, rnd() < 0.5 ? 0 : PI))
+  // 棋子是前窄后宽的五角形，比盘面深一档，顶上一道墨字（以前和盘面同色，看不出有棋子）；一格只放一枚
+  const used = new Set<string>()
+  for (let i = 0; i < 16; i++) {
+    const [x, z] = [(Math.floor(rnd() * 9) - 4) * 3.3, (Math.floor(rnd() * 9) - 4) * 3.6]
+    const ry = rnd() < 0.5 ? 0 : PI
+    if (used.has(`${x},${z}`)) continue
+    used.add(`${x},${z}`)
+    const m = cyl(1.25, 1.5, 0.8, '#c98f4e', {}, 5)
+    m.scale.set(0.85, 1, 1)
+    m.position.y = 0
+    g.add(P(G(m, noOutline(rbox(0.8, 0.1, 1.2, '#2b2019', { y: 0.36 }, 0.04))), x, 21.45, z, 0, ry))
+  }
   return fitGroup(g)
 }
 const BOARD_WOOD: PalFlat[] = [

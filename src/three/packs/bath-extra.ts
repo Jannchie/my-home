@@ -7,9 +7,9 @@
 //   - 挂钩类的 hook 层：y = 挂点顶 + 0.5，挂点带在 z > 0（朝外），挂起的毛巾原点 = 挂点，搭在杆 / 钩上往下垂。
 
 import * as THREE from 'three'
-import { ball, cyl, rbox, shade, torus } from '../toon'
+import { ball, cached, cyl, rbox, shade, torus } from '../toon'
 import { C, G, rectPoly, type AssetCategory, type AssetDef } from '../kit'
-import { PI, cylXLegacy, cylZLegacy } from '../geo'
+import { PI, cylXLegacy, cylZLegacy, mesh } from '../geo'
 import { I, J, M, N, R, define, type Build, type Dims, type Pal } from '../packkit'
 import { SHOWER_PALS, showerModel } from '../shower'
 import { LID_D, LID_W } from '../bathLids'
@@ -149,7 +149,10 @@ function matChenille(p: string[]) {
       // 3.2 × 1.34 的扁绒粒 54 粒：段数写死 12 × 10（ball 的自适应按缩放后的大小算，会落到 16 × 12 一档，一张垫子近两万面）。
       // 上下不能少于 10 段：毛刺边（fringe.ts）只认离顶面 0.05cm 以内的朝上三角面，段数再少顶上那一圈就不算顶面，
       // 绒粒不长毛、反而描上深色轮廓线，整张垫子变样
-      const b = ball(2.9, (i + j) % 3 ? main : shade(main, -0.05), { x: -25.6 + i * 6.4, y: 1.4, z: -16 + j * 6.4 }, [1.1, 0.46, 1.1], [12, 10])
+      // 埋在底垫里的下半截不做（球面只到 0.6π，分段间距不变）
+      const b = mesh(cached('bx-chenille', () => new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.6)), (i + j) % 3 ? main : shade(main, -0.05))
+      b.scale.set(3.19, 1.334, 3.19)
+      b.position.set(-25.6 + i * 6.4, 1.4, -16 + j * 6.4)
       g.add(b)
     }
   return g

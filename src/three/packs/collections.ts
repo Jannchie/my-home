@@ -9,6 +9,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, cached, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, legs, paintPanel, rectPoly, rng, rod, type AssetDef, type Poly } from '../kit'
 import { swingDoor } from '../cabinetKit'
+import { edgeWire, rimWire } from '../clearEdge'
 import { G, P, PI, UP, bakeMeshes, fitBuild, fitGroup, ghost, lit, mesh, noOutline, type V3 } from '../geo'
 import { I, J, M, N, PROP, R, define, type PalFlat } from '../packkit'
 
@@ -717,8 +718,11 @@ function glassVase(ctrl: RY[], water: number) {
     const t = 0.35
     // 玻璃瓶轮廓平缓：一圈 32 段、轮廓 24 段就够（默认 40 × 36，一只十来厘米的瓶子七千面）
     const v = vessel(ctrl, t, col, 32, { n: 24 })
-    ghost(v.m, col, 0.38)
-    const g = G(v.m)
+    ghost(v.m, col, 0.5)
+    // 口沿、瓶肚、瓶底各一圈轮廓线
+    const mouth = ctrl[ctrl.length - 1]
+    const belly = ctrl.reduce((a, b) => (b[0] > a[0] ? b : a))
+    const g = G(v.m, rimWire(mouth[0] - t / 2, mouth[1], col), rimWire(v.r(belly[1]), belly[1], col, 0.06), rimWire(ctrl[0][0] - 0.1, 0.1, col))
     const wp: RY[] = []
     const floor = t * 1.3 + 0.05
     for (let k = 0; k <= 8; k++) {
@@ -964,11 +968,12 @@ function pyrite(p: string[]) {
   const [gold, rockC] = p
   const g = G(rock([6.5, 1.5, 5], rockC, 21, 0, 0, 0, 0.4, 1, 0.2))
   const cubes: [number, number, number, number, number, number, number][] = [
-    [3.4, -0.6, 1.2, 0, 0.1, 0.4, 0.05],
-    [2.4, 2.6, 1.4, 0.9, 0.25, 0.9, 0.2],
+    // 立方体整颗坐在母岩上（以前中心太低，下半截从岩石底面穿出来）
+    [3.4, -0.6, 2.0, 0, 0.1, 0.4, 0.05],
+    [2.4, 2.6, 1.75, 0.9, 0.25, 0.9, 0.2],
     [1.8, -3.2, 1.6, -0.6, -0.2, 0.2, 0.3],
     // 顶上这颗小晶体落在大晶体上（以前中心高 3.9，下角离大晶体顶面 0.2）
-    [1.4, 0.8, 3.6, 0.6, 0.3, 0.7, -0.2],
+    [1.4, 0.8, 4.35, 0.6, 0.3, 0.7, -0.2],
     [1.1, -1.8, 1.8, 2.4, 0.4, 0.1, 0.1],
     [1, 3.2, 1.6, -1.8, 0.1, 0.5, 0.4],
   ]
@@ -1046,17 +1051,18 @@ function agateSlice(p: string[]) {
 
 /** 萤石八面体：外层半透明，里面一颗深色的色带核 */
 function octa(r: number, outer: string, inner: string) {
-  const o = ghost(mesh(new THREE.OctahedronGeometry(r), outer), outer, 0.55)
+  const geo = new THREE.OctahedronGeometry(r)
+  const o = ghost(mesh(geo, outer), outer, 0.62)
   const i = mesh(new THREE.OctahedronGeometry(r * 0.55), inner)
-  return G(o, i)
+  return G(o, i, edgeWire(geo, outer, 0.05))
 }
 
 function fluorite(p: string[]) {
   const [outer, inner, wood] = p
   const g = G(rbox(16, 1.2, 8, wood, {}, 0.4))
   // 大的一颗尖朝下插在小台座里
-  g.add(cyl(1.4, 1.8, 1.2, shade(wood, -0.15), { x: -3.5, y: 1.2 }, 20))
-  g.add(P(octa(3.2, outer, inner), -3.5, 2.4 + 3.2 * 0.75, 0, 0, 0.4))
+  g.add(cyl(1.9, 2.3, 1.8, shade(wood, -0.15), { x: -3.5, y: 1.2 }, 24))
+  g.add(P(octa(3.2, outer, inner), -3.5, 3 + 3.2 * 0.62, 0, 0, 0.4))
   // 两颗小的平躺
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, -1, 0))
   for (const [r, x, z, ry] of [
@@ -1303,8 +1309,8 @@ function domeSpecimen(p: string[]) {
     const a = (i / 10) * (PI / 2)
     pts.push(vec2(Math.max(0.01, 8.4 * Math.cos(a)), 12.5 + 8 * Math.sin(a)))
   }
-  const dome = ghost2(new THREE.Mesh(new THREE.LatheGeometry(pts, 40)), GLASS, 0.26)
-  g.add(P(dome, 0, 2.95, 0))
+  const dome = ghost2(new THREE.Mesh(new THREE.LatheGeometry(pts, 40)), GLASS, 0.34)
+  g.add(P(dome, 0, 2.95, 0), rimWire(8.4, 3.05, GLASS, 0.14), rimWire(8.4, 15.45, GLASS, 0.05))
   g.add(ghost(ball(0.9, GLASS, { y: 2.95 + 20.5 + 0.7 }), GLASS, 0.4))
   g.add(cyl(3.4, 3.8, 1.4, M.black, { y: 3 }, 24))
   const c = fitGroup(quartzCluster([xtal, rockC], 8))
@@ -2005,8 +2011,8 @@ function acrylicRiser(p: string[]) {
   const geo = new THREE.ExtrudeGeometry(s, { depth: 29.6, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.2, bevelOffset: -0.2, bevelSegments: 1 })
   geo.rotateY(-PI / 2)
   geo.translate(15 - 0.2, 0, 0)
-  const m = ghost(mesh(geo, col), col, 0.42)
-  return G(m)
+  const m = ghost(mesh(geo, col), col, 0.5)
+  return G(m, edgeWire(geo, col, 0.09, 50))
 }
 
 /** 玻璃罩展示台座：方柱 + 玻璃方罩 */

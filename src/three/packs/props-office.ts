@@ -774,7 +774,7 @@ function greenScreen(p: string[]) {
   const [caseC, cloth, pole] = p
   const g = new THREE.Group()
   g.add(rbox(150, 9, 12, caseC, {}, 2.5))
-  for (const s of [-1, 1]) g.add(rbox(6, 1.6, 40, caseC, { x: s * 70 }, 0.6))
+  for (const s of [-1, 1]) g.add(rbox(6, 3.4, 40, caseC, { x: s * 70 }, 1))
   g.add(rbox(144, 175, 0.6, cloth, { y: 7.5, z: 0.5 }, 0.3))
   g.add(rbox(146, 2, 2, pole, { y: 182, z: 0.5 }, 0.8))
   g.add(cyl(1, 1, 176, pole, { y: 8, z: -2 }, 12))

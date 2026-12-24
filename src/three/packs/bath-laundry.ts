@@ -620,24 +620,24 @@ const WASH_PALS: Pal[] = [
 ]
 
 export const BATH_LAUNDRY: AssetDef[] = [
-  define('wl-foot-bucket', '泡脚木桶', 'toiletry', [42.8, 40.9, 46.6], BUCKET_PALS, footBucket, { type: 'wet-supply', tags: ['personal-care', 'spot-laundry'], mats: ['wood', 'metal', 'fabric'] }),
-  define('wl-tub-tray', '伸缩浴缸置物架', 'toiletry', [TT.w, TT.d, 21.7], TRAY_PALS, fitBuild(tubTray), { ...PROP, type: 'wet-supply', mats: ['wood', 'metal', 'paper'], surface: 3, surfaceShape: [rectPoly(-25, -9.6, -14, 9.6)] }),
+  define('wl-foot-bucket', '泡脚木桶', 'toiletry', [42.8, 40.9, 46.6], BUCKET_PALS, footBucket, { type: 'wet-supply', tags: ['personal-care', 'spot-basin'], mats: ['wood', 'metal', 'fabric'] }),
+  define('wl-tub-tray', '伸缩浴缸置物架', 'toiletry', [TT.w, TT.d, 21.7], TRAY_PALS, fitBuild(tubTray), { ...PROP, type: 'wet-supply', tags: ['spot-tub'], mats: ['wood', 'metal', 'paper'], surface: 3, surfaceShape: [rectPoly(-25, -9.6, -14, 9.6)] }),
   fronted(1.4, 'wl-tri-mirror', '三面镜柜', 'toiletry', [TM.w, TM.d, TM.h], TRI_PALS, triMirror, { type: 'mirror', tags: ['cabinet', 'wet-supply'], mats: ['wood', 'wood', 'metal'], mount: TM.mount, surfaces: TM_SURFS, openable: true }),
-  define('wl-roller-towel', '滚筒毛巾架', 'toiletry', [RT.w, RT.d, RT.h], ROLLER_PALS, rollerTowel, { type: 'towel-rail', tags: ['towel-bar', 'wet-supply'], mats: ['wood', 'fabric', 'fabric'], mount: RT.mount }),
+  define('wl-roller-towel', '滚筒毛巾架', 'toiletry', [RT.w, RT.d, RT.h], ROLLER_PALS, rollerTowel, { type: 'towel-rail', tags: ['spot-basin', 'wet-supply'], mats: ['wood', 'fabric', 'fabric'], mount: RT.mount }),
   define('wl-flip-dryer', '翻板晾衣架', 'toiletry', [FD.w, FD.d, FD.h], FLIP_PALS, flipDryer, { type: 'wet-supply', tags: ['cabinet', 'laundry-supply'], mats: ['wood', 'paint', 'metal'], mount: FD.mount, surfaces: [
       { y: FD.hy - 2, h: 26, inside: true, shape: [rectPoly(-28.6, -8.4, 28.6, 1.4)] },
       { y: FD.shelf, h: 24, inside: true, shape: [rectPoly(-28.6, -8.4, 28.6, 0.8)] },
       { y: FD.mount + FD.h - 2.8, h: 20, shape: [rectPoly(-31, -10, 31, 8)] },
     ], openable: true }),
-  define('wl-fold-seat', '折叠淋浴凳', 'toiletry', [FS.w, FS.d, FS.h], SEAT_PALS, foldSeat, { type: 'wet-supply', tags: ['seat'], mats: ['wood', 'metal', 'plastic'], mount: FS.mount }),
-  define('wl-dryer-shelf', '吹风机收纳架', 'toiletry', [DS.w, DS.d, DS.h], DRYER_PALS, dryerShelf, { type: 'hair-dryer', tags: ['cabinet', 'wet-supply'], mats: ['metal', 'plastic', 'plastic'], mount: DS.mount }),
+  define('wl-fold-seat', '折叠淋浴凳', 'toiletry', [FS.w, FS.d, FS.h], SEAT_PALS, foldSeat, { type: 'wet-supply', tags: ['seat', 'spot-shower'], mats: ['wood', 'metal', 'plastic'], mount: FS.mount }),
+  define('wl-dryer-shelf', '吹风机收纳架', 'toiletry', [DS.w, DS.d, DS.h], DRYER_PALS, dryerShelf, { type: 'hair-dryer', tags: ['cabinet', 'spot-basin', 'wet-supply'], mats: ['metal', 'plastic', 'plastic'], mount: DS.mount }),
   define('wl-hotel-cart', '挂杆洗衣车', 'toiletry', [64.8, 46.8, HC.h], CART_PALS, hotelCart, {
     type: 'hamper',
     tags: ['wet-supply', 'spot-laundry'],
     mats: ['fabric', 'metal', 'leather'],
     surfaces: [{ y: HC.h + 0.3, kind: 'hook', h: 84, shape: [rectPoly(-26, -1.6, 26, 1.4)] }],
   }),
-  define('wl-bath-deck', '浴室木地台', 'toiletry', [BD.w, BD.d, BD.h], DECK_PALS, bathDeck, { type: 'bath-mat', tags: ['wet-supply'], mats: ['wood', 'stone', 'plastic'], surface: BD.h }),
+  define('wl-bath-deck', '浴室木地台', 'toiletry', [BD.w, BD.d, BD.h], DECK_PALS, bathDeck, { type: 'bath-mat', tags: ['spot-shower', 'wet-supply'], mats: ['wood', 'stone', 'plastic'], surface: BD.h }),
   define('wl-column-radiator', '柱式暖气毛巾架', 'toiletry', [69.2, 25.3, 94], RAD_PALS, columnRadiator, {
     type: 'towel-rail',
     tags: ['heater', 'spot-laundry'],

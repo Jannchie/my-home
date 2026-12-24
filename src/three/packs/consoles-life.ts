@@ -5,6 +5,8 @@
 // 屏幕画面用 paintPanel 画像素小画面；玻璃、水、透明外壳是半透明材质（不描边）。
 
 import * as THREE from 'three'
+import { rearPanel } from '../rear'
+import { rimWire } from '../clearEdge'
 import { ball, cached, capsule, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, S, G, glow, holePanel, paintPanel, rng, slab, type AssetDef, type Hole, type Poly } from '../kit'
 import { P, PI, bakeMeshes, batten, cylX, cylZ, fitBuild, ghost, lit, noOutline, taperRod3, type V3 } from '../geo'
@@ -382,6 +384,7 @@ function ps3(p: string[]) {
     pts.push([x, 6.4 + 3.4 * Math.sin((PI * i) / 16)])
   }
   g.add(frontExtrude(pts, 27.5, body, 0, 0.6))
+  g.add(rearPanel(27, 4.6, 'console', body, -13.75, 1.6))
   g.add(rbox(29, 1.0, 25, shade(body, -0.05), {}, 0.4))
   g.add(rbox(30.5, 2.6, 0.5, trim, { y: 2.4, z: 13.65 }, 0.2))
   g.add(rbox(13, 0.35, 0.4, BLACK, { x: -4, y: 5.4, z: 13.75 }, 0.12))
@@ -395,6 +398,7 @@ function ps2Body(p: string[]) {
   const [body, groove, acc] = p
   const g = new THREE.Group()
   g.add(rbox(30, 4.4, 17.8, body, {}, 0.6))
+  g.add(rearPanel(28.2, 2.6, 'console', body, -8.9, 0.9))
   g.add(rbox(29.2, 0.6, 17.0, groove, { y: 4.2 }, 0.2))
   g.add(rbox(30, 3.0, 17.8, body, { y: 4.8 }, 0.6))
   for (let i = 0; i < 10; i++) g.add(rbox(0.35, 0.3, 16.2, shade(body, 0.08), { x: -13 + i * 1.3, y: 7.65 }, 0.1))
@@ -425,6 +429,7 @@ function ps1(p: string[]) {
   const [body, lid, btn] = p
   const g = new THREE.Group()
   g.add(rbox(27, 4.6, 18.8, body, {}, 1.0))
+  g.add(rearPanel(24.4, 2, 'console', body, -9.4, 1.3))
   g.add(rbox(25, 1.0, 16, shade(body, -0.04), { y: 4.2, z: -0.6 }, 0.5))
   g.add(puck(6.6, 1.2, lid, { x: -3, y: 4.8, z: -1.0 }))
   g.add(torus(4.6, 0.12, shade(lid, -0.12), { x: -3, y: 6.02, z: -1.0, rx: PI / 2 }))
@@ -445,6 +450,7 @@ function xsxBody(p: string[], foot: boolean) {
   const y0 = foot ? 0.6 : 0
   if (foot) g.add(puck(6.5, 0.7, BLACK, {}))
   g.add(rbox(15.1, 28.4, 15.1, body, { y: y0 }, 0.8))
+  g.add(rearPanel(12.9, 26, 'console', body, -7.55, y0 + 1.2))
   g.add(lit(cyl(6.6, 6.6, 0.3, vent, { y: y0 + 28.45 }, 32), vent, 0.55))
   g.add(holePanel(15.1, 15.1, 1.6, body, holeGrid(0, 7.55, 6.3, 1.25, 0.42, 8), { y: y0 + 29.2, z: 7.55, rx: -PI / 2 }, 0.8, { seg: 6, bevel: 0.32 }))
   g.add(led(-5.6, y0 + 26.4, 7.65, acc, 0.35))
@@ -461,6 +467,7 @@ function xssBody(p: string[]) {
   const [body, vent, acc] = p
   const g = new THREE.Group()
   g.add(rbox(6.5, 27.5, 15.1, body, {}, 0.8))
+  g.add(rearPanel(4.4, 25, 'console', body, -7.55, 1.2))
   g.add(cylX(5.6, 0.2, '#111114', 3.25, 18, 0, 32))
   g.add(holePanel(11.2, 11.2, 0.4, vent, holeGrid(0, 5.6, 5.0, 0.95, 0.32, 6), { x: 3.55, y: 18 - 5.6, ry: PI / 2 }, 5.6, { seg: 6, bevel: 0 }))
   g.add(led(-1.6, 25.6, 7.6, acc, 0.3))
@@ -476,6 +483,7 @@ function xone(p: string[]) {
   const [body, gloss, acc] = p
   const g = new THREE.Group()
   g.add(rbox(33.3, 7.9, 27.4, body, {}, 0.8))
+  g.add(rearPanel(31.1, 5.7, 'console', body, -13.7, 1.1))
   g.add(rbox(14.5, 0.4, 26.6, gloss, { x: -8.8, y: 7.7 }, 0.15))
   for (let i = 0; i < 18; i++) g.add(rbox(0.45, 0.35, 25, shade(body, -0.12), { x: 0.6 + i * 0.88, y: 7.75 }, 0.12))
   g.add(rbox(13, 0.3, 0.4, BLACK, { x: -7.5, y: 4, z: 13.75 }, 0.1))
@@ -498,6 +506,7 @@ function x360(p: string[]) {
   }
   pts.push([-15.45, 7.8])
   g.add(frontExtrude(pts, 25.8, body, 0, 0.6))
+  g.add(rearPanel(27, 5.6, 'console', body, -12.9, 1))
   g.add(rbox(19, 0.7, 0.4, trim, { x: -4, y: 4.1, z: 12.95 }, 0.2))
   g.add(lit(torus(1.25, 0.2, ring, { x: 11.5, y: 4.4, z: 13.0 }), ring, 0.8))
   g.add(cylZ(0.9, 0.4, M.silver, 11.5, 4.4, 13.0, 20))
@@ -589,6 +598,7 @@ function wii(p: string[]) {
   const g = new THREE.Group()
   g.add(rbox(7, 1.0, 16, body, {}, 0.5))
   g.add(rbox(4.4, 15.7, 21.5, body, { y: 0.9 }, 0.8))
+  g.add(rearPanel(2.6, 13.4, 'console', body, -10.75, 2))
   g.add(lit(rbox(0.4, 12.5, 0.4, acc, { x: 0.6, y: 2.8, z: 10.8 }, 0.12), acc, 0.85))
   g.add(rbox(1.0, 0.8, 0.4, shade(body, -0.1), { x: -1.0, y: 14.4, z: 10.75 }, 0.15))
   g.add(rbox(1.0, 0.8, 0.4, shade(body, -0.1), { x: -1.0, y: 12.8, z: 10.75 }, 0.15))
@@ -605,6 +615,7 @@ function gamecube(p: string[]) {
   const [body, lid, btn] = p
   const g = new THREE.Group()
   g.add(rbox(15, 11, 16.1, body, {}, 1.2))
+  g.add(rearPanel(11.6, 6.4, 'console', body, -8.05, 2.8))
   g.add(rbox(15.2, 2.2, 16.3, shade(body, -0.1), {}, 0.9))
   g.add(puck(6.0, 0.8, lid, { y: 10.6, z: 0.6 }))
   g.add(P(rbox(2.0, 0.4, 2.0, shade(lid, 0.15), {}, 0.15), 0, 11.3, 0.6, 0, PI / 4))
@@ -622,6 +633,7 @@ function n64(p: string[]) {
   const [body, slider, cart] = p
   const g = new THREE.Group()
   g.add(rbox(26, 4.5, 19, body, {}, 1.4))
+  g.add(rearPanel(21, 1.6, 'console', body, -9.5, 1.45))
   g.add(rbox(18, 2.8, 15, body, { y: 4.0, z: -0.5 }, 1.3))
   g.add(rbox(10, 0.6, 2.6, BLACK, { y: 6.5, z: -1.2 }, 0.2))
   g.add(rbox(9.4, 5.6, 1.8, cart, { y: 6.8, z: -1.2 }, 0.4))
@@ -689,6 +701,7 @@ function megadrive(p: string[]) {
   const [body, red, gold] = p
   const g = new THREE.Group()
   g.add(rbox(28, 4.5, 21, body, {}, 1.2))
+  g.add(rearPanel(25, 1.5, 'console', body, -10.5, 1.5))
   g.add(cyl(9.4, 10, 2.0, body, { y: 4.2, z: -0.5 }, 40))
   for (const r of [7.6, 6.0]) g.add(torus(r, 0.16, shade(body, 0.12), { y: 6.22, z: -0.5, rx: PI / 2 }))
   g.add(torus(8.9, 0.18, gold, { y: 6.2, z: -0.5, rx: PI / 2 }))
@@ -1041,6 +1054,8 @@ function gbVertical(o: GbSpec) {
         [0, -1.0],
       ])
         g.add(rbox(1.4, 0.3, 1.4, BLACK, { x, y: o.h * 0.6, z }, 0.08))
+      // 屏幕模组：从电路板一直垫到屏幕背面（透明壳里看得见，以前屏幕浮在壳顶上）
+      g.add(rbox(o.sw + 0.8, o.h * 0.4, o.sd + 0.8, '#6c7078', { y: o.h * 0.58, z: -o.d / 2 + 0.8 + (o.sd + 1.6) / 2 }, 0.1))
     }
     g.add(body)
     const bd = o.sd + 1.6
@@ -1473,8 +1488,9 @@ function petBottle(g: THREE.Group, liquid: string, label: string, capC: string, 
     [1.3, 19.0],
     [1.3, 19.8],
   ]
-  const mat = toon(GLASS, { transparent: 0.28 }).clone()
+  const mat = toon(GLASS, { transparent: 0.42 }).clone()
   mat.side = THREE.DoubleSide
+  for (const [r, y] of [[3.25, 0.5], [3.3, 14.5], [1.8, 18.2]]) g.add(rimWire(r * s, y * s, GLASS, 0.07, { x, z }))
   const m = new THREE.Mesh(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r * s, y * s)), 28), mat)
   m.position.set(x, 0, z)
   noOutline(m)
@@ -1528,7 +1544,7 @@ function peeledMikan(p: string[]) {
     g.add(inner)
   }
   // 掰下来的一瓣
-  const seg = ball(1.4, flesh, { x: 5.6, y: 0.75, z: 2.2 }, [0.45, 0.55, 1])
+  const seg = ball(1.4, flesh, { x: 5.6, y: 0.62, z: 2.2 }, [0.55, 0.45, 1])
   seg.rotation.y = 0.6
   g.add(seg)
   return g
@@ -1558,14 +1574,15 @@ function piggyBank(p: string[]) {
 function coinJar(p: string[]) {
   const [glassC, lid, coinC] = p
   const g = new THREE.Group()
-  g.add(ghost(cup(4.2, 4.2, 12, 0.35, glassC, {}), glassC, GLASS_A))
+  g.add(ghost(cup(4.2, 4.2, 12, 0.35, glassC, {}), glassC, 0.42), rimWire(4.15, 0.15, glassC), rimWire(4.2, 9, glassC, 0.05))
   g.add(cyl(4.45, 4.45, 1.5, lid, { y: 11.7 }, 28))
   g.add(rbox(2.6, 0.3, 0.4, BLACK, { y: 13.05 }, 0.1))
   const r = rng(81)
   const cols = [coinC, '#c9cdd2', '#c27a4a']
   const by: THREE.Mesh[][] = [[], [], []]
   for (let i = 0; i < 46; i++) {
-    const rr = r() * 2.2
+    // 铺到罐壁（以前堆在正中，像一根硬币柱子悬在罐里）
+    const rr = Math.sqrt(r()) * 2.5
     const a = r() * PI * 2
     const y = 0.4 + (i / 46) * 5.6 + r() * 0.4
     const k = Math.floor(r() * 3)

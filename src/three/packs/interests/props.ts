@@ -468,10 +468,13 @@ export function boxingGloves(p: string[]) {
   for (const s of [-1, 1]) {
     const x = s * 7.5
     g.add(ball(7, main, { x, y: 6.4, z: 2 }, [0.95, 0.9, 1.2]))
-    g.add(P(capsule(2.2, 4.5, main), x - s * 5.4, 5.2, 0.5, PI / 2 - 0.3))
+    // 拇指：贴在内侧上方，朝前（以前整根埋在拳头里，看上去是两个球）
+    g.add(P(capsule(2.5, 5, main), x - s * 4.6, 11.2, 2.4, PI / 2 - 0.25, 0, s * 0.2))
+    // 拳峰和掌心之间的一道缝线
+    g.add(noOutline(P(torus(6.55, 0.18, shade(main, -0.25), {}, PI), x, 6.4, 2, 0, -PI / 2 + s * 0.15)))
     g.add(P(cyl(5, 5, 8, cuff, {}, 18), x, 5.5, -8.5, PI / 2))
     g.add(P(cyl(5.2, 5.2, 2, acc, {}, 18), x, 5.5, -9, PI / 2))
-    g.add(noOutline(rbox(4, 0.4, 3, acc, { x, y: 12.2, z: 3 }, 0.2)))
+    g.add(noOutline(rbox(4, 0.4, 3, acc, { x: x + s * 2.4, y: 12, z: 0, rz: -s * 0.36 }, 0.2)))
   }
   return fitGroup(g)
 }
@@ -494,9 +497,20 @@ export function bikeHelmet(p: string[]) {
   const rim = torus(11, 0.8, inner, { y: 0.8, rx: PI / 2 })
   rim.scale.set(0.95, 1.25, 1)
   g.add(rim)
-  for (const x of [-4.5, 0, 4.5]) {
-    const top = 1.4 + 10.45 * Math.sqrt(Math.max(0, 1 - (x / 10.45) ** 2))
-    g.add(noOutline(ball(8, x === 0 ? stripe : shade(shellC, -0.3), { x, y: top - 0.7 }, [0.1, 0.06, 1])))
+  // 通风孔：沿盔面排三道，每道前后几个长条凹口（以前是三条悬在盔顶的窄片）；中间一道两侧各一条饰带
+  const up = new THREE.Vector3(0, 1, 0)
+  const onShell = (m: THREE.Mesh, a: number, b: number, k: number) => {
+    // 盔壳是半轴 (10.45, 10.45, 13.75) 的椭球：a 左右、b 前后的角度，k 沿法线浮出的量
+    const n = new THREE.Vector3(Math.sin(a), Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b))
+    const nn = new THREE.Vector3(n.x / 10.45, n.y / 10.45, n.z / 13.75).normalize()
+    m.position.set(n.x * 10.45, 1.4 + n.y * 10.45, n.z * 13.75).addScaledVector(nn, k)
+    m.quaternion.setFromUnitVectors(up, nn)
+    return noOutline(m)
+  }
+  for (const a of [-0.62, 0, 0.62]) for (const b of [-0.85, -0.28, 0.28, 0.85]) g.add(onShell(ball(1, shade(inner, -0.3), {}, [1.15, 0.3, 2.9]), a, b, -0.05))
+  for (const a of [-0.31, 0.31]) {
+    const pts = Array.from({ length: 9 }, (_, i) => onShell(new THREE.Mesh(), a, -1.2 + i * 0.3, -0.12).position.toArray() as V3)
+    g.add(noOutline(taperPath(pts, 0.42, 0.42, stripe)))
   }
   g.add(P(rbox(12, 0.5, 3.5, shellC, {}, 0.2), 0, 5, 13.2, 0.3))
   for (const s of [-1, 1]) g.add(taperRod3([s * 8, 1.2, 3], [s * 3, 0.4, 8], 0.4, 0.4, DARK, 6))
@@ -555,12 +569,15 @@ export function shogi(p: string[]) {
   const cw = 31 / 9
   const ch = 34 / 9
   const at = (col: number, row: number): V2 => [-15.5 + cw * (col + 0.5), -17 + ch * (row + 0.5)]
+  // 棋子和盘面同是黄杨木色时换成深一档的木色，不然混在一起看不清
+  const lum = (c: string) => new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }).l
+  const chip5 = Math.abs(lum(piece) - lum(board)) < 0.2 ? '#b57c43' : piece
   const put = (col: number, row: number, mine: boolean, big = false) => {
     const [x, z] = at(col, row)
     const r = big ? 1.65 : 1.45
-    const m = cyl(r * 0.8, r, 0.8, piece, { x, y: 3.3, z, ry: mine ? PI : 0 }, 5)
+    const m = cyl(r * 0.8, r, 0.8, chip5, { x, y: 3.3, z, ry: mine ? PI : 0 }, 5)
     m.scale.set(0.85, 1, 1)
-    g.add(m, pieceFoot(piece, x, 3.3, z))
+    g.add(m, pieceFoot(chip5, x, 3.3, z))
     g.add(noOutline(rbox(0.8, 0.1, 1.1, ink, { x, y: 4.12, z }, 0.05)))
   }
   const back = [0, 1, 2, 3, 4, 5, 6, 7, 8]
@@ -1089,26 +1106,40 @@ export function starChart(p: string[]) {
       c.stroke()
     }
     c.fillStyle = star
-    const pts: V2[] = []
     for (let k = 0; k < 160; k++) {
       const x = r() * W
       const y = r() * H
-      const s = r() < 0.12 ? 2.2 : r() < 0.4 ? 1.3 : 0.8
+      const s = r() < 0.4 ? 1.2 : 0.7
       c.beginPath()
       c.arc(x, y, s * W * 0.002, 0, PI * 2)
       c.fill()
-      if (s > 2) pts.push([x, y])
     }
-    c.strokeStyle = star
-    c.globalAlpha = 0.6
-    for (let k = 0; k + 2 < pts.length; k += 3) {
-      c.beginPath()
-      c.moveTo(pts[k][0], pts[k][1])
-      c.lineTo(pts[k + 1][0], pts[k + 1][1])
-      c.lineTo(pts[k + 2][0], pts[k + 2][1])
-      c.stroke()
+    // 星座：北斗、仙后、猎户、天鹅、狮子（示意连线；以前把随机亮星三个一组乱连，看着像划痕）
+    const signs: { x: number; y: number; k: number; stars: V2[]; links: V2[] }[] = [
+      { x: 0.1, y: 0.12, k: 0.26, stars: [[0, 0.1], [0.28, 0], [0.5, 0.12], [0.7, 0.28], [0.74, 0.56], [1.08, 0.62], [1.12, 0.3]], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
+      { x: 0.46, y: 0.1, k: 0.2, stars: [[0, 0], [0.25, 0.42], [0.5, 0.12], [0.75, 0.5], [1, 0.05]], links: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+      { x: 0.68, y: 0.44, k: 0.34, stars: [[0.1, 0], [0.6, 0.08], [0.28, 0.45], [0.36, 0.5], [0.44, 0.55], [0.05, 0.95], [0.62, 1]], links: [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [5, 6]] },
+      { x: 0.4, y: 0.42, k: 0.26, stars: [[0.5, 0], [0.5, 0.35], [0.5, 1], [0.05, 0.2], [0.95, 0.5]], links: [[0, 1], [1, 2], [3, 1], [1, 4]] },
+      { x: 0.1, y: 0.6, k: 0.24, stars: [[0, 0.7], [0.9, 0.75], [1, 0.4], [0.72, 0.25], [0.8, 0], [1.02, 0.02]], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [3, 0]] },
+    ]
+    for (const q of signs) {
+      const at = ([x, y]: V2): V2 => [W * q.x + x * H * q.k * 1.1, H * q.y + y * H * q.k]
+      c.strokeStyle = star
+      c.lineWidth = Math.max(1, W * 0.0022)
+      c.globalAlpha = 0.65
+      for (const [i, j] of q.links) {
+        c.beginPath()
+        c.moveTo(...at(q.stars[i]))
+        c.lineTo(...at(q.stars[j]))
+        c.stroke()
+      }
+      c.globalAlpha = 1
+      for (const s of q.stars) {
+        c.beginPath()
+        c.arc(...at(s), W * 0.0055, 0, PI * 2)
+        c.fill()
+      }
     }
-    c.globalAlpha = 1
     c.fillStyle = shade(star, -0.1)
     c.beginPath()
     c.arc(W * 0.82, H * 0.2, H * 0.06, 0, PI * 2)
@@ -1274,7 +1305,7 @@ export function trophyCup(p: string[]) {
   g.add(noOutline(rbox(6, 1.6, 0.2, plate, { y: 0.8, z: 5.05 }, 0.05)))
   g.add(cyl(1, 2.4, 3, metal, { y: 6 }, 16), ball(1.6, metal, { y: 10 }), cyl(0.8, 1.2, 3, metal, { y: 11 }, 12))
   g.add(cup(6.5, 2.4, 10, 0.4, metal, { y: 13.5 }))
-  for (const s of [-1, 1]) g.add(torus(3, 0.5, metal, { x: s * 6.2, y: 19, rz: -s * PI / 2 }, PI))
+  for (const s of [-1, 1]) g.add(torus(2.8, 0.5, metal, { x: s * 4.7, y: 19.4, rz: -s * (PI / 2 + 0.36) }, PI))
   return g
 }
 
