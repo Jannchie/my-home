@@ -150,14 +150,17 @@ export function wallThicknessAt(plan: Pick<Plan, 'rooms' | 'wall' | 'wallOuter'>
  */
 export function wallHalf(plan: Pick<Plan, 'rooms' | 'wall' | 'wallOuter'>, room: Room, e: EdgeInfo): (t0: number, t1: number) => number {
   if (!isIndoor(room)) return () => plan.wallOuter / 2
-  const inner = plan.rooms
+  // 隔墙的区间接起来；接着外墙的那一头，外墙的端头还会多伸出来半个墙厚
+  const inner: [number, number][] = []
+  for (const [lo, hi] of plan.rooms
     .filter((r) => r !== room && isIndoor(r) && r.floor === room.floor)
     .flatMap((r) => sharedIntervals(e, r))
-    .sort((a, b) => a[0] - b[0])
-  return (t0, t1) => {
-    // 从 t0 往后把隔墙的区间接起来，接不到 t1 就是有一截外墙
-    let at = Math.max(0, t0)
-    for (const [lo, hi] of inner) if (lo <= at + 1 && hi > at) at = hi
-    return at >= Math.min(e.length, t1) - 1 ? plan.wall / 2 : plan.wallOuter / 2
+    .sort((a, b) => a[0] - b[0])) {
+    const last = inner[inner.length - 1]
+    if (last && lo <= last[1] + 1) last[1] = Math.max(last[1], hi)
+    else inner.push([lo, hi])
   }
+  const cap = plan.wallOuter / 2
+  const thin = inner.map(([lo, hi]) => [lo > 1 ? lo + cap : -Infinity, hi < e.length - 1 ? hi - cap : Infinity] as const)
+  return (t0, t1) => (thin.some(([lo, hi]) => t0 >= lo && t1 <= hi) ? plan.wall / 2 : cap)
 }

@@ -36,7 +36,7 @@ import { ASSET_MAP, type AssetMeta } from './three/assetIndex'
 import { hasTag } from './three/tags'
 import { boxInsideWalls, clearanceZones, doorSwings, innerRoom, isSashWindow } from './place'
 import { showerBox, showerId, showerSpot } from './bathroom'
-import { swingPose } from './doorMotion'
+import { doorSegments, swingPose } from './doorMotion'
 import { balconyBlocks, deviceBlocks } from './deviceBlocks'
 import { furnitureBox } from './snap'
 import { toWorld } from './surface'
@@ -481,8 +481,13 @@ export class Occupancy {
    */
   get openLeaves() {
     return (this.leafCache ??= this.plan.openings.flatMap((o) => {
-      const g = o.kind === 'door' ? openingGeom(this.plan.rooms, o) : null
+      const g = o.kind === 'door' || o.kind === 'folding' ? openingGeom(this.plan.rooms, o) : null
       if (!g) return []
+      // 折れ戸折到底时几扇叠在铰链一侧，叠起来的厚度比门洞多出两三公分
+      if (o.kind === 'folding') {
+        const segs = doorSegments({ o, center: g.center, dir: g.e.dir, out: g.e.out, width: o.width, wall: this.plan.wall }, 1)
+        return segs.map((s): [Box, number, number] => [grow(bbox(s), 3), 0, 200])
+      }
       const s = swingPose({ o, center: g.center, dir: g.e.dir, out: g.e.out, width: o.width, wall: this.plan.wall }, 1)
       const end = add(s.origin, mul(s.d, s.leaf))
       const b = bbox([s.origin, end])
@@ -492,6 +497,20 @@ export class Occupancy {
         [{ x0: b.x0 - 3, y0: b.y0 - 3, x1: b.x1 + 3, y1: b.y1 + 3 }, 0, 200],
         [{ x0: h.x0 - side.x, y0: h.y0 - side.y, x1: h.x1 + side.x, y1: h.y1 + side.y }, 60, 140],
       ] as [Box, number, number][]
+    }))
+  }
+
+  private frameCache: [Box, number, number][] | null = null
+  /** 高窗、腰窗的窗框：比墙面凸出 1（windows.ts 的 casing），高过窗台的东西紧贴着墙会咬进去；落地窗另有留空区，不算 */
+  get windowFrames() {
+    return (this.frameCache ??= this.plan.openings.flatMap((o): [Box, number, number][] => {
+      const g = o.kind === 'window' ? openingGeom(this.plan.rooms, o) : null
+      const owner = g && this.plan.rooms.find((r) => r.id === o.roomId)
+      if (!g || !owner || isSashWindow(this.plan, owner, g.e, g.center, o)) return []
+      const k = wallThicknessAt(this.plan, g.center, g.e.out, owner) / 2 + 1
+      const half = mul(g.e.dir, o.width / 2)
+      const span = windowSpan(owner, false, o.sill)
+      return [[bbox([add(add(g.center, half), mul(g.e.out, k)), add(add(g.center, mul(half, -1)), mul(g.e.out, -k))]), span.y0, span.y1]]
     }))
   }
 

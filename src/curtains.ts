@@ -31,7 +31,7 @@ export function fixtureSpans(fx: Fixture): [Box, number, number][] {
       const out = [part(-w / 2, w / 2, -d / 2, -d / 2 + 46, 0, 92), part(-w / 2, w / 2, d / 2 - 65, d / 2, 0, 110)]
       if (fx.island) {
         out.push(hood)
-        if (w - 84 > 30) out.push(part(-w / 2, w / 2 - 84, -d / 2, -d / 2 + 34, 119, 181))
+        if (w - 84 > 30) out.push(part(-w / 2, w / 2 - 84, -d / 2, -d / 2 + 35.5, 150, 212))
       }
       return out
     }
@@ -42,10 +42,13 @@ export function fixtureSpans(fx: Fixture): [Box, number, number][] {
       // 掀起的盖子靠在水箱前面，比水箱盖高
       return [part(-w / 2 - 3, w / 2 + 3, -d / 2, d / 2, 0, 78), part(-w / 2, w / 2, -d / 2 + 20, -d / 2 + 32, 78, 95)]
     case 'basin': {
-      // 台面 + 后沿中间的龙头（位置同 basinModel）
+      // 台面（四周出挑 1，柜门再凸 0.4）+ 后沿中间的龙头 + 后角的牙刷杯（位置同 basinModel）
       const tap = 3 - Math.min(w * 0.3, d * 0.34) - 3.5
-      return [...full(90), part(-6, 6, tap - 4, tap + 16, 90, 108)]
+      return [part(-w / 2 - 1, w / 2 + 1, -d / 2 - 1, d / 2 + 1.4, 0, 90), part(-6, 6, tap - 4, tap + 16, 90, 108), part(w / 2 - 14, w / 2 - 4, -d / 2 + 4, -d / 2 + 12, 90, 98)]
     }
+    // 嵌墙的收纳位：洞口两侧和上沿凸出墙面的包边（storageSpotModel），墙上挂的东西不压上去；壁龛里面留给柜子，不算
+    case 'builtin':
+      return fx.recessed ? [part(-w / 2 - 3, -w / 2, d / 2 - 1, d / 2 + 1, 0, 233), part(w / 2, w / 2 + 3, d / 2 - 1, d / 2 + 1, 0, 233), part(-w / 2 - 3, w / 2 + 3, d / 2 - 1, d / 2 + 1, 230, 233)] : []
     case 'outdoor':
       return full(60)
     case 'ps':

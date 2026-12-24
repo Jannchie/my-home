@@ -457,6 +457,8 @@ function putOn(c: DeskCtx, parent: Furniture, asset: string, lx: number, lz: num
   if (!c.d.canPlace(asset, f.x, f.y, f.rot, z, { parent: parent.id, surfaceTol: 1.8, ignore })) return null
   // 占地挨着的（容差里那 1.8）按模型看：真碰上就换地方
   if (c.d.out.some((o) => c.d.parentOf.get(o.id) === parent.id && !ignore?.has(o.id) && boxOverlaps(furnitureBox(o.asset, o.x, o.y, o.rot), furnitureBox(asset, f.x, f.y, f.rot)) && modelsMeet(f, o, 0.4))) return null
+  // 桌面上方带书架的（梯形书桌、带搁架的书桌）：高的显示器会顶到层板、斜梁
+  if (pd.h > pd.surface + 20 && modelsMeet(f, parent, 0.8)) return null
   c.d.out.push(f)
   c.d.flat.add(f.id)
   c.d.parentOf.set(f.id, parent.id)
@@ -544,7 +546,7 @@ function floorTower(c: DeskCtx, s: Seat, asset: string, side: number, outside = 
   if (outside && openingsOn(s.room, c.plan).some((o) => o.o.kind !== 'window' && dist(o.center, p) < o.o.width / 2 + tw.w / 2 + 50)) return null
   const f: Furniture = { id: uid('u'), asset, x: round1(p.x), y: round1(p.y), rot: s.desk.rot, color: c.d.colorFor(tw) }
   // 桌子的抽屉柜、侧板、桌腿，还有塞在桌下的椅子（椅脚、扶手）：按真实模型再查一遍
-  if (modelsMeet(f, s.desk) || c.d.out.some((o) => isSeat(o) && !o.z && dist(o, p) < 120 && modelsMeet(f, o))) return null
+  if (modelsMeet(f, s.desk, 0.6) || c.d.out.some((o) => isSeat(o) && !o.z && dist(o, p) < 120 && modelsMeet(f, o))) return null
   c.d.out.push(f)
   return f
 }

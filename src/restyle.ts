@@ -16,6 +16,7 @@ import { isMultiFloor } from './floors'
 import { roomAt } from './roomAt'
 import { propsOn } from './surface'
 import { sameShapeSlot } from './decorate'
+import { hasTag } from './three/tags'
 
 /** 上面摆着东西时台面高度最多差多少（cm） */
 const TOL_SURFACE = 3
@@ -24,11 +25,12 @@ const rel = (a: number, b: number) => Math.abs(a - b) / Math.max(1, b)
 
 /**
  * 造型适合 style 的替代款：换款规则和一键布置共用（decorate.ts sameShapeSlot：同类、尺寸相近、床分单双人、儿童款只换儿童款……）；
- * held = 上面摆着东西：还要台面高度差不多、占地不缩小（东西不会悬空或掉出去）
+ * patio = 在阳台、露台上：坐具桌子只换户外款；held = 上面摆着东西：还要台面高度差不多、占地不缩小（东西不会悬空或掉出去）
  */
-function alternatives(def: AssetMeta, style: StyleTag, held: boolean) {
+function alternatives(def: AssetMeta, style: StyleTag, held: boolean, patio: boolean) {
   return ASSETS.filter((b) => {
     if (!b.styles?.includes(style) || !sameShapeSlot(def, b)) return false
+    if (patio && hasTag(def, 'seat', 'table') && b.category !== 'outdoor') return false
     if (held) {
       if (b.surface === undefined || def.surface === undefined || Math.abs(b.surface - def.surface) > TOL_SURFACE) return false
       if (b.w < def.w * 0.95 || b.d < def.d * 0.95) return false
@@ -51,7 +53,7 @@ export function restyleFurniture(plan: Plan, styleOf: (f: Furniture) => StyleTag
     if (!style || !def || def.fixture) continue
     let target = def
     if (!def.styles?.includes(style)) {
-      const alts = alternatives(def, style, propsOn(plan, f).length > 0)
+      const alts = alternatives(def, style, propsOn(plan, f).length > 0, roomAt(plan, f)?.kind === 'balcony')
       if (alts.length) {
         // 尺寸最接近的前三款里随机挑一款
         const score = (b: AssetMeta) => rel(b.w, def.w) + rel(b.d, def.d) + 0.5 * rel(b.h, def.h)

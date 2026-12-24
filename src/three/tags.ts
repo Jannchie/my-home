@@ -294,6 +294,9 @@ export const PLACEMENT_TAGS = [
   'spot-dining', // 餐厅、LDK（咖啡柜、酒水柜）
   'spot-entry', // 玄关（挂衣墙板、收件柜、烘鞋机）
   'spot-laundry', // 洗面所（家政水槽柜、分类洗衣车、烫衣板柜）
+  'spot-tub', // 横跨浴缸摆（浴缸置物架）
+  'spot-shower', // 淋浴旁（折叠淋浴凳、浴室木地台）
+  'spot-basin', // 洗面台旁（吹风机架、滚筒毛巾架、泡脚桶）
   'spot-utility', // 收纳间、宽走廊（清洁工具柜、药品柜）
   'spot-patio', // 大阳台、露台、庭院（秋千椅、户外躺床、种植架）
   'spot-living', // 客厅（单椅、错格书架、宠物家具）

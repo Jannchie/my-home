@@ -399,6 +399,20 @@ export function canOpen(c: StowCtx, cab: Furniture) {
     const n = Math.max(1, Math.ceil((hi - lo) / 4))
     return Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n)
   }
+  // 薄的东西（墙上的吸音棉、画）会从取样点之间漏过去：伸出柜体的四条（左右前后）整块和它们比一遍
+  if (cab.rot % 90 === 0) {
+    const strips = [
+      [open.min.x, closed.min.x - 0.5, open.min.z, open.max.z],
+      [closed.max.x + 0.5, open.max.x, open.min.z, open.max.z],
+      [open.min.x, open.max.x, closed.max.z + 0.5, open.max.z],
+      [open.min.x, open.max.x, open.min.z, closed.min.z - 0.5],
+    ].filter(([x0, x1, z0, z1]) => x1 > x0 && z1 > z0)
+    for (const [x0, x1, z0, z1] of strips) {
+      const [p, q] = [toWorld(cab, x0, z0), toWorld(cab, x1, z1)]
+      const s = { x0: Math.min(p.x, q.x), y0: Math.min(p.y, q.y), x1: Math.max(p.x, q.x), y1: Math.max(p.y, q.y) }
+      if (others.some((b) => Math.min(b.x1 - 1, s.x1) > Math.max(b.x0 + 1, s.x0) && Math.min(b.y1 - 1, s.y1) > Math.max(b.y0 + 1, s.y0))) return false
+    }
+  }
   for (const x of steps(open.min.x, open.max.x))
     for (const z of steps(open.min.z, open.max.z)) {
       if (x > closed.min.x - 0.5 && x < closed.max.x + 0.5 && z > closed.min.z - 0.5 && z < closed.max.z + 0.5) continue

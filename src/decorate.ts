@@ -30,7 +30,7 @@ import { artKindOf, parseArt, pickArt } from './three/artwork'
 import { paletteStyle } from './three/catalog'
 import { pickStyleColor } from './three/stylePalettes'
 import { fitsOnFixture, fitsOnSurface, fixtureTop, levels as levelsOf, toLocal, toWorld } from './surface'
-import { tubTopPose } from './tubTop'
+import { isRimTub, tubTopPose } from './tubTop'
 import { COMPETITIVE, INTEREST_TIERS, JOBS, interestFloor, interestProps, interestStickers, interestWall, jobDeskProps, levelOf, topLevel, type Household, type InterestId, type Member, type Tier } from './household'
 import { furnitureBox } from './snap'
 import { floorOf } from './floors'
@@ -57,7 +57,7 @@ import { baseFloorId, floorViews, isMultiFloor, riseOf, stampFloor } from './flo
 import { stairFootprint, stairToWorld, stairUnderZone, stairWalk, withStairKeepout } from './stairs'
 import { NavGrid } from './nav'
 import { arrange, bedSides, pickWidth, twinCenters, type Pick, type Slot } from './arrange'
-import { HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, boxesOverlap, footprint, solidFixture, type PlaceOpts, type ZoneKind } from './occupancy'
+import { HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, bodyOf, boxesOverlap, footprint, solidFixture, type Body, type PlaceOpts, type ZoneKind } from './occupancy'
 import { seatOnBeams } from './beamMount'
 import { modelsMeet } from './three/meshclip'
 import { dentDepth } from './three/bedding'
@@ -84,6 +84,10 @@ const UNDER_STAIR = /^(st-drawer-3|st-baskets|int-cartons-[23]|sb-drawer-cab-[34
 
 /** 咬到旁边 1cm 时试着挪开的距离，从近到远（0 在最前：本来就不咬的不动） */
 const NUDGES = [-2, -1, 0, 1, 2].flatMap((x) => [-2, -1, 0, 1, 2].map((y) => [x, y] as const)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
+/** 收尾时按模型查出穿插，往旁边挪的距离，从近到远 */
+const SHIFTS = [-4, -3, -2, -1, 0, 1, 2, 3, 4].flatMap((x) => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((y) => [x, y] as const)).filter(([x, y]) => x || y).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
+/** 椅子从桌边往后拉开的距离 */
+const PULLS = [5, 7, 9, 11, 13, 15]
 
 type Rand = () => number
 
@@ -122,7 +126,7 @@ function findBySel(sel: Sel) {
   return hit
 }
 /** 全部可摆的素材（不含设备、成套部件） */
-const ALL = () => findBySel([/^/]).filter((d) => !hasTag(d, 'set-piece'))
+const ALL = () => ASSETS.filter((d) => !d.fixture && !hasTag(d, 'set-piece'))
 
 class Decorator {
   out: Furniture[] = []
@@ -346,6 +350,82 @@ class Decorator {
     for (const room of this.plan.rooms) if (room.kind === 'entrance') this.entryClear(room, 0, null)
     // 重摆过的书架、展示柜里的东西跟着拿掉了：开放格子再补一遍
     if (this.relocated > before) this.fillCompartments()
+  }
+
+  /**
+   * 收尾：按真实模型再查一遍互相穿插（包围盒层面各处都有 1–2cm 容差，几处容差叠起来、把手和裙边再凸一点，就真的咬进去了）。
+   * 只看包围盒在三个方向上都交叠超过 1 的，支撑链上的、同一台面上的摆件、挂件、地毯不看。
+   * 后摆的那件连同上面的东西往旁边挪 1–4cm；挪不开的换个位置重摆。
+   */
+  private untangle() {
+    const bodies = () => this.occ.bodies().filter((b) => b.layer !== 'hang' && !b.def.stick && !(b.layer === 'flat' && hasTag(b.def, 'rug', 'bath-mat')))
+    const rootOf = (f: Furniture) => [...this.occ.chainOf(f.id)].pop()!
+    const meets = (a: Body, b: Body) => {
+      const deep = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0) > 0.6
+      if (a === b || !deep(a.box.x0, a.box.x1, b.box.x0, b.box.x1) || !deep(a.box.y0, a.box.y1, b.box.y0, b.box.y1) || !deep(a.lo, a.hi, b.lo, b.hi)) return false
+      return rootOf(a.f) !== rootOf(b.f) && modelsMeet(a.f, b.f, 0.8)
+    }
+    // 固定不动的：设备、开到底的门扇（盒子四周各放宽了 3，收回 1）、窗框
+    const solid: [Box, number, number][] = [
+      ...this.occ.fixtureBlocks.map(([x, lo, hi]): [Box, number, number] => [x, lo, hi]),
+      ...this.occ.openLeaves.map(([x, lo, hi]): [Box, number, number] => [{ x0: x.x0 + 1, y0: x.y0 + 1, x1: x.x1 - 1, y1: x.y1 - 1 }, lo, hi]),
+      ...this.occ.windowFrames,
+    ]
+    const intoFixture = (b: Body) => b.layer === 'floor' && solid.some(([x, lo, hi]) => Math.min(b.box.x1, x.x1) - Math.max(b.box.x0, x.x0) > 0.6 && Math.min(b.box.y1, x.y1) - Math.max(b.box.y0, x.y0) > 0.6 && Math.min(b.hi, hi) - Math.max(b.lo, lo) > 0.6)
+    const clear = (fs: Furniture[]) => {
+      const all = bodies()
+      return fs.every((f) => {
+        const b = all.find((x) => x.f === f)
+        return !b || (!intoFixture(b) && !all.some((o) => meets(b, o)))
+      })
+    }
+    const all = bodies()
+    // 立着的东西边上咬进设备（橱柜、洗面台…）、开着的门扇、窗框一两厘米的，也挪开；餐桌那一套里的椅子单独挪一点不要紧
+    const offSolid = (bs: Body[]) => {
+      for (const b of bs) if ((!this.fixed.has(b.f.id) || hasTag(b.def, 'seat', 'dining-seat')) && intoFixture(b)) this.nudge(b.f, clear)
+    }
+    offSolid(all)
+    for (let i = 0; i < all.length; i++)
+      for (let j = 0; j < i; j++) {
+        // 前面可能挪过、拿掉过：按现在的位置重新取
+        const [a, b] = [bodyOf(all[i].f)!, bodyOf(all[j].f)!]
+        if (!meets(a, b) || !this.out.includes(a.f) || !this.out.includes(b.f)) continue
+        // 动的是支撑链最底下那件：后摆的、不固定的先
+        const roots = [a, b].map((x) => this.out.find((f) => f.id === rootOf(x.f))).filter((f): f is Furniture => !!f)
+        const order = [...roots].sort((x, y) => Number(this.fixed.has(x.id)) - Number(this.fixed.has(y.id)))
+        if (order.some((v) => this.nudge(v, clear))) continue
+        // 椅子扶手、靠背顶在桌沿上：往后再拉开一些，不为这个把整套桌椅重摆
+        const seat = [a, b].find((x) => hasTag(x.def, 'seat', 'dining-seat') && order.includes(x.f))
+        if (seat && this.nudge(seat.f, clear, PULLS.map((k) => mul(frontDir(seat.f.rot), -k)).map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]))) continue
+        const v = order.find((f) => !this.fixed.has(f.id) && this.recipes.has(f.id))
+        if (v) this.relocate(v.id, (g) => !this.occ.audit(g, this.fixed).length && clear([g]))
+      }
+    // 重摆会带着一整套（餐桌椅）换位置：再看一遍
+    offSolid(bodies())
+  }
+
+  /** 一件东西连同上面的东西整个挪一点（1–4cm，壁挂的只沿墙挪），挪到不违规、ok 的地方；都不行就留在原处，返回 false */
+  private nudge(v: Furniture, ok: (tree: Furniture[]) => boolean, shifts: readonly (readonly [number, number])[] = SHIFTS): boolean {
+    const tree = this.out.filter((o) => o === v || this.occ.chainOf(o.id).has(v.id))
+    const room = this.plan.rooms.find((r) => pointInPolygon(v, r.points))
+    const def = ASSET_MAP.get(v.asset)
+    if (!room || !def) return false
+    const from = tree.map((o) => ({ x: o.x, y: o.y }))
+    const move = (dx: number, dy: number) => tree.forEach((o, i) => ((o.x = Math.round((from[i].x + dx) * 10) / 10), (o.y = Math.round((from[i].y + dy) * 10) / 10)))
+    const side = toWorld({ x: 0, y: 0, rot: v.rot }, 1, 0)
+    const ignore = new Set(tree.map((o) => o.id))
+    const before = this.occ.audit(v, this.fixed).length
+    // 不挪进门扇扫过的范围（原来就占着的不管）
+    const own = footprint(v.asset, v.x, v.y, v.rot)
+    const swings = this.occ.zoneBoxes(room, [SWING_ZONES]).filter((b) => !boxesOverlap(b, own))
+    for (const [dx, dy] of shifts) {
+      if (def.mount !== undefined && Math.abs(dx * side.y - dy * side.x) > 0.1) continue
+      move(dx, dy)
+      const fp = footprint(v.asset, v.x, v.y, v.rot)
+      if (this.inside(fp, room) && !swings.some((b) => boxesOverlap(b, fp)) && this.occ.fits(v.asset, v.x, v.y, v.rot, v.z, { ignore }) && this.occ.audit(v, this.fixed).length <= before && ok(tree)) return true
+    }
+    move(0, 0)
+    return false
   }
 
   /**
@@ -718,7 +798,7 @@ class Decorator {
   }
 
   private wallOnce(room: Room, asset: string, opts: Partial<PlaceSpec> = {}) {
-    asset = this.vary(asset)
+    asset = this.vary(asset, room)
     const def = ASSET_MAP.get(asset)!
     const spec: PlaceSpec = { kind: 'ps', lengths: [def.w], depth: def.d, front: 0, sash: true, guardFront: true, ...opts }
     // 跳舞毯这类低矮的东西不压在地毯上：底板比毯面还低，会被毯子淹掉
@@ -930,7 +1010,7 @@ class Decorator {
   }
 
   private freePushOnce(room: Room, asset: string, rot: number, target: Vec, margin = 0, flat = false) {
-    asset = this.vary(asset)
+    asset = this.vary(asset, room)
     if (!this.allow(asset, target)) return null
     // 薄垫子不压地毯边，也不陷在毯面里
     const p = this.free(room, asset, rot, target, margin, flat ? this.rugBoxes() : [])
@@ -1011,11 +1091,13 @@ class Decorator {
    * 换款：经常出现的东西每次都挑同一细分类型（type）里的不同造型，优先当前房间的风格。
    * 只在尺寸几乎一样的款之间换，所以按尺寸挑好的规格（单人床 / 双人床、110 / 140 书桌）不会被换掉。
    */
-  vary(asset: string) {
+  vary(asset: string, room?: Room) {
     const def = ASSET_MAP.get(asset)
     if (!def?.type) return asset
+    // 阳台、露台上的坐具桌子只在户外款里换：屋里的布艺单椅不搬出去
+    const patio = room?.kind === 'balcony' && hasTag(def, 'seat', 'table')
     if (LAMP_TYPES[def.type]) return this.lampPick(def.type)
-    const own = this.ownShape(def)
+    const own = this.ownShape(def, patio)
     if (own) return own
     // 同一细分类型里「同一尺寸、不同造型」的各款（宽深差在 10% 以内；尺寸规格不同的——床、书桌、餐桌的大小——不算）
     let sib = siblings.get(asset)
@@ -1028,6 +1110,7 @@ class Decorator {
     }
     // 只在常换款的细分类型上换（见 VARY_TYPES / ALWAYS_VARY）
     if (sib.length < 2 || !(ALWAYS_VARY.has(def.type) || (VARY_TYPES.has(def.type) && def.sizeLabel === '标准'))) return asset
+    if (patio) sib = sib.filter((a) => a.id === asset || a.category === 'outdoor')
     const styled = sib.filter((a) => a.styles?.includes(this.style))
     return this.pick(styled.length && this.rand() < 0.75 ? styled : sib).id
   }
@@ -1035,11 +1118,11 @@ class Decorator {
   /**
    * 风格专属造型（见 SHAPE_STYLES）：默认款（sofa2、bed-double、dining-table、tv-board、wardrobe、desk…）在当前风格下没有原生配色、
    * 只能套派生配色时，八成换成同一细分类型、尺寸相当、带这个风格原生配色的落地家具。
-   * 床按宽度分档（单人 / 双人不混），其余宽、深各差 25% 以内；高度不超过默认款的 1.6 倍 + 10（架子床、华盖床这类不换进来）。
+   * 床按宽度分档（单人 / 双人不混），其余宽、深各差 25% 以内；高度在默认款的 0.7 倍到 1.6 倍 + 10 之间（架子床、华盖床这类不换进来）。
    * 复古、工业、日式（HALF_SHAPE_STYLES）的默认款本来就有原生配色，四成换成这个风格的代表造型（见 signature），占地不比默认款大出两成。
    * 只有换款候选不为空时才消耗随机数，别的风格的布置结果不受影响。
    */
-  private ownShape(def: AssetMeta): string | null {
+  private ownShape(def: AssetMeta, patio = false): string | null {
     const st = this.style
     // 牌桌 / 棋桌按用途点名摆（自动麻将桌的牌做在模型里，手积麻将桌、折叠麻将桌另摆牌）：不和别的桌子互换造型
     const half = HALF_SHAPE_STYLES.has(st)
@@ -1052,6 +1135,7 @@ class Decorator {
       pool = pool.flatMap((a) => (signature(a, st) ? [a, a, a] : [a]))
       shapePools.set(key, pool)
     }
+    if (patio) pool = pool.filter((a) => a.category === 'outdoor')
     if (!pool.length || this.rand() >= (half ? 0.4 : 0.8)) return null
     return this.pick(pool).id
   }
@@ -1687,6 +1771,38 @@ class Decorator {
     }
   }
 
+  /**
+   * 卫浴的固定位置：spot-tub 横跨浴缸（置物架），spot-shower 淋浴旁（折叠凳挂墙、木地台铺在浴缸前），spot-basin 洗面台旁（墙上的吹风机架、滚筒毛巾架，地上的泡脚桶）。
+   * 各自小概率、每间每处最多一件；放不下就不放
+   */
+  private bathSpots(room: Room) {
+    const fixtures = this.plan.fixtures.filter((f) => pointInPolygon(f, room.points))
+    const elder = this.household?.members.some((m) => m.role === 'elder' || m.age >= 60) ?? false
+    const pickOf = (tag: Tag, ok: (a: AssetMeta) => boolean) => {
+      const cand = this.find(tag, ok)
+      return cand.length ? this.styledPick(cand).id : null
+    }
+    const mounted = (a: AssetMeta) => !!a.mount
+    const standing = (a: AssetMeta) => !a.mount && !a.prop
+    const shower = showerBoxes(this.plan, room)
+    for (const tub of fixtures.filter((f) => f.kind === 'bathtub')) {
+      // 盖着盖子、已经放了东西的浴缸不再架东西
+      const tray = isRimTub(tub) && this.rand() < 0.3 && !this.out.some((o) => this.parentOf.get(o.id) === tub.id) ? pickOf('spot-tub', (a) => !!a.prop) : null
+      if (tray) this.onTub(tub, tray, 0, 90)
+      const s = showerSpot(this.plan, tub)
+      const seat = s && this.rand() < (elder ? 0.4 : 0.12) ? pickOf('spot-shower', mounted) : null
+      if (s && seat) this.mountAvoiding(room, seat, shower, s.p, 180)
+      const deck = this.rand() < 0.2 ? pickOf('spot-shower', standing) : null
+      if (deck) this.freePush(room, deck, tub.rot, toWorld(tub, 0, fixtureDepth(tub) / 2 + ASSET_MAP.get(deck)!.d / 2 + 2))
+    }
+    for (const basin of fixtures.filter((f) => f.kind === 'basin')) {
+      const rack = this.rand() < 0.18 ? pickOf('spot-basin', mounted) : null
+      if (rack) this.mountAvoiding(room, rack, shower, basin, basin.w / 2 + 110)
+      const tub = this.rand() < (elder ? 0.25 : 0.06) ? pickOf('spot-basin', standing) : null
+      if (tub) this.freePush(room, tub, basin.rot, toWorld(basin, basin.w / 2 + ASSET_MAP.get(tub)!.w / 2 + 3, 0))
+    }
+  }
+
   /** 卫浴、洗衣：设备台面上的日用品 + 墙上的卷纸架、毛巾杆等 */
   wetDress(room: Room) {
     const fixtures = this.plan.fixtures.filter((f) => pointInPolygon(f, room.points))
@@ -1742,6 +1858,7 @@ class Decorator {
       this.bathExtras(room)
       this.bathMat(room)
       if (this.rand() < 0.75) this.towelHookByBath(room)
+      this.bathSpots(room)
     } else if (room.kind === 'wash') {
       mountOne('towel-bar')
       // 体重秤：洗面所必备，靠墙放地上（同系列里挑一款；有婴儿时偶尔多一台婴儿秤）
@@ -1762,6 +1879,7 @@ class Decorator {
       }
       if (this.household?.members.some((m) => m.age < 2) && this.rand() < 0.5) this.wall(room, 'scale-baby', { front: 20 })
       floorOne('hamper')
+      this.bathSpots(room)
       this.scatter(room, this.find(['laundry-supply', 'towel'], (a) => !!a.prop && a.form !== 'hanging'), 3)
     }
   }
@@ -2474,6 +2592,7 @@ class Decorator {
         this.style = room ? this.styleFor(room) : base
         const picks = this.appliancesFor(fx)
         if (kind === 'fridge' && room) picks[0] = this.offIsland(fx, room, picks[0][0])
+        if (kind === 'washer' && room) this.offNeighbors(fx, room, picks)
         // 同一处的几台（洗衣机 + 烘干机）用同一套颜色
         const color = this.colorFor(ASSET_MAP.get(picks[0][0])!)
         for (const [id, lx] of picks) {
@@ -2500,6 +2619,23 @@ class Decorator {
       }
     }
     this.style = base
+  }
+
+  /** 洗衣机比位宽、旁边紧挨着马桶、洗面台时：整排沿墙让开几厘米，不咬进它们；让不开就照原样放。直接改 picks 里的偏移 */
+  private offNeighbors(fx: Fixture, room: Room, picks: [string, number][]) {
+    const others = this.plan.fixtures.filter((f) => f.id !== fx.id && pointInPolygon(f, room.points)).map((f) => fixtureBox(solidFixture(f)))
+    const boxAt = ([a, lx]: [string, number], k: number) => {
+      const p = poseOnSpot(fx, a, lx + k)
+      return footprint(a, p.x, p.y, p.rot)
+    }
+    const hit = (k: number) => picks.some((p) => others.some((o) => boxesOverlap(boxAt(p, k), o)))
+    if (!hit(0)) return
+    for (let k = 1; k <= 6; k++)
+      for (const s of [k, -k])
+        if (!hit(s) && picks.every((p) => this.inside(boxAt(p, s), room))) {
+          for (const p of picks) p[1] += s
+          return
+        }
   }
 
   /**
@@ -2660,15 +2796,21 @@ class Decorator {
       // 地毯铺在茶几位置；贴到墙边时往房间里挪，不让边缘压进墙里；门扇离地只有 1，扫过的地方也不铺
       const rug = this.vary(rugAsset)
       const mid = centroid(room.points)
-      const swings = this.occ.zoneBoxes(room, [SWING_ZONES])
-      for (let k = 0; k <= 100; k += 5) {
-        const t = Math.min(1, k / Math.max(1, dist(tableAt, mid)))
-        const p = add(tableAt, mul(add(mid, mul(tableAt, -1)), t))
-        const fp = footprint(rug, p.x, p.y, sofa.rot)
-        if (!this.inside(fp, room) || swings.some((b) => boxesOverlap(b, fp))) continue
-        this.push(rug, p.x, p.y, sofa.rot, true)
-        break
+      // 也不压到厨房、中岛的踢脚（毯子比踢脚的缝厚）和垂到地面的窗帘；原来那款铺不下就换小一号的
+      const swings = [...this.occ.zoneBoxes(room, [SWING_ZONES]), ...this.plan.fixtures.filter((f) => pointInPolygon(f, room.points)).map(fixtureBox), ...this.occ.curtains.filter(([, lo]) => lo < 3).map(([b]) => b)]
+      const size = (a: AssetMeta) => a.w * a.d
+      const rd = ASSET_MAP.get(rug)!
+      const smaller = this.find('rug', (a) => a.type === rd.type && a.h <= 3 && size(a) < size(rd) && Math.min(a.w, a.d) >= 80).sort((a, b) => size(b) - size(a))
+      const lay = (id: string) => {
+        for (let k = 0; k <= 100; k += 5) {
+          const t = Math.min(1, k / Math.max(1, dist(tableAt, mid)))
+          const p = add(tableAt, mul(add(mid, mul(tableAt, -1)), t))
+          const fp = footprint(id, Math.round(p.x), Math.round(p.y), sofa.rot)
+          if (this.inside(fp, room) && !swings.some((b) => boxesOverlap(b, fp))) return this.push(id, p.x, p.y, sofa.rot, true)
+        }
+        return null
       }
+      if (!lay(rug)) smaller.some((a) => lay(a.id))
       this.freePush(room, 'coffee-table', 0, tableAt, 10)
       if (this.rand() < 0.7) this.loungeSeat(room, tableAt, { x: fd.y, y: -fd.x })
       // 沙发旁的落地灯：贴着沙发扶手、靠墙（锚在沙发上），两侧都放不下才在附近靠墙找
@@ -3375,7 +3517,7 @@ class Decorator {
 
   /** 大门（外墙上的门）内侧居中铺一块门口脚垫：避开设备和立着的家具，放不下就不铺 */
   doormat(room: Room) {
-    const mats = this.find(/^lm-doormat-/)
+    const mats = this.find('rug', (a) => a.category === 'entrance')
     if (!mats.length) return null
     const def = this.styledPick(mats)
     for (const { o, e, center } of openingsOn(room, this.plan)) {
@@ -3900,7 +4042,7 @@ class Decorator {
     }
     // 落地挂衣杆（衣服多的人）：离墙挪出一点，侧挂的衣服不顶墙；衣服在 wearDress 里挂
     if (m2 >= 8 && grown.length && this.rand() < 0.25 * this.clutter) {
-      const rail = this.find(/^sf-garment-rail-\d+/).sort((a, b) => b.w - a.w).find((a) => this.wall(room, a.id, { front: 50 }))
+      const rail = this.find('garment-rail', (a) => a.category === 'storage').sort((a, b) => b.w - a.w).find((a) => this.wall(room, a.id, { front: 50 }))
       const f = rail && this.out[this.out.length - 1]
       if (f && f.asset === rail.id) {
         const p = add({ x: f.x, y: f.y }, mul(frontDir(f.rot), 6))
@@ -4502,6 +4644,7 @@ class Decorator {
     tidyDesks({ d: this, plan: this.plan, rand: this.rand, household: this.household })
     // 宠物区被挪走后，对着空地方的宠物摄像头拿掉
     for (const c of strayPetCams(this.out)) this.removeTree(c)
+    this.untangle()
     this.assignArt()
     this.tiltStuck()
     return this.out
@@ -4913,7 +5056,7 @@ const MIXED_TYPES = new Set<Tag>(['appliance', 'electronics', 'kitchenware', 'co
 /**
  * a 能不能顶替 def 的位置换个造型（一键布置按风格换款、家具「只换风格」共用）：同细分类型、同形态，都是落地大件
  * （不是摆件 / 壁挂 / 贴附物 / 设备），牌桌棋桌不参与，儿童款只和儿童款换；床按宽度分档（单人、双人不混），
- * 其余宽深差 25% 以内、不高出太多
+ * 其余宽深差 25% 以内、高度不差太多
  */
 export function sameShapeSlot(def: AssetMeta, a: AssetMeta) {
   if (a.id === def.id || a.type !== def.type || a.form !== def.form || !a.type || MIXED_TYPES.has(a.type)) return false
@@ -4921,7 +5064,8 @@ export function sameShapeSlot(def: AssetMeta, a: AssetMeta) {
   if (hasTag(a, 'for-kids') !== hasTag(def, 'for-kids')) return false
   const near = (x: number, y: number, k: number, c = 0) => Math.abs(x - y) <= y * k + c
   const size = def.type === 'bed' ? near(a.w, def.w, 0.06, 2) && near(a.d, def.d, 0.15, 5) : near(a.w, def.w, 0.25) && near(a.d, def.d, 0.25)
-  return size && a.h <= def.h * 1.6 + 10
+  // 高度也要相近：矮脚踏不顶替换鞋凳，高柜不顶替矮柜
+  return size && a.h >= def.h * 0.7 && a.h <= def.h * 1.6 + 10
 }
 
 /** 素材有没有这个风格的原生配色（不算派生配色） */
