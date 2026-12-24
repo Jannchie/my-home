@@ -113,6 +113,33 @@ function coil(g: THREE.Group, a: [number, number, number], b: [number, number, n
   }
 }
 
+/** 机器背面的圆风扇口：黑洞 + 灰色圈和十字护条，z 是背面 */
+function backFan(g: THREE.Group, x: number, y: number, z: number, rr: number) {
+  g.add(cylZ(rr, 0.3, BLACK, x, y, z, 24))
+  g.add(noOutline(torus(rr * 0.55, 0.14, M.gray, { x, y, z: z - 0.14 }, PI * 2, [6, 20])))
+  g.add(noOutline(rbox(rr * 2, 0.35, 0.16, M.gray, { x, y: y - 0.18, z: z - 0.16 }, 0.05)))
+  g.add(noOutline(rbox(0.35, rr * 2, 0.16, M.gray, { x, y: y - rr, z: z - 0.16 }, 0.05)))
+}
+
+/** 机器背面的接口板：灰底板上 n 列 m 行黑色小插口，(x, y) 是底板的底边中点，z 是背面 */
+function backPorts(g: THREE.Group, x: number, y: number, z: number, w: number, h: number, n: number, m: number) {
+  g.add(noOutline(rbox(w, h, 0.3, M.gray, { x, y, z }, 0.1)))
+  const cw = w / n
+  const ch = h / m
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++) g.add(noOutline(box(cw * 0.6, ch * 0.5, 0.2, BLACK, { x: x - w / 2 + (i + 0.5) * cw, y: y + (j + 0.25) * ch, z: z - 0.12 })))
+}
+
+/** 鼠标壳：平底、侧壁近乎竖直、顶面拱起（原来是一颗椭球，只有中间一点挨着桌面） */
+function mouseShell(rx: number, h: number, rz: number, color: string) {
+  const pts = [[0, 0], [0.94, 0], [1, 0.1], [1, 0.34], [0.97, 0.52], [0.88, 0.71], [0.72, 0.85], [0.5, 0.945], [0.26, 0.99], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), toon(color))
+  m.scale.set(rx, h, rz)
+  m.castShadow = true
+  m.receiveShadow = true
+  return m
+}
+
 /** 电话听筒（沿 z 躺着），中心 (x, y, z)，y 是听筒底面 */
 function handsetZ(g: THREE.Group, color: string, x: number, y: number, z: number, len = 15) {
   g.add(P(capsule(1.3, len - 5, color), x, y + 2.2, z, PI / 2))
@@ -164,9 +191,10 @@ function gamingHeadset(p: string[]) {
 function earbuds(p: string[]) {
   const [body, bud, l] = p
   const g = new THREE.Group()
-  g.add(rbox(6.4, 2.3, 3, body, {}, 1.1))
-  // 盒盖压进盒身 0.1（以前悬在盒身上方 0.05）
-  g.add(rbox(6.4, 1.6, 3, body, { y: 2.2 }, 0.7))
+  // 合着的充电盒：一整颗圆润的盒子，正面一道开盖缝、背面一条转轴（以前盒身和盒盖各自倒圆，像两块叠着的肥皂）
+  g.add(rbox(6.4, 3.8, 3, body, {}, 1.4))
+  g.add(noOutline(rbox(4.6, 0.14, 0.2, shade(body, -0.25), { y: 2.4, z: 1.44 }, 0.05)))
+  g.add(rbox(2.4, 0.5, 0.3, shade(body, -0.1), { y: 2.2, z: -1.45 }, 0.1))
   g.add(led(0, 1.4, 1.55, l, 0.2))
   for (let i = 0; i < 2; i++) {
     const x = 5.4 + i * 2.8
@@ -390,7 +418,7 @@ function mouseMat(p: string[]) {
   }
   const mx = 28
   const mz = 3
-  g.add(ball(3.2, body, { x: mx, y: 2.3, z: mz }, [1, 0.6, 1.95]))
+  g.add(P(mouseShell(3.05, 3.84, 6.2, body), mx, 0.38, mz))
   g.add(cylX(0.65, 0.8, rgb, mx, 3.95, mz - 2.6, 16))
   // 掌托上的灯标露出壳面（以前整颗埋在壳里，看不见）
   g.add(noOutline(litOutlined(ball(0.7, rgb, { x: mx, y: 3.9, z: mz + 2.8 }, [1, 0.35, 1]), rgb, 0.9)))
@@ -768,6 +796,13 @@ function studioMonitors(p: string[]) {
     k.add(cylZ(1.4, 0.8, ring, 0, 19.5, 10.5, 20))
     k.add(rbox(10, 1.2, 0.4, ring, { y: 1.6, z: 10.1 }, 0.2))
     k.add(led(5.6, 23, 10.2, BLUE, 0.25))
+    // 背面：倒相孔 + 接口面板
+    k.add(cylZ(2.6, 0.3, M.gray, 0, 19, -10, 22))
+    k.add(noOutline(cylZ(2, 0.2, BLACK, 0, 19, -10.12, 22)))
+    k.add(rbox(10, 9, 0.3, M.gray, { y: 3.5, z: -10 }, 0.3))
+    for (const q of [-1, 1]) k.add(noOutline(cylZ(1, 0.4, BLACK, q * 2.6, 10, -10.2, 14)))
+    k.add(noOutline(rbox(3, 2.2, 0.2, BLACK, { x: 2.4, y: 4.6, z: -10.15 }, 0.2)))
+    k.add(noOutline(cylZ(1, 0.2, BLACK, -2.4, 5.7, -10.15, 14)))
     g.add(P(k, x, 0, 0, 0, -s * 0.15))
   }
   return g
@@ -1191,9 +1226,10 @@ function pinkPhone(p: string[]) {
   const g = new THREE.Group()
   g.add(rbox(22, 18, 20, body, {}, 2.5))
   g.add(rbox(22, 6, 11, body, { y: 15, z: -4.5 }, 2.5))
-  g.add(P(dialZ(5, dial, plate), 0, 9.5, 10.4))
-  g.add(rbox(12, 2.8, 0.5, plate, { y: 3, z: 10.1 }, 0.3))
-  for (let i = 0; i < 4; i++) g.add(noOutline(rbox(1.6, 1.6, 0.2, '#c8473a', { x: -4.2 + i * 2.8, y: 3.6, z: 10.4 }, 0.1)))
+  // 拨号盘在标牌上方，互不压着（原来盘的下沿盖住了半块标牌）
+  g.add(P(dialZ(5, dial, plate), 0, 10.8, 10.4))
+  g.add(rbox(12, 2.8, 0.5, plate, { y: 2.4, z: 10.1 }, 0.3))
+  for (let i = 0; i < 4; i++) g.add(noOutline(rbox(1.6, 1.6, 0.2, '#c8473a', { x: -4.2 + i * 2.8, y: 3, z: 10.4 }, 0.1)))
   g.add(rbox(4, 0.4, 1.2, BLACK, { x: 6.5, y: 18, z: 4 }, 0.15))
   g.add(rbox(3.6, 2.4, 1.2, shade(body, -0.12), { x: 7, y: 14.5, z: 9.6 }, 0.4))
   // 听筒横放在顶上
@@ -1333,6 +1369,11 @@ function laserPrinter(p: string[]) {
   g.add(flat(4.6, 2.4, SCREEN, 9.4, 26.8, 13.2, 0.5))
   g.add(led(14.2, 27.1, 12.6, GREEN, 0.25))
   g.add(cyl(0.6, 0.6, 0.5, acc, { x: 14.2, y: 26.9, z: 14.4 }, 12))
+  // 背面：后盖、电源口和接口
+  g.add(rbox(28, 13, 0.4, shade(body, -0.06), { y: 9, z: -18 }, 0.3))
+  g.add(noOutline(rbox(6, 0.8, 0.3, shade(body, -0.3), { y: 19.6, z: -18.15 }, 0.1)))
+  backPorts(g, -11, 3.4, -18, 6, 2.4, 2, 1)
+  g.add(noOutline(rbox(3, 2.4, 0.3, BLACK, { x: 11, y: 3.4, z: -18 }, 0.2)))
   return g
 }
 
@@ -1510,6 +1551,14 @@ function pcTower(w: number, d: number, h: number, rgb: boolean, fans: number) {
       // 中塔 / 全塔的 USB 口开在那条光驱挡板上：比挡板再靠前一点（以前整个埋在挡板里）
       for (const s of [-1, 1]) c.add(noOutline(rbox(1.4, 0.5, 0.3, BLACK, { x: s * 2.6, y: h - 5.6, z: d / 2 + (h > 40 ? 0.95 : 0.75) }, 0.1)))
     }
+    // 背面：主板接口、风扇口、扩展槽挡板、电源（以前是一整块光板）
+    const bz = -d / 2
+    backPorts(c, w * 0.24, h * 0.56, bz, w * 0.26, h * 0.32, 2, 6)
+    backFan(c, -w * 0.17, h * 0.74, bz, Math.min(6, w * 0.24))
+    for (let i = 0; i < 5; i++) c.add(noOutline(rbox(w * 0.56, h * 0.022, 0.3, M.gray, { x: w * 0.08, y: h * (0.3 + i * 0.042), z: bz }, 0.08)))
+    c.add(noOutline(rbox(w * 0.76, h * 0.17, 0.3, M.gray, { y: h * 0.05, z: bz }, 0.1)))
+    c.add(noOutline(rbox(3, 2.2, 0.2, BLACK, { x: w * 0.22, y: h * 0.1, z: bz - 0.12 }, 0.08)))
+    c.add(noOutline(cylZ(h * 0.065, 0.2, BLACK, -w * 0.12, h * 0.135, bz - 0.1, 18)))
     g.add(P(c, 0, foot, 0))
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rbox(3, foot, 3, BLACK, { x: sx * (w / 2 - 2.5), z: sz * (d / 2 - 3) }, 0.5))
     return g
@@ -1522,8 +1571,8 @@ function pcTower(w: number, d: number, h: number, rgb: boolean, fans: number) {
 function gamingMouse(p: string[]) {
   const [body, l1, l2] = p
   const g = new THREE.Group()
-  g.add(ball(3.2, body, { y: 1.95 }, [1, 0.6, 1.95]))
-  const ring = noOutline(litOutlined(torus(3.05, 0.22, l2, { y: 0.75, rx: PI / 2 }), l2, 0.85))
+  g.add(mouseShell(3, 3.86, 6.1, body))
+  const ring = noOutline(litOutlined(torus(3.02, 0.22, l2, { y: 0.75, rx: PI / 2 }), l2, 0.85))
   ring.scale.set(1, 1.95, 1)
   g.add(ring)
   g.add(cylX(0.65, 0.8, l1, 0, 3.55, -2.6, 16))
@@ -1537,7 +1586,7 @@ function gamingMouse(p: string[]) {
 function officeMouse(p: string[]) {
   const [body, keys, wheel] = p
   const g = new THREE.Group()
-  g.add(ball(3, body, { y: 1.7 }, [1, 0.55, 1.8]))
+  g.add(mouseShell(3, 3.35, 5.4, body))
   // 按键和滚轮在远离使用者的一头（-z），和键盘、电竞鼠标的朝向一致（以前装反了，滚轮朝着人）
   // 左右键之间的分缝条顺着壳面往前低头（以前是水平的，前端翘在壳面上方 0.3，像一根伸出去的小棍）
   g.add(rbox(0.25, 0.4, 3.6, keys, { y: 2.89, z: -2.4, rx: -0.167 }, 0.1))
@@ -1625,6 +1674,7 @@ function miniPC(p: string[]) {
   g.add(rbox(12, 0.3, 12, top, { y: 4.65 }, 1.4))
   g.add(led(4.6, 2.4, 6.5, l, 0.22))
   for (let i = 0; i < 2; i++) g.add(noOutline(rbox(1.2, 0.5, 0.3, BLACK, { x: -3 + i * 1.8, y: 2.2, z: 6.5 }, 0.1)))
+  for (let i = 0; i < 5; i++) g.add(noOutline(rbox(i > 2 ? 1.5 : 1, i > 2 ? 0.8 : 0.5, 0.3, BLACK, { x: 3.6 - i * 1.8, y: 2.1, z: -6.5 }, 0.1)))
   return g
 }
 
@@ -1666,6 +1716,11 @@ function retroPC(p: string[]) {
   g.add(glow(26, 20, '#1d2a22', { y: ty + 6, z: cz + 16.6 }, 0.3))
   for (let i = 0; i < 5; i++) g.add(glow(i === 4 ? 4 : 10 + ((i * 7) % 9), 0.9, txt, { x: -12 + (i === 4 ? 2 : (10 + ((i * 7) % 9)) / 2), y: ty + 22 - i * 2.4, z: cz + 17.0 }, 0.9))
   g.add(led(13, ty + 2, cz + 16.3, GREEN, 0.3))
+  // 背面：显像管尾罩的散热缝，主机的电源口、接口和扩展槽
+  for (let i = 0; i < 6; i++) g.add(noOutline(rbox(16, 0.7, 0.3, shade(beige, -0.3), { y: ty + 9 + i * 2.2, z: cz - 18 }, 0.1)))
+  backPorts(g, 11, 4, cz - 18, 12, 4.4, 3, 2)
+  g.add(noOutline(rbox(4, 3, 0.3, BLACK, { x: -14.5, y: 4.6, z: cz - 18 }, 0.2)))
+  for (let i = 0; i < 4; i++) g.add(noOutline(rbox(1, 8, 0.3, shade(beige, -0.18), { x: -8.4 + i * 2.6, y: 2.5, z: cz - 18 }, 0.1)))
   // 键盘
   const kz = 18.5
   g.add(rbox(42, 2.4, 15, beige, { z: kz }, 0.8))
@@ -1698,6 +1753,10 @@ function serverRack(p: string[]) {
   // 玻璃门压在柜口上，把手插进玻璃（以前门离柜口 0.15）
   c.add(ghostOutlined(rbox(W - 2, H - 4, 0.6, C.glass, { y: 2, z: D / 2 + 0.2 }, 0.3), C.glass, 0.25))
   c.add(rbox(1.2, 14, 1.6, M.silver, { x: W / 2 - 4, y: H / 2 - 7, z: D / 2 + 1.2 }, 0.5))
+  // 背面：网孔后门 + 把手
+  c.add(rbox(W - 6, H - 8, 0.4, shade(body, 0.08), { y: 4, z: -D / 2 }, 0.3))
+  for (let i = 0; i < 16; i++) c.add(noOutline(rbox(W - 16, 1.6, 0.2, shade(body, -0.25), { y: 9 + i * 5.2, z: -D / 2 - 0.16 }, 0.08)))
+  c.add(rbox(1.4, 12, 0.8, M.silver, { x: -W / 2 + 5.4, y: H / 2 - 6, z: -D / 2 - 0.5 }, 0.3))
   g.add(P(c, 0, 4, 0))
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     g.add(rbox(4, 1.5, 4, BLACK, { x: sx * (W / 2 - 4), y: 2.5, z: sz * (D / 2 - 4) }, 0.4))
@@ -1731,6 +1790,8 @@ function nas(bays: number) {
     g.add(noOutline(litOutlined(torus(0.9, 0.12, BLUE, { x: cx, y: H - 3, z: D / 2 + 0.15 }), BLUE, 0.9)))
     for (let k = 0; k < 4; k++) g.add(led(cx, H - 6 - k * 1.4, D / 2 + 0.1, k === 0 ? BLUE : GREEN, 0.2))
     g.add(rbox(1.4, 0.6, 0.4, BLACK, { x: cx, y: 2.4, z: D / 2 + 0.1 }, 0.1))
+    backFan(g, 0, H * 0.62, -D / 2, Math.min(5.4, W * 0.36))
+    backPorts(g, 0, 1.6, -D / 2, W * 0.7, 2.4, bays > 2 ? 5 : 3, 1)
     return g
   }
 }
@@ -1764,7 +1825,10 @@ function onu(p: string[]) {
   g.add(noOutline(rbox(4, 1.2, 0.2, shade(body, -0.12), { x: 3, y: 3, z: 1.85 }, 0.1)))
   g.add(rbox(1, 1.6, 1.4, fiber, { x: 4, y: 17.6, z: 0 }, 0.3))
   g.add(torus(3, 0.22, fiber, { x: 7, y: 19, z: 0 }, PI))
-  g.add(rod3([10, 19, 0], [10, 2, -2], 0.22, fiber))
+  // 光纤垂到桌面、贴着桌面往后走（原来断在离桌面 2cm 的半空）
+  g.add(rod3([10, 19, 0], [10, 0.9, -0.8], 0.22, fiber))
+  g.add(rod3([10, 0.95, -0.75], [10, 0.22, -1.6], 0.22, fiber))
+  g.add(rod3([10, 0.22, -1.5], [9.6, 0.22, -3.4], 0.22, fiber))
   return g
 }
 
@@ -1778,6 +1842,13 @@ function ups(p: string[]) {
   g.add(cylZ(1.2, 0.6, M.light, 0, 8.4, 17.6))
   g.add(noOutline(litOutlined(torus(1.35, 0.15, l, { y: 8.4, z: 17.5 }), l, 0.9)))
   for (let i = 0; i < 5; i++) g.add(noOutline(rbox(8, 0.4, 0.2, shade(panel, -0.2), { y: 2.4 + i * 0.9, z: 17.45 }, 0.05)))
+  // 背面：散热口 + 两列输出插座
+  backFan(g, 0, 16.4, -17, 2.8)
+  for (const sx of [-1, 1])
+    for (let j = 0; j < 3; j++) {
+      g.add(noOutline(rbox(4.6, 3, 0.3, M.gray, { x: sx * 3, y: 1.6 + j * 3.7, z: -17 }, 0.3)))
+      for (const k of [-1, 1]) g.add(noOutline(rbox(0.4, 1.3, 0.2, BLACK, { x: sx * 3 + k * 0.8, y: 2.45 + j * 3.7, z: -17.12 }, 0.05)))
+    }
   return g
 }
 
@@ -1898,6 +1969,8 @@ function displayCabinet(w: number, d: number, h: number, n: number) {
     const gw = (w - 2 * t) / 2
     for (const s of [-1, 1]) {
       const leaf: THREE.Object3D[] = [ghostOutlined(rbox(gw - 0.2, h - foot - 2 * t, 0.4, C.glass, { x: (s * gw) / 2, y: foot + t, z: d / 2 - t / 2 }, 0.1), C.glass, 0.2)]
+      // 上下各一条门夹：开着的时候看得出是一扇门（以前左门只有一片没边的玻璃）
+      for (const y of [foot + t + 0.1, h - t - 1.5]) leaf.push(rbox(gw - 0.4, 1.4, 0.8, frame, { x: (s * gw) / 2, y, z: d / 2 - t / 2 }, 0.2))
       if (s > 0) leaf.push(rbox(0.4, h - foot - 2 * t, 0.6, frame, { y: foot + t, z: d / 2 - 0.3 }, 0.1))
       g.add(hinged(leaf, s * (w / 2 - t), d / 2 - t / 2 - 0.2, s < 0))
     }

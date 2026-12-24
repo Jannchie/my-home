@@ -1428,6 +1428,8 @@ function practiceCorner(p: string[]) {
   g.add(cyl(0.65, 0.65, 12.5, stand, { x: sx, y: 97, z: sz }, 8))
   const desk = G(rbox(48, 32, 0.6, stand, { z: 0 }, 0.3), rbox(48, 1.4, 4, stand, { y: -0.4, z: 2 }, 0.4), rbox(3, 5, 1.6, stand, { y: 7, z: -1 }, 0.4), paintPanel(40, 27, `mu-pc-score-${PAPER}`, scoreArt(PAPER, '#3a3a3a', 11), { y: 2.5, z: 0.4 }))
   g.add(P(desk, sx, 102, sz + 3.71, -0.35))
+  // 前后居中：屏风的横脚比谱架多伸出 1cm，不挪的话背面超出占地半公分，贴墙时脚插进踢脚线
+  for (const c of g.children) c.position.z += 0.5
   return g
 }
 

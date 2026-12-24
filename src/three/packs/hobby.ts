@@ -1682,7 +1682,15 @@ function displayCase(p: string[]) {
   g.add(noOutline(rbox(8, 1.6, 0.4, '#d9b25a', { y: 1.2, z: 11.1 }, 0.15)))
   g.add(P(gunpla([main, shade(main, -0.25), acc], 1.25), 0, 4, -0.5))
   g.add(ghostOutlined(rbox(28, 30.5, 20, '#dff0ff', { y: 3.7 }, 0.6), '#dff0ff', 0.25))
-  g.add(shine(-7, 24, 14, 10.45))
+  // 四条立边和顶框用底座色的细条：透明罩不描边，没有它们六个方向都看不出罩子到哪为止
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) g.add(rbox(0.5, 30.4, 0.5, base, { x: sx * 13.85, y: 3.8, z: sz * 9.85 }, 0.1))
+    g.add(rbox(0.5, 0.5, 20.2, base, { x: sx * 13.85, y: 33.7 }, 0.1))
+    g.add(rbox(28.2, 0.5, 0.5, base, { y: 33.7, z: sx * 9.85 }, 0.1))
+  }
+  const sh = shine(-7, 24, 14, 10.45)
+  sh.traverse((o) => { o.castShadow = false }) // 反光条不是实物，别在地上投影
+  g.add(sh)
   return g
 }
 

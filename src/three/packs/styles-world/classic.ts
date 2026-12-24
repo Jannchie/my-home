@@ -411,8 +411,11 @@ export function clVitrine(p: string[]) {
     const dh = top - base - 4
     for (const t of [-1, 1]) dg.add(rbox(3.4, dh, 1.8, body, { x: t * (dw / 2 - 1.7) }, 0.5))
     dg.add(rbox(dw, 3.4, 1.8, body, {}, 0.5))
-    dg.add(prism([[-dw / 2, dh - 12], [dw / 2, dh - 12], [dw / 2, dh], [-dw / 2, dh], [-dw / 2, dh - 12], [-dw / 2 + 3.4, dh - 12], [-dw / 2 + 3.4, dh - 4], [-dw / 4, dh - 1.6], [dw / 4, dh - 1.6], [dw / 2 - 3.4, dh - 4], [dw / 2 - 3.4, dh - 12]], 1.8, body))
-    dg.add(glassPane(dw - 6.8, dh - 13.4, 0.4, { y: 3.4, z: 0 }))
+    // 门头：上边平、下边是拱（原来轮廓自相交，拱下多出一条横杠，和玻璃之间漏一块空）
+    const r = dw / 2 - 3
+    const arch = Array.from({ length: 13 }, (_, i): P2 => [r * Math.cos((i / 12) * Math.PI), dh - 11.6 + 8.2 * Math.sin((i / 12) * Math.PI)])
+    dg.add(prism([[-dw / 2 + 0.3, dh - 11.6], [-dw / 2 + 0.3, dh], [dw / 2 - 0.3, dh], [dw / 2 - 0.3, dh - 11.6], ...arch], 1.7, body))
+    dg.add(glassPane(dw - 6.4, dh - 6, 0.4, { y: 3, z: 0 }))
     dg.add(ball(1.2, gold, { x: -s * (dw / 2 - 4), y: dh * 0.48, z: 1.4 }))
     dg.position.set(x, base + 2, d / 2 + 0.9)
     g.add(swingDoor([dg], s * (w / 2 - 0.2), d / 2, s < 0 ? 'left' : 'right'))

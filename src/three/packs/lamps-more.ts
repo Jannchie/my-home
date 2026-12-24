@@ -80,6 +80,10 @@ function pleated(rTop: number, rBot: number, h: number, color: string, y: number
 }
 
 /** 旋转体：profile 为 [半径, 高]；k > 0 时发光（双面） */
+/** 把车削轮廓里拐弯的那一段磨圆：控制点之间按样条各补 n 段（轮廓只有五六个点时，侧影是一节节的折线） */
+function soften(pts: [number, number][], n = 4): [number, number][] {
+  return new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints((pts.length - 1) * n).map((v) => [v.x, v.y])
+}
 function latheGlow(profile: [number, number][], color: string, at: { x?: number; y?: number; z?: number } = {}, seg = 24, k = 0) {
   const geo = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r), y)), seg)
   const mat = k > 0 ? toon(color, { emissive: k }).clone() : toon(color)
@@ -902,9 +906,9 @@ function tiffanyFloor(p: string[]) {
 function fringeTable(p: string[]) {
   const [shadeC, base, tassel] = p
   const g = new THREE.Group()
-  g.add(latheGlow([[0, 0], [6, 0], [7.5, 3], [8, 7], [6, 12], [2.4, 15], [1.6, 17], [0, 17]], base, {}, 24))
+  g.add(latheGlow([[0, 0], ...soften([[6, 0], [7.5, 3], [8, 7], [6, 12], [2.4, 15], [1.6, 17]]), [0, 17]], base, {}, 24))
   g.add(cyl(0.5, 0.5, 9, BRASS, { y: 17 }, 8))
-  g.add(latheGlow([[12.5, 0], [12, 3], [9, 8], [6.5, 13], [6, 14.5]], shadeC, { y: 22 }, 28, 0.42))
+  g.add(latheGlow(soften([[12.5, 0], [11.6, 3], [9, 8], [6.8, 13], [6, 14.5]], 3), shadeC, { y: 22 }, 28, 0.42))
   g.add(ring(12.5, 0.4, tassel, 22))
   g.add(fringe(12.3, 22, 3.6, tassel, 26))
   g.add(spider(5.9, 36.5, 26, BRASS))
@@ -917,7 +921,15 @@ function lavaLamp(p: string[]) {
   const [liquid, blob, metal] = p
   const g = new THREE.Group()
   g.add(latheGlow([[0, 0], [6.5, 0], [6.4, 1], [4.2, 11], [0, 11]], metal, {}, 24))
-  g.add(latheGlow([[0, 0], [4.2, 0], [5.2, 6], [5.4, 12], [3.6, 20], [2.6, 23], [0, 23]], liquid, { y: 11 }, 24, 0.42))
+  // 瓶身透明，里面的蜡团才看得见（以前整瓶是实心的，蜡团白做了）；轮廓由上下金属件和两道实的口圈交代
+  const bottle = latheGlow([[0, 0], ...soften([[4.2, 0], [5.2, 6], [5.4, 12], [3.6, 20], [2.6, 23]]), [0, 23]], liquid, { y: 11 }, 24)
+  bottle.material = toon(liquid, { transparent: 0.55 })
+  bottle.castShadow = false
+  g.add(bottle)
+  g.add(ring(4.2, 0.35, metal, 11.1))
+  g.add(ring(2.75, 0.3, metal, 33.7))
+  // 沉在瓶底的一摊蜡
+  g.add(lit(ball(3.7, blob, { y: 11.6 }, [1, 0.5, 1]), blob))
   for (const [x, y, r, sy] of [
     [0.6, 14.5, 2.6, 1.3],
     [-1.2, 22.5, 1.8, 1.4],
@@ -1287,7 +1299,7 @@ function vaseTable(p: string[]) {
   const [vase, silk, pattern] = p
   const g = new THREE.Group()
   g.add(cyl(5.5, 6, 1.6, CN.rosewood, {}, 24))
-  g.add(latheGlow([[0, 0], [5, 0], [6, 2], [8.5, 12], [9, 16], [6.5, 20], [3, 22], [2.4, 24], [3.2, 25], [0, 25]], vase, { y: 1.6 }, 32))
+  g.add(latheGlow([[0, 0], ...soften([[5, 0], [6, 2], [8.5, 12], [9, 16], [6.5, 20], [3, 22], [2.4, 24], [3.2, 25]], 3), [0, 25]], vase, { y: 1.6 }, 32))
   for (const y of [8, 13]) g.add(ring(y === 8 ? 7.6 : 8.9, 0.35, pattern, 1.6 + y))
   g.add(ring(6.9, 0.35, pattern, 1.6 + 19.6))
   g.add(cyl(0.6, 0.6, 9, BRASS, { y: 26.6 }, 8))
@@ -1404,6 +1416,8 @@ function crystalTable(p: string[]) {
   const g = new THREE.Group()
   const glass = toon(crystal, { transparent: 0.6 })
   g.add(cyl(7.5, 8, 2.4, metal, {}, 24))
+  // 中间一根实心铜杆从底座穿到灯头：水晶是透明的，没有它，几片铜垫片像悬在半空
+  g.add(cyl(0.6, 0.6, 30.5, metal, { y: 2.2 }, 8))
   let y = 2.4
   for (const r of [4.6, 3.6, 4.2, 3]) {
     const b = ball(r, crystal, { y: y + r * 0.9 }, [1, 0.9, 1])
@@ -1432,7 +1446,7 @@ function pleatUrnTable(p: string[]) {
   const [shadeC, brass, base] = p
   const g = new THREE.Group()
   g.add(rbox(13, 2.4, 13, base, {}, 0.6))
-  g.add(latheGlow([[0, 0], [4, 0], [3, 2], [6.5, 6], [7.4, 10], [5.6, 15], [2.6, 18], [3.4, 20], [0, 20]], brass, { y: 2.4 }, 28))
+  g.add(latheGlow([[0, 0], [4, 0], ...soften([[3, 2], [6.5, 6], [7.4, 10], [5.6, 15], [2.6, 18], [3.4, 20]]), [0, 20]], brass, { y: 2.4 }, 28))
   for (const s of [-1, 1]) g.add(tube([[s * 5.5, 17, 0], [s * 9, 16, 0], [s * 9, 11, 0], [s * 7, 9.5, 0]], 0.5, brass, { ...TUBE, seg: 16 }))
   g.add(cyl(0.6, 0.6, 9, brass, { y: 22.4 }, 8))
   g.add(pleated(9, 13, 16, shadeC, 27))
@@ -1467,7 +1481,7 @@ function candleSconce(p: string[]) {
   const g = new THREE.Group()
   g.add(P(cyl(5, 5, 1.4, plate, {}, 24), 0, 10, -8, Math.PI / 2, 0, 0))
   g.children[0].scale.set(1, 1, 1.8)
-  g.add(ball(1.4, metal, { y: 21.5, z: -7 }))
+  g.add(ball(1.4, metal, { y: 20, z: -7.3 })) // 坐在背板顶上（以前悬在上方 1cm）
   for (const s of [-1, 1]) {
     g.add(tube([[0, 8, -7], [s * 3, 5, -4], [s * 8, 6, -1], [s * 10, 10, 0]], 0.6, metal, { ...TUBE, seg: 24 }))
     g.add(cyl(2.4, 1.6, 1.8, metal, { x: s * 10, y: 10 }, 14))
@@ -1584,7 +1598,7 @@ function hurricaneTable(p: string[]) {
 function jugTable(p: string[]) {
   const [jug, shadeC, band] = p
   const g = new THREE.Group()
-  g.add(latheGlow([[0, 0], [6.5, 0], [8.4, 4], [8.8, 10], [7, 16], [3.2, 19], [2.6, 21], [3.2, 22], [0, 22]], jug, {}, 28))
+  g.add(latheGlow([[0, 0], ...soften([[6.5, 0], [8.4, 4], [8.8, 10], [7, 16], [3.2, 19], [2.6, 21], [3.2, 22]]), [0, 22]], jug, {}, 28))
   g.add(ring(8.6, 0.5, band, 7))
   g.add(tube([[2.8, 20, 0], [6.5, 20.5, 0], [7.6, 17, 0], [7.4, 14.5, 0]], 0.7, jug, { ...TUBE, seg: 12 }))
   g.add(cyl(0.6, 0.6, 8, BRASS, { y: 22 }, 8))
@@ -2047,7 +2061,7 @@ export const LAMPS_MORE: AssetDef[] = [
     ['classic', CL.wine, BRASS, '#f6e8c8'],
     ['retro', '#3f8f5a', BRASS, R.cream],
   ], bouillotte),
-  def('lp-cl-candle-sconce', '壁式烛台', 'wall', '双头烛台', [24.7, 11.1, 22], [
+  def('lp-cl-candle-sconce', '壁式烛台', 'wall', '双头烛台', [24.7, 11.1, 20.7], [
     ['classic', CL.gold, CL.ivory, CL.gold],
     ['classic', '#a88a5a', '#f4ede0', CL.walnut],
     ['classic', '#3a3a3c', CL.ivory, '#3a3a3c'],

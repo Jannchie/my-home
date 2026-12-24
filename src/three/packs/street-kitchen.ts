@@ -549,14 +549,14 @@ const SAMOVAR_PALS: Pal[] = [
 const HOTPOT_FX: Fx[] = [{ kind: 'steam', x: -8.3, y: 15.4, z: 6.2, scale: 1.1, height: 22 }]
 
 export const STREET_KITCHEN: AssetDef[] = [
-  define('sk-tagine', '塔吉锅', 'kitchenware', [40.8, 28.8, 28.6], TAGINE_PALS, fitBuild(tagine), { ...PROP, type: 'cookware', tags: ['kitchenware', 'spot-counter', 'hobby:cooking'], mats: ['ceramic', 'ceramic', 'stone', 'wood'] }),
+  define('sk-tagine', '塔吉锅', 'kitchenware', [40.8, 28.8, 28.6], TAGINE_PALS, fitBuild(tagine), { ...PROP, type: 'cookware', tags: ['kitchenware', 'spot-counter', 'hobby:cooking', 'spot-table'], mats: ['ceramic', 'ceramic', 'stone', 'wood'] }),
   define('sk-turkish-coffee', '土耳其咖啡壶套', 'tabletop', [36.2, 34, 14.9], TURK_PALS, fitBuild(turkishCoffee), { ...PROP, type: 'coffee-gear', tags: ['tableware', 'hobby:coffee', 'curio-ok', 'spot-shelf'], mats: ['metal', 'ceramic', 'ceramic', 'wood'] }),
   define('sk-garlic-braid', '辣椒串与蒜辫', 'kitchenware', [48, BR.d, 53], BRAID_PALS, garlicBraid, { type: 'decor', tags: ['kitchenware'], mount: BR.mount, mats: ['wood', 'metal', 'fabric'] }),
   define('sk-ferment-jars', '发酵玻璃罐', 'kitchenware', [42, 17, 21], JAR_PALS, fitBuild(fermentJars), { ...PROP, type: 'food', tags: ['kitchenware', 'pantry-ok', 'spot-counter', 'hobby:cooking'], mats: ['wood', 'plastic', 'paper'] }),
   define('sk-banneton', '面包发酵篮', 'kitchenware', [48.4, 27, 9.5], BANN_PALS, fitBuild(banneton), { ...PROP, type: 'kitchenware', tags: ['food', 'spot-counter', 'hobby:cooking'], mats: ['wood', 'fabric', 'wood', 'plastic'] }),
-  define('sk-copper-hotpot', '涮肉铜锅', 'tabletop', [45.4, 32.9, 26.4], HOTPOT_PALS, copperHotpot, { ...PROP, type: 'cookware', tags: ['food'], mats: ['metal', 'ceramic', 'ceramic'], fx: HOTPOT_FX }),
-  define('sk-paella', '海鲜饭', 'tabletop', [41.6, 34.6, 6.4], PAELLA_PALS, fitBuild(paella), { ...PROP, type: 'food', tags: ['tableware'], mats: ['metal', 'metal', 'wood'] }),
-  define('sk-fondue', '奶酪火锅', 'tabletop', [41.2, 30.4, 20.6], FONDUE_PALS, fitBuild(fondue), { ...PROP, type: 'cookware', tags: ['food'], mats: ['ceramic', 'metal', 'wood', 'ceramic'] }),
-  define('sk-molcajete', '石臼鳄梨酱', 'tabletop', [40, 25, 17.7], MOLCA_PALS, fitBuild(molcajete), { ...PROP, type: 'food', tags: ['kitchenware'], mats: ['stone', 'fabric', 'fabric', 'wood'] }),
-  define('sk-samovar', '茶炊', 'kitchenware', [37, 36.8, 42], SAMOVAR_PALS, fitBuild(samovar), { ...PROP, type: 'tea-set', tags: ['kettle', 'spot-shelf', 'curio-ok'], mats: ['metal', 'ceramic', 'ceramic', 'wood'] }),
+  define('sk-copper-hotpot', '涮肉铜锅', 'tabletop', [45.4, 32.9, 26.4], HOTPOT_PALS, copperHotpot, { ...PROP, type: 'cookware', tags: ['food', 'spot-table'], mats: ['metal', 'ceramic', 'ceramic'], fx: HOTPOT_FX }),
+  define('sk-paella', '海鲜饭', 'tabletop', [41.6, 34.6, 6.4], PAELLA_PALS, fitBuild(paella), { ...PROP, type: 'food', tags: ['tableware', 'spot-table'], mats: ['metal', 'metal', 'wood'] }),
+  define('sk-fondue', '奶酪火锅', 'tabletop', [41.2, 30.4, 20.6], FONDUE_PALS, fitBuild(fondue), { ...PROP, type: 'cookware', tags: ['food', 'spot-table'], mats: ['ceramic', 'metal', 'wood', 'ceramic'] }),
+  define('sk-molcajete', '石臼鳄梨酱', 'tabletop', [40, 25, 17.7], MOLCA_PALS, fitBuild(molcajete), { ...PROP, type: 'food', tags: ['kitchenware', 'spot-table'], mats: ['stone', 'fabric', 'fabric', 'wood'] }),
+  define('sk-samovar', '茶炊', 'kitchenware', [37, 36.8, 42], SAMOVAR_PALS, fitBuild(samovar), { ...PROP, type: 'tea-set', tags: ['kettle', 'spot-shelf', 'curio-ok', 'spot-table'], mats: ['metal', 'ceramic', 'ceramic', 'wood'] }),
 ]

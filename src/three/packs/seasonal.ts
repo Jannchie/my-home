@@ -252,7 +252,7 @@ function shimekazari(p: string[]) {
   g.add(sprig(3.5, LEAF, [0, 35.5, 4.5], 0.4, -0.3, 0.5))
   // 纸垂从稻草环上垂下来：最上面一片搭在环的正面（原来整串悬在环下方 5cm、流苏两侧的半空中）
   for (const s of [-1, 1])
-    for (let k = 0; k < 4; k++) g.add(noOutlineDeep(rbox(2.6, 4, 0.25, paper, { x: s * 8 + (k % 2 ? 0.9 : -0.9) * s, y: 25.5 - k * 4, z: 1.75 }, 0.05)))
+    for (let k = 0; k < 4; k++) g.add(rbox(2.6, 4.1, 0.25, paper, { x: s * 8 + (k % 2 ? 0.9 : -0.9) * s, y: 25.5 - k * 4, z: 1.75 }, 0.05))
   // 扇子
   const fan: [number, number][] = [[0, 0]]
   for (let k = 0; k <= 8; k++) {
@@ -614,11 +614,13 @@ function furinBody(p: string[], top: V3) {
   const bt = y - 4
   g.add(rod3([x, y, z], [x, bt, z], 0.08, J.shu, 8))
   const dome = lathe([[0, 0], [4.3, 0], [4.2, 1.5], [3.8, 3.4], [2.5, 4.6], [0.6, 5], [0, 5.05], [0, 4.6], [2.3, 4.2], [3.4, 3.2], [3.8, 1.5], [3.9, 0]], glassC, 24)
-  clearDeep(dome, glassC, 0.45)
+  clearDeep(dome, glassC, 0.62)
   dome.position.set(x, bt - 5, z)
   g.add(dome)
   g.add(noOutlineDeep(torus(4.1, 0.2, fish, { x, y: bt - 4.9, z, rx: PI / 2 })))
-  for (const [a, yy] of [[0.3, 2.2], [2.2, 1.8], [-1.6, 2.8]]) g.add(noOutlineDeep(ball(0.8, fish, { x: x + Math.sin(a) * 4.05, y: bt - 5 + yy, z: z + Math.cos(a) * 4.05, ry: a }, [0.4, 0.6, 1.3])))
+  // 顶上不透明的小帽和绳结：玻璃本身不描边，靠口沿一圈和这个帽子把铃的上下两头交代清楚
+  g.add(cyl(0.9, 1.3, 0.7, fish, { x, y: bt - 0.35, z }, 14))
+  for (const [a, yy] of [[0.3, 2.2], [2.2, 1.8], [-1.6, 2.8]]) g.add(noOutlineDeep(ball(0.8, fish, { x: x + Math.sin(a) * 4.05, y: bt - 5 + yy, z: z + Math.cos(a) * 4.05, ry: a }, [1.3, 0.6, 0.4])))
   g.add(rod3([x, bt - 0.5, z], [x, bt - 7.5, z], 0.06, '#ffffff', 8))
   g.add(clearDeep(ball(0.45, glassC, { x, y: bt - 6.6, z }), glassC, 0.6))
   g.add(rod3([x, bt - 7.5, z], [x, bt - 10, z], 0.06, '#ffffff', 8))
@@ -752,12 +754,12 @@ function daruma(p: string[]) {
   for (const s of [-1, 1]) {
     g.add(ball(2, '#ffffff', { x: s * 3.2, y: 20.5, z: 14.1 }, [1, 1, 0.3]))
     g.add(noOutlineDeep(torus(2.5, 0.35, SUMI, { x: s * 3.2, y: 22.2, z: 13.9, rz: 0.2 * s }, PI)))
-    g.add(noOutlineDeep(torus(2.2, 0.35, SUMI, { x: s * 2.4, y: 15.4, z: 14.2, rz: PI + s * 0.5 }, PI * 0.7)))
+    g.add(noOutlineDeep(torus(2.2, 0.35, SUMI, { x: s * 2.4, y: 15.4, z: 14.2, rz: -PI * 0.85 + s * 0.35 }, PI * 0.7)))
   }
   g.add(noOutlineDeep(ball(1.05, SUMI, { x: -3.2, y: 20.5, z: 14.75 }, [1, 1, 0.3])))
   g.add(noOutlineDeep(ball(0.8, shade(faceC, -0.2), { y: 18, z: 14.4 })))
   g.add(noOutlineDeep(ball(6.5, gold, { y: 7.5, z: 11.6, rx: -0.5 }, [1, 0.6, 0.3])))
-  for (const s of [-1, 1]) g.add(noOutlineDeep(torus(1.8, 0.4, gold, { x: s * 9, y: 13, z: 10.5, ry: s * 0.7 })))
+  for (const s of [-1, 1]) g.add(noOutlineDeep(torus(1.8, 0.4, gold, { x: s * 9, y: 13, z: 11.25, ry: s * 0.63 })))
   return g
 }
 
@@ -984,14 +986,14 @@ function wreath(p: string[]) {
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * PI * 2
     const rr = 12 + rand() * 6
-    const m = ball(3.6, i % 3 ? green : shade(green, 0.1), {}, [0.45, 1, 0.2])
+    const m = ball(3.6, i % 3 ? green : shade(green, 0.1), {}, [0.45, 1, 0.2], [8, 6])
     m.position.set(Math.cos(a) * rr, cy + Math.sin(a) * rr, 1.2 + rand() * 2)
     m.rotation.set(0, 0, a + 0.6 + rand() * 0.5)
     g.add(m)
   }
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * PI * 2 + 0.3
-    for (let k = 0; k < 3; k++) g.add(ball(1, berry, { x: Math.cos(a) * 15 + (k - 1) * 1.2, y: cy + Math.sin(a) * 15 + (k % 2) * 1.1, z: 4 }))
+    for (let k = 0; k < 3; k++) g.add(ball(1, berry, { x: Math.cos(a) * 15 + (k - 1) * 1.2, y: cy + Math.sin(a) * 15 + (k % 2) * 1.1, z: 4 }, undefined, [8, 6]))
   }
   for (const a of [0.8, 2.4, 4.2]) g.add(ball(1.8, '#8a5a3a', { x: Math.cos(a) * 14, y: cy + Math.sin(a) * 14, z: 3.6 }, [0.8, 1.2, 0.8]))
   for (const s of [-1, 1]) {
@@ -1264,6 +1266,13 @@ function fanCirc(p: string[]) {
     g.add(noOutlineDeep(rod3(at(10.2, 2.6), at(10.9, 1.9), 0.15, shade(body, -0.12), 4)))
   }
   g.add(cyl(2.2, 2.2, 0.8, accent, { y: hy, z: 2.2, rx: PI / 2 }, 16))
+  // 后壳的进风槽：沿碗形外壳放射一圈，中间一个电机盖
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * PI * 2
+    const at = (rr: number, z: number): V3 => [Math.cos(a) * rr, hy + Math.sin(a) * rr, z]
+    g.add(noOutlineDeep(rod3(at(4.6, -6.85), at(8.6, -5.35), 0.28, shade(body, -0.45), 6)))
+  }
+  g.add(noOutlineDeep(cyl(2.6, 2.6, 0.6, shade(body, -0.2), { y: hy - 0.3, z: -6.95, rx: PI / 2 }, 16)))
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * PI * 2
     const m = ball(4.5, blade, {}, [0.65, 1, 0.12])
@@ -1286,6 +1295,7 @@ function fanTower(p: string[]) {
   // glow 的 at.y 是竖着时的底边，放平以后厚度中心在 y + h/2：这里让它半嵌在面板里、只露出 0.3（原来悬在面板上方）
   g.add(glow(4, 1.4, accent, { y: 84.7, z: 1, rx: -PI / 2 }, 0.8))
   for (let k = 0; k < 3; k++) g.add(cyl(0.8, 0.8, 0.4, shade(body, -0.2), { x: -4 + k * 4, y: 85.3, z: -2.5 }, 10))
+  g.add(backVent(10, 60, 13, -10, body, 16))
   return g
 }
 /** 复古台扇（昭和）：厚重底座 + 四片金属叶 */
@@ -1314,6 +1324,7 @@ function ceramicHeater(p: string[]) {
   g.add(cyl(1.2, 1.2, 1.2, accent, { x: 5, y: 30.8, z: 3 }, 12))
   g.add(litAll(ball(0.4, '#ff6a4a', { x: -6, y: 26.8, z: 8.3 }), '#ff6a4a', 1))
   g.add(noOutlineDeep(rbox(9, 0.4, 3, shade(body, -0.25), { y: 30.62, z: -3 }, 0.2)))
+  g.add(backVent(12, 14, 10, -8, body, 6))
   return g
 }
 
@@ -1357,6 +1368,13 @@ function keroseneConv(p: string[]) {
 const KERO_FX: Fx[] = [{ kind: 'steam', x: KETTLE_SPOUT[0], y: KETTLE_SPOUT[1], z: 0, scale: 0.7, height: 25 }]
 
 /** 石油暖风机（风扇式）：方盒 + 下部发光出风口 + 顶部液晶面板 */
+/** 机身背面的进风网：深色底板嵌进背板、只露 0.1，横条再浮出 0.2，右下角带一截电源线护套。z 是背板所在的（负）坐标 */
+function backVent(w: number, h: number, y: number, z: number, body: string, n: number) {
+  const g = new THREE.Group()
+  g.add(noOutlineDeep(rbox(w, h, 0.4, shade(body, -0.45), { y, z: z + 0.1 }, 0.1)))
+  for (let k = 0; k < n; k++) g.add(noOutlineDeep(rbox(w - 0.6, (h / n) * 0.45, 0.4, shade(body, -0.1), { y: y + ((k + 0.28) * h) / n, z }, 0.1)))
+  return g
+}
 function keroseneFan(p: string[]) {
   const [body, panel, accent] = p
   const g = new THREE.Group()
@@ -1369,6 +1387,7 @@ function keroseneFan(p: string[]) {
   g.add(glow(8, 2.6, '#9fe3b0', { x: -6, y: 41.8, z: 6, rx: -PI / 2 }, 0.7))
   for (let k = 0; k < 3; k++) g.add(cyl(1.1, 1.1, 0.6, k ? M.silver : accent, { x: 4 + k * 4.2, y: 43, z: 6 }, 12))
   g.add(noOutlineDeep(rbox(16, 0.4, 4, shade(body, -0.3), { y: 41.82, z: -9 }, 0.2)))
+  g.add(backVent(24, 20, 14, -15, body, 7))
   return g
 }
 
@@ -1450,6 +1469,7 @@ function steamerHand(p: string[]) {
   const g = new THREE.Group()
   g.add(clearDeep(cup(4.6, 4.8, 9, 0.5, tank), tank, 0.4))
   g.add(clearDeep(cyl(4, 4, 5, '#9fd0ee', { y: 0.5 }, 20), '#9fd0ee', 0.5))
+  g.add(torus(4.45, 0.45, body, { y: 0.45, rx: PI / 2 })) // 水箱底圈：透明件没有描边，给它一条实的下沿
   g.add(cyl(4.8, 4.8, 1.2, body, { y: 9 }, 20))
   g.add(capsule(3, 8, body, { y: 9 }))
   g.add(rbox(10, 7, 10, body, { y: 18, z: 1.5 }, 3))

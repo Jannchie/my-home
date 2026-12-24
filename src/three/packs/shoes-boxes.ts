@@ -200,7 +200,8 @@ function shoeLast(s: LastSpec) {
 
   const sole = (color: string, inflate = 0.3) => loftSlab(color, { bot: base, top: top0, inflate })
   // 鞋垫从 u = 0.006 起：鞋面在 u0 = 0.004 封口，鞋垫要是从后跟尖 0 起，会有一小截露在封口外面
-  const insole = (color = INSOLE) => loftSlab(color, { u0: 0.006, bot: (u) => top0(u) - 0.1, top: (u) => top0(u) + 0.3, scale: 0.86 })
+  /** u1：鞋垫铺到哪里；尖头鞋要收在鞋面里，否则尖角会从鞋头戳出来 */
+  const insole = (color = INSOLE, u1 = 0.994) => loftSlab(color, { u0: 0.006, u1, bot: (u) => top0(u) - 0.1, top: (u) => top0(u) + 0.3, scale: 0.86 })
 
   /** 鞋面切片 */
   function slices(from: number, to: number, n = 30): Slice[] {
@@ -597,7 +598,7 @@ function heels(block: boolean) {
       uOpen: 0.68,
       t: 0.3,
     })
-    const g = G(L.sole(p[1], 0.15), L.insole(p[2]), L.upper(p[0]), L.collarRim(p[0], 0.16))
+    const g = G(L.sole(p[1], 0.15), L.insole(p[2], 0.86), L.upper(p[0]), L.collarRim(p[0], 0.16))
     const zh = L.z(0.07)
     const top = L.base(0.07) + 0.15
     if (block) g.add(rbox(3, top, 3, p[1], { x: L.cx(0.07), z: zh + 0.3 }, 0.5))
@@ -1074,8 +1075,9 @@ function door(w: number, h: number, kind: DoorKind, color: string, handle: strin
     if (kind === 'glass') g.add(clearDeep(rbox(w - 2 * f + 0.4, h - 2 * f + 0.4, 0.5, C.glass, { x: cx, y: f - 0.2, z: 0.9 }, 0.1), C.glass, 0.3))
     else {
       const n = Math.floor((h - 2 * f - 1) / 3.4)
+      const pitch = (h - 2 * f - 1) / n // 铺满整个门框（原来余数全留在最上面，成了一道宽缝）
       // 百叶片：0.5 厚的窄条，直角盒就够（两扇门 40 多片，圆角盒每片 108 面）
-      for (let i = 0; i < n; i++) g.add(nub(w - 2 * f + 0.4, 0.5, 2.6, color, { x: cx, y: f + 1 + i * 3.4, z: 0.9, rx: -0.6 }))
+      for (let i = 0; i < n; i++) g.add(nub(w - 2 * f + 0.4, 0.5, 2.6, color, { x: cx, y: f + 1 + i * pitch, z: 0.9, rx: -0.6 }))
     }
   }
   // 内凹拉手（只凸出 0.4）
@@ -1667,7 +1669,11 @@ function vacBag(puffy: boolean): Build {
     // 抽完气的：两摞衣服各压成一块扁板、铺满整只袋子（原来沿用随机码衣服，3.5cm 的净高只码得下一件，袋子大半是空的）
     if (puffy) g.add(clothes(w - 6, d - 6, h - 2.5, 0.8, 31))
     else for (const [x, c] of [[-13.6, CLOTH[2]], [13.6, CLOTH[0]]] as [number, string][]) g.add(rbox(25.6, 3.4, d - 7, c, { x, y: 0.8 }, 1.2))
-    g.add(clearDeep(rbox(w, h, d, p[0], {}, puffy ? 7 : 2.5), p[0], 0.32))
+    g.add(clearDeep(rbox(w, h, d, p[0], {}, puffy ? 7 : 2.5), shade(p[0], -0.1), 0.45))
+    // 四周一圈热封边（不透明）：半透明的袋身不描边，没有它就只看见两摞衣服和一根悬着的封口条
+    const r = puffy ? 7 : 2.5
+    const seal = holePanel(w + 0.4, d + 0.4, 0.6, shade(p[0], -0.12), [{ kind: 'rect', x: 0, y: 1, w: w - 1.6, h: d - 1.6, r: r - 0.8 }], {}, r, { seg: 4 })
+    g.add(P(G(seal), 0, h * 0.42, d / 2 + 0.2, -PI / 2, 0, 0))
     g.add(rbox(w - 4, 0.6, 1.2, p[1], { y: h - (puffy ? 2.4 : 0.9), z: d / 2 - 4 }, 0.25))
     g.add(cyl(3, 3, 0.8, p[2], { y: h - 0.3, x: 12 }, 20), cyl(1.6, 1.6, 1, p[1], { y: h + 0.1, x: 12 }, 16))
     return g

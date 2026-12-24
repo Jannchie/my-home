@@ -1189,11 +1189,10 @@ function clArmoire(p: string[]) {
   // 门（铰链在外侧）
   for (const s of [-1, 1]) {
     const x = s * 28.6
-    const arch: P2[] = [[-21, 28], [21, 28], [21, 140], [12, 150], [0, 153], [-12, 150], [-21, 140]]
+    const arch: P2[] = [[-21, 28], [21, 28], ...Array.from({ length: 13 }, (_, i): P2 => [21 * Math.cos((i / 12) * Math.PI), 140 + 14 * Math.sin((i / 12) * Math.PI)])]
     const parts: THREE.Object3D[] = [
       rbox(55, 160, 1.4, body, { x, y: 18, z: 29.2 }, 0.6),
       prism(arch, 0.8, panel, 30.2, x),
-      noOutlineDeep(rbox(14, 1, 0.4, gold, { x, y: 90, z: 30.8 }, 0.2)),
       rbox(1.6, 14, 1.6, gold, { x: x - s * 23.5, y: 92, z: 31 }, 0.6),
     ]
     g.add(swingDoor(parts, x + s * 27.5, 28.5, s < 0 ? 'left' : 'right'))

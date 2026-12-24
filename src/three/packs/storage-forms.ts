@@ -188,7 +188,7 @@ function pegGrid(w: number, h: number, sp: number) {
   return { xs, ys }
 }
 
-/** 洞洞板面板：八边形小孔（比 holePanel 的圆孔轻得多，几百个孔也不重），几何按规格缓存 */
+/** 洞洞板面板：六边形小孔、不倒角（孔径不到 1cm，倒角看不出来，却占了一大半面数），几何按规格缓存 */
 const panelCache = new Map<string, THREE.BufferGeometry>()
 function pegPanelGeo(w: number, h: number, t: number, sp: number) {
   const key = `${w},${h},${t},${sp}`
@@ -209,8 +209,8 @@ function pegPanelGeo(w: number, h: number, t: number, sp: number) {
   for (const x of xs)
     for (const y of ys) {
       const p = new THREE.Path()
-      for (let k = 0; k < 8; k++) {
-        const a = -((k + 0.5) / 8) * PI * 2
+      for (let k = 0; k < 6; k++) {
+        const a = -((k + 0.5) / 6) * PI * 2
         const px = x + Math.cos(a) * 0.45
         const py = y + Math.sin(a) * 0.45
         if (k === 0) p.moveTo(px, py)
@@ -219,9 +219,8 @@ function pegPanelGeo(w: number, h: number, t: number, sp: number) {
       p.closePath()
       s.holes.push(p)
     }
-  const bevel = 0.2
-  geo = new THREE.ExtrudeGeometry(s, { depth: t - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: 3 })
-  geo.translate(0, 0, -t / 2 + bevel)
+  geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 3 })
+  geo.translate(0, 0, -t / 2)
   // 模块级缓存、多件家具共用：标记共享，disposeUnshared 不释放
   geo.userData.shared = true
   panelCache.set(key, geo)
@@ -1198,11 +1197,13 @@ function pliersBody(p: string[]) {
   // 挂绳环在手柄尾端
   g.add(torus(1.5, 0.25, acc, { x: -1.0, y: -1.8 }))
   for (const s of [-1, 1]) {
-    g.add(slat([s * 1.0, -3.4, 0], [s * 0.9, -12, 0], 1.6, 1.2, grip))
-    g.add(slat([s * 0.8, -12, 0], [s * 0.45, -16, 0], 1.1, 0.8, metal))
-    g.add(slat([s * 0.45, -16, 0], [s * 0.25, -20, 0], 0.8, 0.7, metal))
+    // 手柄外张、过轴后是宽钳头往尖处收（原来两柄并成一根方条，看不出是钳子）
+    g.add(slat([s * 1.7, -3.2, 0], [s * 1.6, -7.4, 0], 1.3, 1.2, grip))
+    g.add(slat([s * 1.6, -7, 0], [s * 0.6, -12.6, 0], 1.3, 1.2, grip))
+    g.add(slat([s * 0.65, -12.2, 0], [s * 0.6, -16.4, 0], 1.3, 0.9, metal))
+    g.add(slat([s * 0.6, -15.8, 0], [s * 0.35, -20, 0], 0.9, 0.7, metal))
   }
-  g.add(cylZ(0.9, 1.1, metal, 0, -15.6, 0, 12))
+  g.add(cylZ(1.2, 1.3, metal, 0, -13.9, 0, 14))
   return g
 }
 function wrenchBody(p: string[]) {
@@ -1541,8 +1542,8 @@ const FORM_ITEMS: AssetDef[] = [
     { id: 'sf-scissors-hanging', form: 'hanging', dims: [9.9, 7.3, 20.3], build: (p) => toolHang(scissorsBody(p), 0.6, 2.4) },
   ]),
   ...forms('钳子', 'tabletop', TOOL_PALS, [
-    { id: 'sf-pliers-lying', form: 'lying', dims: [4.6, 20.1, 1.5], build: (p) => laid(pliersBody(p), -PI / 2) },
-    { id: 'sf-pliers-hanging', form: 'hanging', dims: [4.6, 7.3, 21.2], build: (p) => toolHang(pliersBody(p), 0.3, 0.5) },
+    { id: 'sf-pliers-lying', form: 'lying', dims: [5.1, 20, 1.3], build: (p) => laid(pliersBody(p), -PI / 2) },
+    { id: 'sf-pliers-hanging', form: 'hanging', dims: [5.1, 7.3, 21.2], build: (p) => toolHang(pliersBody(p), 0.3, 0.5) },
   ]),
   ...forms('螺丝刀组', 'tabletop', TOOL_PALS, [
     { id: 'sf-drivers-lying', form: 'lying', dims: [12.3, 17, 1.9], build: driversLying },
@@ -1596,10 +1597,10 @@ const TISSUE_PALS: Pal[] = [
   ['japanese', [J.washi, J.ai, J.shu]],
   ['retro', [R.cream, R.teal, R.orange]],
 ]
-function puff(g: THREE.Group, y: number, s = 1) {
-  const a = ball(2.6 * s, WHITE, { y: y + 1.4 * s, x: -0.6 * s }, [1, 1, 0.3])
+function puff(g: THREE.Group, y: number, s = 1, x = 0) {
+  const a = ball(2.6 * s, WHITE, { y: y + 1.4 * s, x: x - 0.6 * s }, [1, 1, 0.3])
   a.rotation.set(0.2, 0.3, 0.25)
-  const b = ball(2.2 * s, WHITE, { y: y + 1.1 * s, x: 1 * s }, [1, 1, 0.3])
+  const b = ball(2.2 * s, WHITE, { y: y + 1.1 * s, x: x + 1 * s }, [1, 1, 0.3])
   b.rotation.set(-0.15, -0.4, -0.3)
   g.add(a, b)
 }
@@ -1621,8 +1622,9 @@ function tissueRect(p: string[]) {
 }
 function tissueSoft(p: string[]) {
   const [main, sec] = p
-  const g = G(ball(1, main, { y: 3.2 }, [9.5, 3.2, 5.5]), ball(1, sec, { y: 3.2, x: -5 }, [3, 3.4, 5.7]), rbox(9, 0.4, 2.2, shade(main, -0.25), { y: 6.15 }, 0.15))
-  puff(g, 5.9, 0.8)
+  // 枕形软包：鼓起的包身 + 两头压平的封边（原来是一颗椭球，看着像蛋）
+  const g = G(rbox(16.6, 6.2, 11, main, { y: 0.15 }, 2.6), rbox(19, 0.4, 10.2, shade(main, -0.06), { y: 3 }, 0.2), rbox(3.4, 0.4, 7, sec, { x: -3.9, y: 6.1 }, 0.15), rbox(7, 0.4, 2.2, shade(main, -0.25), { y: 6.1, x: 2 }, 0.15))
+  puff(g, 5.9, 0.8, 2)
   return ground(g)
 }
 const ROLL_PALS: Pal[] = [
@@ -1655,7 +1657,7 @@ function wipesCanister(p: string[]) {
 }
 function wipesPouch(p: string[]) {
   const [main, sec] = p
-  const g = G(ball(1, main, { y: 2 }, [10, 2, 6]), rbox(8, 0.6, 4.6, sec, { y: 3.6 }, 0.3), rbox(6, 0.3, 2.8, shade(sec, -0.2), { y: 4.0 }, 0.15))
+  const g = G(rbox(17.6, 3.75, 11.6, main, {}, 1.8), rbox(20, 0.4, 10.6, shade(main, -0.06), { y: 1.7 }, 0.2), rbox(8, 0.6, 4.6, sec, { y: 3.6 }, 0.3), rbox(6, 0.3, 2.8, shade(sec, -0.2), { y: 4.0 }, 0.15))
   return ground(g)
 }
 function maskBox(p: string[]) {
@@ -1745,7 +1747,8 @@ function charger(p: string[]) {
   g.add(cyl(0.6, 0.6, 1, sec, { x: 0, y: 0.9, z: 2.3, rx: PI / 2 }, 10))
   g.add(torus(3, 0.25, main, { x: 6.6, y: 0.25, rx: PI / 2 }))
   g.add(torus(2.7, 0.25, main, { x: 6.8, y: 0.75, rx: PI / 2 }))
-  g.add(rod3([2.3, 0.5, 2.6], [4.4, 0.25, 2.2], 0.25, main, 8))
+  // 线从正面插口出来，顺势盘进线圈（原来从方块侧角冒出，和插口对不上）
+  g.add(cappedTube([[0, 0.9, 3], [0.5, 0.6, 4.2], [2.4, 0.3, 4.4], [4.8, 0.25, 3.6], [6.6, 0.25, 3]], 0.25, main, { ...TUBE, seg: 20 }))
   g.add(rbox(1.2, 0.7, 2.4, sec, { x: 7.6, y: 0, z: 4.2 }, 0.25))
   return ground(g)
 }
@@ -1765,10 +1768,10 @@ const TISSUE_EXTRA = (label: string) => ({ sizeLabel: label })
 const DAILY: AssetDef[] = [
   prop('sf-tissue-cube', '抽纸盒', 'tabletop', [12.4, 12.4, 16.5], TISSUE_PALS, tissueCube, TISSUE_EXTRA('方形')),
   prop('sf-tissue-rect', '抽纸盒', 'tabletop', [24, 12.5, 12.7], TISSUE_PALS, tissueRect, TISSUE_EXTRA('长方形')),
-  prop('sf-tissue-soft', '抽纸盒', 'tabletop', [19, 11.4, 9.3], TISSUE_PALS, tissueSoft, TISSUE_EXTRA('软抽')),
+  prop('sf-tissue-soft', '抽纸盒', 'tabletop', [19, 11, 9.1], TISSUE_PALS, tissueSoft, TISSUE_EXTRA('软抽')),
   prop('sf-toilet-roll', '卷纸', 'tabletop', [11, 16.1, 10.1], ROLL_PALS, toiletRoll),
   prop('sf-wipes-canister', '桶装酒精湿巾', 'tabletop', [9.6, 9.6, 22.2], WIPE_PALS, wipesCanister),
-  prop('sf-wipes-pouch', '湿巾袋装', 'tabletop', [20, 12, 4.3], WIPE_PALS, wipesPouch),
+  prop('sf-wipes-pouch', '湿巾袋装', 'tabletop', [20, 11.6, 4.3], WIPE_PALS, wipesPouch),
   prop('sf-mask-box', '口罩盒', 'tabletop', [19.4, 9.9, 11.1], WIPE_PALS, maskBox),
   prop('sf-swab-case', '棉签盒', 'tabletop', [8, 8, 9.4], CARE_PALS, swabCase),
   prop('sf-hand-cream', '护手霜', 'tabletop', [5, 13.8, 2.7], CARE_PALS, handCream),
@@ -1778,7 +1781,7 @@ const DAILY: AssetDef[] = [
   prop('sf-remote-tv', '遥控器', 'tabletop', [5, 18, 2], REMOTE_PALS, remoteTV, REMOTE_EXTRA('电视')),
   prop('sf-remote-ac', '遥控器', 'tabletop', [5.5, 13, 2.2], REMOTE_PALS, remoteAC, REMOTE_EXTRA('空调')),
   prop('sf-remote-light', '遥控器', 'tabletop', [7, 7, 1.6], REMOTE_PALS, remoteLight, REMOTE_EXTRA('灯')),
-  prop('sf-charger', '充电器和线', 'tabletop', [12.1, 9.2, 3], REMOTE_PALS, charger),
+  prop('sf-charger', '充电器和线', 'tabletop', [12.2, 9.2, 3.1], REMOTE_PALS, charger),
   prop('sf-nail-clipper', '指甲剪', 'tabletop', [1.6, 7.4, 2.4], TOOL_PALS, nailClipper),
 ]
 
@@ -1996,6 +1999,8 @@ function torsoGeo(g: GSpec) {
   torsoCache.set(key, geo)
   return geo
 }
+/** 长袖往外张开的角度 */
+const SLEEVE_TILT = 0.06
 const garmentZ = (g: GSpec) => 0.6 + g.T / 2 + (g.collar === 'hood' ? 1.6 : 0)
 function garmentHang(p: string[], g: GSpec) {
   const [main, wood, acc] = p
@@ -2019,14 +2024,24 @@ function garmentHang(p: string[], g: GSpec) {
       sl.rotation.z = s * 0.5
       out.add(sl)
     } else {
-      const sl = rbox(8.5, g.sleeve, g.T + 0.4, main, {}, 1.2)
-      sl.position.set(s * (g.sw / 2 - 4), yS - 1.2 - g.sleeve / 2, zc)
-      sl.rotation.z = s * 0.04
+      // 肩头接在身片肩角上，往下微微张开，和收窄的身片之间留出缝（原来袖子和身片一样宽地叠在一起，看着是一块没袖子的板）
+      const cx = s * (g.sw / 2 - 3.6 + Math.sin(SLEEVE_TILT) * (g.sleeve / 2))
+      const sl = rbox(7.4, g.sleeve, g.T + 0.4, main, {}, 1.2)
+      sl.position.set(cx, yS + 0.2 - g.sleeve / 2, zc)
+      sl.rotation.z = s * SLEEVE_TILT
       out.add(sl)
+      if (g.quilt)
+        for (let i = 1; i <= g.quilt; i++) {
+          const k = i / (g.quilt + 1)
+          const q = rbox(7.7, 0.7, g.T + 0.7, dark, {}, 0.3)
+          q.position.set(s * (g.sw / 2 - 3.6 + Math.sin(SLEEVE_TILT) * g.sleeve * k), yS + 0.2 - g.sleeve * k, zc)
+          q.rotation.z = s * SLEEVE_TILT
+          out.add(q)
+        }
       if (g.rib) {
-        const cf = rbox(8.9, 3, g.T + 0.8, dark, {}, 0.6)
-        cf.position.set(s * (g.sw / 2 - 4) + s * Math.sin(0.04) * (g.sleeve / 2 - 1.5), yS - 1.2 - g.sleeve + 1.5, zc)
-        cf.rotation.z = s * 0.04
+        const cf = rbox(7.8, 3, g.T + 0.8, dark, {}, 0.6)
+        cf.position.set(cx + s * Math.sin(SLEEVE_TILT) * (g.sleeve / 2 - 1.5), yS + 0.2 - g.sleeve + 1.5, zc)
+        cf.rotation.z = s * SLEEVE_TILT
         out.add(cf)
       }
     }
@@ -2106,35 +2121,35 @@ const GARMENT_PALS: Record<string, Pal[]> = {
   raincoat: [['cute', [C.lemon, C.white, C.sky]], ['modern', [M.char, M.black, M.silver]], ['nordic', [N.blue, N.oak, N.white]], ['retro', [R.mustard, R.caramel, R.red]], ['industrial', ['#5d6b5a', I.iron, I.rust]]],
 }
 const GARMENT_LIST: [string, string, GSpec, [number, number, number, FoldKind]][] = [
-  ['coat', '大衣', { sw: 46, cw: 46, hw: 54, L: 100, T: 3.2, sleeve: 58, collar: 'lapel', buttons: 4, pockets: true }, [36, 42, 8, 'collar']],
-  ['down', '羽绒服', { sw: 48, cw: 48, hw: 48, L: 68, T: 5, sleeve: 56, collar: 'turtle', zip: true, quilt: 5 }, [36, 40, 12, 'quilt']],
-  ['suit', '西装外套', { sw: 44, cw: 42, hw: 42, L: 70, T: 2.4, sleeve: 58, collar: 'lapel', buttons: 2, pockets: true }, [32, 40, 6, 'collar']],
-  ['hoodie', '卫衣', { sw: 46, cw: 46, hw: 44, L: 64, T: 2.6, sleeve: 56, collar: 'hood', kanga: true, rib: true }, [32, 36, 7, 'hood']],
-  ['cardigan', '开衫', { sw: 44, cw: 42, hw: 42, L: 62, T: 2, sleeve: 54, collar: 'v', buttons: 5, rib: true }, [30, 34, 5, 'buttons']],
+  ['coat', '大衣', { sw: 46, cw: 33, hw: 37, L: 100, T: 3.2, sleeve: 58, collar: 'lapel', buttons: 4, pockets: true }, [36, 42, 8, 'collar']],
+  ['down', '羽绒服', { sw: 48, cw: 34, hw: 35, L: 68, T: 5, sleeve: 56, collar: 'turtle', zip: true, quilt: 5 }, [36, 40, 12, 'quilt']],
+  ['suit', '西装外套', { sw: 44, cw: 31, hw: 32, L: 70, T: 2.4, sleeve: 58, collar: 'lapel', buttons: 2, pockets: true }, [32, 40, 6, 'collar']],
+  ['hoodie', '卫衣', { sw: 46, cw: 33, hw: 33, L: 64, T: 2.6, sleeve: 56, collar: 'hood', kanga: true, rib: true }, [32, 36, 7, 'hood']],
+  ['cardigan', '开衫', { sw: 44, cw: 31, hw: 32, L: 62, T: 2, sleeve: 54, collar: 'v', buttons: 5, rib: true }, [30, 34, 5, 'buttons']],
   ['dress', '连衣裙', { sw: 41, cw: 32, hw: 60, L: 100, T: 1.6, sleeve: 0, short: true, collar: 'round', belt: true }, [30, 38, 5, 'collar']],
-  ['shirt', '衬衫', { sw: 44, cw: 44, hw: 44, L: 70, T: 1.4, sleeve: 58, collar: 'shirt', buttons: 6 }, [28, 36, 4, 'buttons']],
-  ['sweater', '毛衣', { sw: 46, cw: 46, hw: 44, L: 62, T: 2.8, sleeve: 54, collar: 'turtle', rib: true }, [32, 34, 7, 'collar']],
-  ['raincoat', '雨衣', { sw: 48, cw: 48, hw: 56, L: 96, T: 1.8, sleeve: 58, collar: 'hood', buttons: 4, pockets: true }, [30, 36, 6, 'hood']],
+  ['shirt', '衬衫', { sw: 44, cw: 31, hw: 32, L: 70, T: 1.4, sleeve: 58, collar: 'shirt', buttons: 6 }, [28, 36, 4, 'buttons']],
+  ['sweater', '毛衣', { sw: 46, cw: 33, hw: 33, L: 62, T: 2.8, sleeve: 54, collar: 'turtle', rib: true }, [32, 34, 7, 'collar']],
+  ['raincoat', '雨衣', { sw: 48, cw: 35, hw: 39, L: 96, T: 1.8, sleeve: 58, collar: 'hood', buttons: 4, pockets: true }, [30, 36, 6, 'hood']],
 ]
 const GDIMS: Record<string, Dims> = {
   'sf-coat-folded': [36, 42, 8.5],
-  'sf-coat-hanging': [54, 5.6, 105.4],
+  'sf-coat-hanging': [53, 5.6, 105.4],
   'sf-down-folded': [36, 40, 12.3],
-  'sf-down-hanging': [50.6, 7.4, 73.4],
+  'sf-down-hanging': [54.8, 7.4, 73.4],
   'sf-suit-folded': [32, 40, 6.5],
-  'sf-suit-hanging': [46.7, 4.8, 75.4],
+  'sf-suit-hanging': [51, 4.8, 75.4],
   'sf-hoodie-folded': [32, 36, 8.4],
-  'sf-hoodie-hanging': [49.1, 6.5, 70.8],
+  'sf-hoodie-hanging': [53.2, 6.5, 69.6],
   'sf-cardigan-folded': [30, 34, 5.6],
-  'sf-cardigan-hanging': [47, 4.4, 68.4],
+  'sf-cardigan-hanging': [51, 4.4, 67.6],
   'sf-dress-folded': [30, 38, 5.5],
   'sf-dress-hanging': [60, 4, 105.4],
   'sf-shirt-folded': [28, 36, 4.6],
-  'sf-shirt-hanging': [46.7, 3.8, 75.4],
+  'sf-shirt-hanging': [51, 3.8, 75.4],
   'sf-sweater-folded': [32, 34, 7.5],
-  'sf-sweater-hanging': [49, 5.2, 68.8],
+  'sf-sweater-hanging': [53, 5.2, 67.6],
   'sf-raincoat-folded': [30, 36, 7.4],
-  'sf-raincoat-hanging': [56, 5.8, 101.4],
+  'sf-raincoat-hanging': [55, 5.8, 101.4],
 }
 const GARMENT_ITEMS: AssetDef[] = GARMENT_LIST.flatMap(([key, name, spec, [fw, fd, fh, fk]]) =>
   forms(name, 'deco', GARMENT_PALS[key], [
@@ -2278,7 +2293,10 @@ function crossHanging(p: string[]) {
 }
 function handBag(p: string[]) {
   const [main, sec, acc] = p
-  return G(rbox(30, 21, 12, main, { y: 1.6 }, 2.4), rbox(31, 2, 13, sec, {}, 0.6), rbox(4, 2.4, 0.6, acc, { y: 16, z: 6.2 }, 0.3))
+  // 包底一圈包边贴着包身，下面四颗底钉（原来是一块比包身还宽的底板，像立在托盘上）
+  const g = G(rbox(30, 22, 12, main, { y: 0.6 }, 2.4), rbox(30.4, 6, 12.4, sec, { y: 0.4 }, 2.5), rbox(4, 2.4, 0.6, acc, { y: 16, z: 6.1 }, 0.3))
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(0.7, 0.7, 0.8, acc, { x: sx * 11, z: sz * 3 }, 10))
+  return g
 }
 function handStanding(p: string[]) {
   const [, sec] = p
@@ -2326,8 +2344,8 @@ const MORE_WEAR: AssetDef[] = [
     { id: 'sf-crossbody-hanging', form: 'hanging', dims: [23.6, 10.2, 55], build: crossHanging },
   ]),
   ...forms('手提包', 'deco', BAG_PALS, [
-    { id: 'sf-handbag-standing', form: 'standing', dims: [31, 13, 30.9], build: handStanding },
-    { id: 'sf-handbag-hanging', form: 'hanging', dims: [31, 14.5, 42.6], build: handHanging },
+    { id: 'sf-handbag-standing', form: 'standing', dims: [30.4, 12.6, 30.9], build: handStanding },
+    { id: 'sf-handbag-hanging', form: 'hanging', dims: [30.4, 14.4, 42.6], build: handHanging },
   ]),
 ]
 

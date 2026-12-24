@@ -214,7 +214,9 @@ function terraPot(rTop: number, h: number, color: string, saucer = true): Pot {
 /** 上釉陶盆：鼓肚轮廓 + 口沿下一圈流釉 */
 function glazedPot(R: number, h: number, color: string, accent: string, seed = 1): Pot {
   const t = 0.8
-  const prof: [number, number][] = [[R * 0.6, 0], [R * 0.8, h * 0.16], [R * 0.97, h * 0.42], [R, h * 0.62], [R * 0.93, h * 0.86], [R * 0.9, h - t / 2]]
+  // 控制点之间用样条补点：只有六个点时盆身侧影是一节节的折线
+  const ctl = [[R * 0.6, 0], [R * 0.8, h * 0.16], [R * 0.97, h * 0.42], [R, h * 0.62], [R * 0.93, h * 0.86], [R * 0.9, h - t / 2]]
+  const prof = new THREE.SplineCurve(ctl.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(12).map((v): [number, number] => [Math.min(v.x, R), v.y])
   const g = G(hollowLathe(prof, t, color))
   const yr = h - 1.5
   g.add(torus(rAt(prof, yr) + 0.02, 0.42, accent, { y: yr, rx: PI / 2 }))
@@ -1434,14 +1436,14 @@ function soilBag(p: string[]) {
 function fertilizer(p: string[]) {
   const [body, cap, label] = p
   const g = new THREE.Group()
-  g.add(rbox(8.5, 17, 5.5, body, {}, 1.8))
+  g.add(rbox(8.5, 17, 5.5, body, {}, 1.2))
   g.add(torus(2.0, 0.65, body, { x: -1.9, y: 17.2 }))
   g.add(cyl(1.5, 1.5, 1.6, body, { x: 2, y: 16.6 }, 14))
   g.add(cyl(1.9, 1.9, 2.4, cap, { x: 2, y: 18 }, 16))
-  g.add(rbox(7, 8.5, 0.4, label, { y: 3.5, z: 2.75 }, 0.3))
+  g.add(rbox(5.9, 8.5, 0.4, label, { y: 3.5, z: 2.75 }, 0.3))
   g.add(noOutline(ball(1.4, LEAF, { x: -1.2, y: 8.6, z: 3.0, rz: 0.5 }, [0.55, 1, 0.25])))
   g.add(noOutline(ball(1.2, LEAF_D, { x: 0.8, y: 8.2, z: 3.0, rz: -0.5 }, [0.55, 1, 0.25])))
-  g.add(rbox(5, 0.8, 0.5, shade(label, -0.3), { y: 5.2, z: 2.85 }, 0.2)) // 背面收在标签厚度里（以前和标签背面共面）
+  g.add(rbox(4.4, 0.8, 0.5, shade(label, -0.3), { y: 5.2, z: 2.85 }, 0.2)) // 背面收在标签厚度里（以前和标签背面共面）
   return g
 }
 
@@ -1651,11 +1653,12 @@ function hoseReel(p: string[]) {
   g.add(rod3([-17, 44, 0], [17, 44, 0], 1.2, frame))
   g.add(rod3([-8, 44, 0], [8, 44, 0], 1.6, RUBBER, 12))
   g.add(rod3([-18, ax, 0], [18.6, ax, 0], 0.9, STEEL))
-  g.add(cyl(8.6, 8.6, 28, shade(frame, 0.1), { y: ax - 14, rz: PI / 2 }, 20))
+  g.add(cyl(10.1, 10.1, 28, shade(frame, 0.1), { y: ax - 14, rz: PI / 2 }, 20))
+  // 外层软管底下垫一段同色圆筒，代替看不见的里层管圈（原来三层全做，两万面里一多半埋在里面）
+  g.add(cyl(11.6, 11.6, 15.6, hose, { x: -5.6, y: ax - 7.8, rz: PI / 2 }, 24))
   for (const x of [-14.5, 14.5]) g.add(cyl(15, 15, 1, frame, { x, y: ax - 0.5, rz: PI / 2 }, 28))
-  // 软管一圈压一圈：圈距 1.5、层距 1.5（管粗 1.6），最里层压在绕线鼓上。以前圈距 1.68、最里层离鼓 0.4，每一圈都是悬着的。
-  // 四十多圈挤在一起，一圈 24 段就够（默认 32 段，这一卷软管原来两万四千面）
-  for (const [r, x0, x1] of [[9.2, -12.75, 12.75], [10.7, -12.75, 12.75], [12.2, -12.75, 3]] as [number, number, number][])
+  // 软管一圈压一圈，圈距 1.5（管粗 1.6）：右边一层压在绕线鼓上，左边多绕一层。挤在一起的圈 24 段就够
+  for (const [r, x0, x1] of [[10.7, 3.75, 12.75], [12.2, -12.75, 2.25]] as [number, number, number][])
     for (let x = x0; x <= x1 + 0.01; x += 1.5) g.add(torus(r, 0.8, hose, { x, y: ax, ry: PI / 2 }, PI * 2, [8, 24]))
   g.add(rod3([18.6, ax, 0], [18.6, ax + 8, 3], 0.7, STEEL, 8))
   g.add(rod3([18.6, ax + 8, 3], [22.6, ax + 8, 3], 0.9, acc))
