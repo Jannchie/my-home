@@ -365,11 +365,21 @@ export function canOpen(c: StowCtx, cab: Furniture) {
   const y1 = base + open.max.y
   const mine = new Set([cab.id, ...propsOn({ furniture: d.out }, cab).map((o) => o.id)])
   const half = Math.max(plan.wall, plan.wallOuter ?? plan.wall) / 2
-  // 占用表里的东西（按各自的立体范围：壁挂物、挂件、贴附物都算）和柜门伸出部分在高度上重叠的
+  // 占用表里的东西（按各自的立体范围：壁挂物、挂件、贴附物都算）和柜门伸出部分在高度上重叠的。
+  // 挂得低的柜子（翻板写字柜）要人站 / 坐在跟前用：翻板底下的落地家具（被炉）就算比它矮、碰不到，也不打开
+  const low = y0 < 120
   const others = d.occ
     .bodies()
-    .filter((b) => !mine.has(b.f.id) && b.def.h > 3 && Math.min(y1, b.hi) - Math.max(y0, b.lo) > 2)
+    .filter((b) => !mine.has(b.f.id) && b.def.h > 3 && Math.min(y1, b.hi) - Math.max(low && b.layer === 'floor' ? 0 : y0, b.lo) > 2)
     .map((b) => b.box)
+  // 别的柜子已经开着的：拉出来的抽屉、打开的门扇也算（占用表只登记关着时的占地，两只抽屉会对着拉进彼此里）
+  for (const o of d.out) {
+    if (!o.open || o.id === cab.id || !ASSET_MAP.get(o.asset)?.openable) continue
+    const b = boxesOf(o.asset).open
+    if (Math.min(y1, (o.z ?? 0) + b.max.y) - Math.max(y0, (o.z ?? 0) + b.min.y) <= 2) continue
+    const ps = [b.min.x, b.max.x].flatMap((x) => [b.min.z, b.max.z].map((z) => toWorld(o, x, z)))
+    others.push({ x0: Math.min(...ps.map((p) => p.x)), y0: Math.min(...ps.map((p) => p.y)), x1: Math.max(...ps.map((p) => p.x)), y1: Math.max(...ps.map((p) => p.y)) })
+  }
   const solid = plan.fixtures.filter((fx) => fx.kind !== 'builtin' && fx.kind !== 'fridge' && fx.kind !== 'washer').map(fixtureBox)
   // 门扇开合范围、门口前的通道、楼梯口也不能挡（不含落地窗前：柜门开着也过得去）
   const doorZones = new Map<string, { x0: number; y0: number; x1: number; y1: number }[]>()

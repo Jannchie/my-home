@@ -6,7 +6,7 @@ import { ball, capsule, cyl, markMirror, puck, rbox, shade, toon, torus, tray } 
 import { C, G, SWING_OPEN, holePanel, legs, lPoly, movable, rectPoly, rng, rod, shell, slab, type AssetDef, type DoorMotion, type SurfaceDef } from '../kit'
 import { trayBoxLevel, trayDrawer } from '../cabinetKit'
 import { soft, type SoftFn } from '../geo'
-import { glassPane, rod3, type V3 } from '../geo'
+import { glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
 
 // ---------- 小工具 ----------
@@ -1045,7 +1045,7 @@ function kaidan(p: string[]) {
     for (let k = 0; k < rows; k++) {
       const y = k * 22.5 + 1.2
       g.add(rbox(bw - 2.4, 1.2, d - 1.2, main, { x, y: k * 22.5, z: 0.3 }, 0.3))
-      const face = [rbox(bw - 3.5, 19.6, 1.4, fronts, { x, y, z: d / 2 + 0.3 }, 0.6), torus(2, 0.5, iron, { x, y: y + 11, z: d / 2 + 1.6 }), rbox(5, 2.4, 0.6, iron, { x, y: y + 13.4, z: d / 2 + 1.1 }, 0.3)]
+      const face = [rbox(bw - 3.5, 19.6, 1.4, fronts, { x, y, z: d / 2 + 0.3 }, 0.6), torus(2, 0.5, iron, { x, y: y + 11, z: d / 2 + 1.6 }, Math.PI * 2, [6, 20]), rbox(5, 2.4, 0.6, iron, { x, y: y + 13.4, z: d / 2 + 1.1 }, 0.3)]
       g.add(drawer(face, ...trays[n++], shade(fronts, 0.06)))
     }
   })
@@ -1174,10 +1174,12 @@ function rockingHorse(p: string[]) {
   head.rotation.z = -1.2
   g.add(head)
   g.add(ball(6.4, shade(main, 0.08), { x: 41, y: 62.5 }))
+  for (const s of [-1, 1]) g.add(noOutlineDeep(ball(1.3, C.ink, { x: 37, y: 68.5, z: s * 6.6 })))
   // 耳朵根埋进头顶（原来在 y = 73，离头顶还有近 2cm，两只耳朵悬着）
   for (const s of [-1, 1]) g.add(cyl(0.3, 2.6, 7.5, main, { x: 28, y: 70.2, z: s * 4, rx: s * 0.2 }, 8))
   // 鬃毛 + 尾巴
-  for (let i = 0; i < 5; i++) g.add(ball(3.4, acc, { x: 14 + i * 3.2, y: 50 + i * 5, z: 0 }))
+  // 鬃毛贴着脖子后侧往上排（原来的一串球大半埋在脖子里）
+  for (let i = 0; i < 5; i++) g.add(ball(3.4, acc, { x: 14 + i * 2.4, y: 54 + i * 4.4, z: 0 }))
   const tail = capsule(3, 12, acc)
   tail.position.set(-27, 46, 0)
   tail.rotation.z = 0.8

@@ -671,16 +671,16 @@ const BS_PALS: Pal[] = [
 // ---------- 定义 ----------
 
 export const DAILY_OBJECTS: AssetDef[] = [
-  define('do-turning-sandtimer', '三联翻转沙漏', 'deco', [25, 9, 20.3], TT_PALS, fitBuild(turningSandtimer), { ...PROP, type: 'decor', tags: ['high-ok'], mats: ['wood', 'metal', 'stone', 'stone', 'stone'] }),
-  define('do-brass-telescope', '桌面黄铜望远镜', 'deco', [20.2, 33.8, 33.1], BT_PALS, fitBuild(brassTelescope), { ...PROP, type: 'science-kit', tags: ['decor'], mats: ['metal', 'wood', 'leather'] }),
-  define('do-carousel-box', '旋转木马八音盒', 'deco', [23.2, 19.6, 26.8], CB_PALS, fitBuild(carouselBox), { ...PROP, type: 'decor', tags: ['high-ok'], mats: ['paint', 'paint', 'paint'] }),
+  define('do-turning-sandtimer', '三联翻转沙漏', 'deco', [25, 9, 20.3], TT_PALS, fitBuild(turningSandtimer), { ...PROP, type: 'decor', tags: ['high-ok', 'spot-shelf'], mats: ['wood', 'metal', 'stone', 'stone', 'stone'] }),
+  define('do-brass-telescope', '桌面黄铜望远镜', 'deco', [20.2, 33.8, 33.1], BT_PALS, fitBuild(brassTelescope), { ...PROP, type: 'science-kit', tags: ['decor', 'spot-shelf'], mats: ['metal', 'wood', 'leather'] }),
+  define('do-carousel-box', '旋转木马八音盒', 'deco', [23.2, 19.6, 26.8], CB_PALS, fitBuild(carouselBox), { ...PROP, type: 'decor', tags: ['high-ok', 'spot-shelf'], mats: ['paint', 'paint', 'paint'] }),
   define('do-globe-lamp', '地球仪台灯', 'lighting', [20.8, 18.8, 27.8], GL_PALS, fitBuild(globeLamp), { ...PROP, type: 'table-lamp', tags: ['lamp', 'light'], mats: ['frosted', 'frosted', 'wood'] }),
   define('do-origami-lamp', '折纸台灯', 'lighting', [20.6, 22.6, 28.6], OL_PALS, fitBuild(origamiLamp), { ...PROP, type: 'table-lamp', tags: ['lamp', 'light'], mats: ['paper', 'wood'] }),
   define('do-jewelry-tiers', '分层首饰托盘', 'bedroom', [25, 16.8, 22.4], JT_PALS, fitBuild(jewelryTiers), { ...PROP, type: 'decor', mats: ['wood', 'fabric'] }),
   define('do-dial-timer', '拨盘计时器', 'tabletop', [11.2, 7.1, 11.8], DT_PALS, fitBuild(dialTimer), { ...PROP, type: 'sundries', mats: ['plastic', 'plastic', 'plastic'] }),
-  define('do-wood-dino', '木片恐龙骨架', 'deco', [36.6, 11.6, 26.2], WD_PALS, fitBuild(woodDino), { ...PROP, type: 'model', tags: ['decor'], mats: ['wood', 'wood'] }),
-  define('do-aroma-stone', '扩香石', 'deco', [20, 16.4, 9], AS_PALS, fitBuild(aromaStone), { ...PROP, type: 'decor', mats: ['ceramic', 'stone', 'stone'] }),
-  define('do-mini-bookshelf', '桌上小书架（带绿植）', 'tabletop', [36, 16, 29], MS_PALS, fitBuild(miniBookshelf), { ...PROP, type: 'decor', tags: ['leafy'], mats: ['wood', 'ceramic', 'paper', 'paper', 'paper', 'paper'] }),
-  define('do-galileo', '伽利略温度计', 'deco', [10.8, 10.8, 34], GT_PALS, fitBuild(galileo), { ...PROP, type: 'science-kit', tags: ['decor', 'high-ok'], mats: ['wood', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass'] }),
-  define('do-balance-scale', '黄铜天平', 'deco', [34, 13, 30.6], BS_PALS, fitBuild(balanceScale), { ...PROP, type: 'science-kit', tags: ['decor'], mats: ['metal', 'wood', 'paint'] }),
+  define('do-wood-dino', '木片恐龙骨架', 'deco', [36.6, 11.6, 26.2], WD_PALS, fitBuild(woodDino), { ...PROP, type: 'model', tags: ['decor', 'spot-shelf'], mats: ['wood', 'wood'] }),
+  define('do-aroma-stone', '扩香石', 'deco', [20, 16.4, 9], AS_PALS, fitBuild(aromaStone), { ...PROP, type: 'decor', tags: ['spot-shelf'], mats: ['ceramic', 'stone', 'stone'] }),
+  define('do-mini-bookshelf', '桌上小书架（带绿植）', 'tabletop', [36, 16, 29], MS_PALS, fitBuild(miniBookshelf), { ...PROP, type: 'decor', tags: ['leafy', 'spot-shelf'], mats: ['wood', 'ceramic', 'paper', 'paper', 'paper', 'paper'] }),
+  define('do-galileo', '伽利略温度计', 'deco', [10.8, 10.8, 34], GT_PALS, fitBuild(galileo), { ...PROP, type: 'science-kit', tags: ['decor', 'high-ok', 'spot-shelf'], mats: ['wood', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass'] }),
+  define('do-balance-scale', '黄铜天平', 'deco', [34, 13, 30.6], BS_PALS, fitBuild(balanceScale), { ...PROP, type: 'science-kit', tags: ['decor', 'spot-shelf'], mats: ['metal', 'wood', 'paint'] }),
 ]

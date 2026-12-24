@@ -674,6 +674,7 @@ export const HOME_MACHINES: AssetDef[] = [
   }),
   fronted(1.6, 'hm-dishwasher', '落地洗碗机', 'appliance', [DW.w, DW.d, DW.h], DISH_PALS, dishwasher, {
     type: 'appliance',
+    tags: ['spot-kitchen'],
     mats: ['metal', 'metal', 'metal'],
     surface: DW.h,
     surfaceShape: [rectPoly(-29, -28.5, 29, 28.5)],
@@ -682,7 +683,7 @@ export const HOME_MACHINES: AssetDef[] = [
   }),
   fronted(1.7, 'hm-sterilizer', '餐具消毒柜', 'kitchenware', [SZ.w, SZ.d, SZ.h], STER_PALS, sterilizer, {
     type: 'appliance',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-kitchen'],
     mats: ['metal', 'metal', 'metal'],
     surface: SZ.h,
     surfaceShape: [rectPoly(-21, -18, 21, 17)],
@@ -691,7 +692,7 @@ export const HOME_MACHINES: AssetDef[] = [
   }),
   fronted(2, 'hm-keg-cooler', '生啤柜', 'appliance', [KG.w, KG.d, 125.4], KEG_PALS, kegCooler, {
     type: 'kitchenware',
-    tags: ['appliance'],
+    tags: ['appliance', 'spot-dining'],
     mats: ['metal', 'metal', 'metal'],
     // 酒桶右边的空地：立几瓶酒
     surfaces: [{ y: KG.base + 3, h: 38, inside: true, shape: [rectPoly(11.5, -7, 21.6, 20)] }],
@@ -699,7 +700,7 @@ export const HOME_MACHINES: AssetDef[] = [
   }),
   fronted(2, 'hm-garment-care', '衣物护理柜', 'appliance', [GC.w, GC.d, GC.h], CARE_PALS, garmentCare, {
     type: 'cabinet',
-    tags: ['appliance'],
+    tags: ['appliance', 'spot-bedroom'],
     mats: ['metal', 'metal', 'metal'],
     surfaces: [
       { y: 38.3, h: 118, inside: true, shape: [rectPoly(-19, -21, 19, 19)] },
@@ -710,26 +711,28 @@ export const HOME_MACHINES: AssetDef[] = [
   define('hm-portable-ac', '移动空调（带排风管）', 'appliance', [44.4, 61, 127], PAC_PALS, fitBuild(portableAc), {
     // 不标 aircon：那是挂墙的内机，按它的件数给户型配室外机、算空调检查项
     type: 'appliance',
+    tags: ['spot-bedroom'],
     mats: ['plastic', 'plastic', 'plastic'],
   }),
   define('hm-rolling-screen', '移动智慧屏', 'appliance', [RS.w, RS.base * 2, 132.3], SCREEN_PALS, rollingScreen, {
     type: 'tv',
+    tags: ['spot-bedroom'],
     mats: ['plastic', 'metal', 'plastic'],
     surfaces: [{ y: 50.6, h: 30, shape: [rectPoly(-10.8, 3.4, 10.8, 13.4)] }],
     screens: [{ x: 0, y: RS.y, z: 5.4, w: RS.w, h: RS.h, t: 2.6 }],
   }),
   define('hm-floor-washer', '洗地机（带自清洁底座）', 'appliance', [31, 34, 116.5], WASHER_PALS, fitBuild(floorWasher), {
     type: 'vacuum',
-    tags: ['appliance', 'cleaning'],
+    tags: ['appliance', 'cleaning', 'spot-utility'],
     mats: ['plastic', 'plastic', 'fabric'],
   }),
   define('hm-stove-heater', '炉火电暖炉', 'appliance', [48, 27, 53.4], STOVE_PALS, stoveHeater, {
     type: 'heater',
-    tags: ['appliance'],
+    tags: ['appliance', 'spot-living'],
     mats: ['metal', 'metal', 'wood'],
   }),
-  define('hm-vacuum-sealer', '真空封口机', 'kitchenware', [38, 36.6, 6.4], SEAL_PALS, fitBuild(vacuumSealer), { ...PROP, type: 'kitchenware', tags: ['appliance'], mats: ['plastic', 'plastic', 'plastic'] }),
-  define('hm-dehydrator', '食物风干机', 'kitchenware', [32, 33, 32.4], DEHY_PALS, fitBuild(dehydrator), { ...PROP, type: 'cookware', tags: ['appliance', 'kitchenware'], mats: ['plastic', 'plastic', 'plastic'] }),
-  define('hm-soda-maker', '气泡水机', 'kitchenware', [13.6, 22, 41.6], SODA_PALS, fitBuild(sodaMaker), { ...PROP, type: 'kitchenware', tags: ['appliance'], mats: ['plastic', 'plastic', 'plastic'] }),
-  define('hm-shoe-dryer', '烘鞋机', 'entrance', [36.4, 26.8, 30.2], SHOE_PALS, fitBuild(shoeDryer), { ...PROP, type: 'appliance', mats: ['plastic', 'plastic', 'fabric'] }),
+  define('hm-vacuum-sealer', '真空封口机', 'kitchenware', [38, 36.6, 6.4], SEAL_PALS, fitBuild(vacuumSealer), { ...PROP, type: 'kitchenware', tags: ['appliance', 'spot-counter'], mats: ['plastic', 'plastic', 'plastic'] }),
+  define('hm-dehydrator', '食物风干机', 'kitchenware', [32, 33, 32.4], DEHY_PALS, fitBuild(dehydrator), { ...PROP, type: 'cookware', tags: ['appliance', 'kitchenware', 'spot-counter'], mats: ['plastic', 'plastic', 'plastic'] }),
+  define('hm-soda-maker', '气泡水机', 'kitchenware', [13.6, 22, 41.6], SODA_PALS, fitBuild(sodaMaker), { ...PROP, type: 'kitchenware', tags: ['appliance', 'spot-counter'], mats: ['plastic', 'plastic', 'plastic'] }),
+  define('hm-shoe-dryer', '烘鞋机', 'entrance', [36.4, 26.8, 30.2], SHOE_PALS, fitBuild(shoeDryer), { ...PROP, type: 'appliance', tags: ['spot-entry'], mats: ['plastic', 'plastic', 'fabric'] }),
 ]

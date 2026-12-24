@@ -3,7 +3,7 @@
 // 柜、桌、架的顶面和层板留空，声明 surface / surfaces；地毯声明一个很薄的 surface，玩具和小物可以摆在上面。
 
 import * as THREE from 'three'
-import { ball, cached, capsule, cup, cyl, face, puck, rbox, shade, toon, torus, tray } from '../toon'
+import { ball, box, cached, capsule, cup, cyl, face, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { artOverride } from '../artwork'
 import { C, SWING_OPEN, ellipsePoly, glow, holePanel, movable, paintPanel, rectPoly, rng, shell, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { G, P, batten, clearMat, cylX, cylZ, fitGroup, lit, mesh, noOutlineDeep, rod3, tube, type TubeOpts, type V3 } from '../geo'
@@ -1324,7 +1324,7 @@ function runnerRug(p: string[]) {
   g.add(rugBase(rbox(62, 1.5, 192, sub, {}, 0.5), false))
   g.add(rugBase(rbox(56, 1.8, 186, main, {}, 0.5), false))
   for (let i = -3; i <= 3; i++) g.add(rugBase(rbox(56.2, 1.9, 6, i % 2 ? acc : sub, { z: i * 24 }, 0.3), false))
-  for (const s of [-1, 1]) for (let i = 0; i < 14; i++) g.add(rugBase(rbox(1, 0.6, 4.5, sub, { x: -32.5 + i * 5, z: s * 102 }, 0.25), false))
+  for (const s of [-1, 1]) for (let i = 0; i < 14; i++) g.add(rugBase(box(1, 0.6, 4.5, sub, { x: -32.5 + i * 5, z: s * 102 }), false))
   return g
 }
 

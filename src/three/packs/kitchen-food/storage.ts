@@ -525,12 +525,12 @@ export function rangeRack(p: string[]) {
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       g.add(rbox(2.4, MW.h - 2, 2.4, frame, { x: sx * (MW.w / 2 - 1.2), z: sz * (MW.d / 2 - 1.2) }, 0.4))
-      g.add(cyl(1.5, 1.5, 1, M.black, { x: sx * (MW.w / 2 - 1.2), z: sz * (MW.d / 2 - 1.2) }, 10))
+      g.add(cyl(1.5, 1.5, 1, acc, { x: sx * (MW.w / 2 - 1.2), z: sz * (MW.d / 2 - 1.2) }, 10))
     }
   for (const y of MW.shelves) g.add(rbox(MW.w - 1, 2, MW.d - 1, board, { y }, 0.5))
   g.add(rbox(MW.w, 2, MW.d, board, { y: MW.h - 2 }, 0.6))
   // 侧面挂钩杆
-  g.add(hcyl(0.5, 0.5, MW.d - 2.4, acc, MW.w / 2 - 1.2, 75, 0, 'z')) // 两端插进前后立柱（原来短 0.6cm，悬空）
+  g.add(hcyl(0.5, 0.5, MW.d - 2.4, frame, MW.w / 2 - 1.2, 75, 0, 'z')) // 两端插进前后立柱（原来短 0.6cm，悬空）
   // 背面加强斜撑
   g.add(rod3([-MW.w / 2 + 2, MW.shelves[1] + 2, -MW.d / 2 + 1], [MW.w / 2 - 2, MW.shelves[2], -MW.d / 2 + 1], 0.5, frame, 8))
   g.add(rod3([MW.w / 2 - 2, MW.shelves[1] + 2, -MW.d / 2 + 1], [-MW.w / 2 + 2, MW.shelves[2], -MW.d / 2 + 1], 0.5, frame, 8))

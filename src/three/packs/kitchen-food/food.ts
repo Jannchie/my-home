@@ -85,12 +85,12 @@ export function curryRice(p: string[]) {
   const ring = noOutlineDeep(torus(12.7, 0.2, rim, { y: 3.25, rx: PI / 2 }))
   ring.scale.y = 0.72 // 圆环转平后，局部 y 对应世界 z
   g.add(ring)
-  // 饭在左、咖喱在右
-  const rice = riceMound(5.5, 2.6, DISH_IN, RICE, -4, 0)
-  rice.scale.z = 1.25
+  // 咖喱按盘子内壁的斜度铺满盘底（原来的圆柱比盘底大，从盘子底下穿出来）；饭堆在左边
+  const rice = riceMound(5, 1.8, 1.7, RICE, -4, 0)
+  rice.scale.z = 1.1
   g.add(rice)
-  const roux = noOutlineDeep(cyl(6.2, 6.6, 0.8, CURRY, { x: 3.5, y: DISH_IN }, 28))
-  roux.scale.z = 0.95
+  const roux = noOutlineDeep(cyl(9.4, 7, 1.15, CURRY, { y: DISH_IN + 0.05 }, 32))
+  roux.scale.z = 0.72
   g.add(roux)
   for (const [x, z, c] of [
     [3, -2, '#f08a3c'],
@@ -98,10 +98,11 @@ export function curryRice(p: string[]) {
     [2, 2.5, '#a8683a'],
     [6.5, -1.8, '#e9d8a6'],
   ] as const)
-    g.add(rbox(1.6, 1.2, 1.6, c, { x, y: DISH_IN + 0.5, z, ry: x }, 0.4))
-  g.add(noOutlineDeep(rbox(0.8, 0.4, 2.2, '#e14b4b', { x: -6.5, y: DISH_IN + 1.2, z: 2.5 }, 0.15)))
-  // 勺子斜放在盘沿
-  g.add(rbox(1.2, 0.35, 12, spoon, { x: 9, y: 2.6, z: 1, ry: 0.25, rx: 0.12 }, 0.15))
+    g.add(rbox(1.6, 1.2, 1.6, c, { x, y: 1.4, z, ry: x }, 0.4))
+  g.add(noOutlineDeep(rbox(0.8, 0.4, 2.2, '#e14b4b', { x: -5.4, y: 2.95, z: 2.2 }, 0.15)))
+  // 勺子横搭在右边两处盘沿上
+  g.add(rbox(0.9, 0.35, 11, spoon, { x: 9, y: 3.25, z: 2 }, 0.15))
+  g.add(ball(1.5, spoon, { x: 9, y: 3.4, z: -5 }, [0.8, 0.13, 1.4]))
   return g
 }
 
@@ -180,7 +181,7 @@ export function breadBag(p: string[]) {
   loaf.add(noOutlineDeep(rbox(10, 9.5, 0.3, BREAD, { y: 0.5, z: 11.05 }, 0.8)))
   g.add(loaf)
   // 袋子（半透明）+ 扎口 + 标签
-  g.add(glassGhost(rbox(12.4, 15.6, 24, bag, { y: -0.2 }, 2.4), bag, 0.35))
+  g.add(glassGhost(rbox(12.4, 15.6, 24, bag, { y: -0.2 }, 2.4), shade(bag, -0.16), 0.42))
   g.add(noOutlineDeep(rbox(12.5, 6, 10, lab, { y: 3.5, z: -2 }, 0.6)))
   g.add(ball(2, bag, { y: 7.5, z: -13.5 }, [1, 1, 0.8]))
   g.add(rbox(3, 1, 1.4, tie, { y: 7, z: -12.6 }, 0.3))
@@ -386,7 +387,7 @@ export function vegBasket(p: string[]) {
   // 白菜（横躺）
   const hk = new THREE.Group()
   hk.add(capsule(6, 14, HAKUSAI))
-  for (let i = 0; i < 4; i++) hk.add(ball(5.5, LEAF, { y: 15 + i * 1.5, x: (i - 1.5) * 1.2 }, [1.15, 0.9, 1.1]))
+  for (let i = 0; i < 4; i++) hk.add(ball(5.5, LEAF, { y: 15 + i * 1.5, x: (i - 1.5) * 0.6 }, [0.95, 0.9, 1.1]))
   hk.rotation.z = PI / 2
   hk.position.set(10, 7, -5)
   g.add(hk)
@@ -395,18 +396,18 @@ export function vegBasket(p: string[]) {
   dk.add(capsule(3.4, 26, DAIKON))
   dk.add(cyl(3.2, 3.4, 4, '#cfe3a0', { y: 26 }, 16))
   for (let i = 0; i < 4; i++) {
-    const l = ball(5, LEAF, { y: 33 + i, x: (i - 1.5) * 1.6 }, [0.45, 1, 0.2])
-    l.rotation.z = (i - 1.5) * 0.4
+    const l = ball(5, LEAF, { y: 33 + i, x: (i - 1.5) * 1.1 }, [0.45, 1, 0.2])
+    l.rotation.z = (i - 1.5) * 0.25
     dk.add(l)
   }
   dk.rotation.z = -PI / 2
-  dk.position.set(-20, 5, 6)
+  dk.position.set(-20, 5.4, 6)
   g.add(dk)
   // 葱三根
   for (let i = 0; i < 3; i++) {
     const z = 4 + i * 2
-    g.add(hcyl(1, 1, 22, '#f4f4e6', -8, 10.5, z, 'x', 10))
-    g.add(hcyl(0.8, 1, 16, NEGI, 11, 10.5 + i * 0.1, z, 'x', 10))
+    g.add(hcyl(1, 1, 22, '#f4f4e6', -8, 9.7, z, 'x', 10))
+    g.add(hcyl(0.8, 1, 16, NEGI, 11, 9.7 + i * 0.1, z, 'x', 10))
   }
   return g
 }
@@ -446,9 +447,10 @@ export function onionPotatoBags(p: string[]) {
 export function eggCarton(p: string[]) {
   const [carton, lab] = p
   const g = new THREE.Group()
-  g.add(glassGhost(tray(26, 4, 11, 0.3, carton, {}, 0.6), carton, 0.55))
+  const film = shade(carton, -0.18) // 透明塑料比色块深一点，盒子才看得出来
+  g.add(glassGhost(tray(26, 4, 11, 0.3, carton, {}, 0.6), film, 0.6))
   // 盖子打开翻在后面（平躺）
-  g.add(glassGhost(tray(26, 3, 11, 0.3, carton, { y: 0, z: -11.4 }, 0.6), carton, 0.55))
+  g.add(glassGhost(tray(26, 3, 11, 0.3, carton, { y: 0, z: -11.4 }, 0.6), film, 0.6))
   g.add(noOutlineDeep(rbox(16, 0.3, 6, lab, { y: 0.32, z: -11.4 }, 0.2)))
   for (let i = 0; i < 10; i++) {
     const x = -10 + (i % 5) * 5
@@ -564,7 +566,7 @@ export function seasoningBottles(p: string[]) {
     [8, 4.2, 26, '#f0d77a', '#ffd84d'],
   ]
   for (const [x, r, h, liq, cap] of list) {
-    g.add(glassGhost(bottle(r, h, 1.3, h * 0.6, GLASS, { x }), GLASS, 0.35))
+    g.add(glassGhost(bottle(r, h, 1.3, h * 0.6, GLASS, { x }), GLASS, 0.46))
     g.add(noOutlineDeep(cyl(r - 0.35, r - 0.35, h * 0.55, liq, { x, y: 0.4 }, 18)))
     g.add(cyl(1.5, 1.5, 2.2, cap, { x, y: h }, 14))
     g.add(wrapBand(r, h * 0.25, lab, { x, y: h * 0.18 }))

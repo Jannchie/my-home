@@ -462,6 +462,18 @@ export class Occupancy {
     }))
   }
 
+  private tapCache: Box[] | null = null
+  /** 洗衣机位墙上的给水龙头（appliances.ts washerSpotModel，高 108～115）：壁挂物、挂件、洗衣机顶上的东西要让开；落地的机器、置物架本来就罩着它，不查 */
+  private get taps() {
+    return (this.tapCache ??= this.plan.fixtures.flatMap((f) => {
+      if (f.kind !== 'washer') return []
+      const d = fixtureDepth(f)
+      const a = (f.rot * Math.PI) / 180
+      const ps = [f.w / -2 + 13, f.w / -2 + 19].flatMap((x) => [-d / 2, -d / 2 + 6].map((z) => ({ x: f.x + x * Math.cos(a) - z * Math.sin(a), y: f.y + x * Math.sin(a) + z * Math.cos(a) })))
+      return [bbox(ps)]
+    }))
+  }
+
   private leafCache: Box[] | null = null
   /** 平开门开到底时门扇（连把手）占的一条：贴着铰链一侧，比扫过的范围（door-swing）往外多出半个门厚 */
   get openLeaves() {
@@ -748,14 +760,15 @@ export class Occupancy {
     if (layer === 'wall' || layer === 'hang' || layer === 'prop') {
       const chain = this.chainOf(o.parent)
       for (const [b, a0, a1, id] of this.fixtureBlocks) if (!chain.has(id) && boxesOverlap(box, b) && vclash(a0, a1)) return no('fixture', id)
+      if (vclash(108, 115) && this.taps.some((b) => boxesOverlap(box, b))) return no('fixture')
     }
     // 门开到底时门扇贴着的那一条；挂起的东西也不垂进门扇扫过的范围。贴附物可以贴在门上，不查
     if (!def.stick && !thin && lo < 200) {
       if (this.openLeaves.some((b) => boxesOverlap(box, b))) return no('door-leaf')
       if (layer === 'hang' && this.swings.some((b) => boxesOverlap(box, b))) return no('door-swing')
     }
-    // 墙上的开关、对讲：挂在墙上的东西不盖住它们（靠墙的高家具挡住的不管）
-    if (upper(layer)) for (const [b, a0, a1] of this.devices) if (boxesOverlap(box, b) && vclash(a0, a1)) return no('wall-device')
+    // 墙上的开关、对讲、插座：挂在墙上的东西不盖住它们，台面上的东西不顶进去（靠墙的高家具挡住的不管）
+    if (upper(layer) || layer === 'prop') for (const [b, a0, a1] of this.devices) if (boxesOverlap(box, b) && vclash(a0, a1)) return no('wall-device')
     // 窗帘：帘子收在窗两侧、贴着墙面垂下来，高的家具、台面上的东西、壁挂物、挂件都不能插进去（铺在地上的毯子压在帘子下面，不管；桌上的键盘再薄也算）
     if (!thin || (z ?? 0) > 3) for (const [b, a0, a1] of this.curtains) if (boxesOverlap(box, b) && vclash(a0, a1)) return no('curtain')
     return OK

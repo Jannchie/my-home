@@ -14,7 +14,8 @@ export const TUBE: TubeOpts = { seg: { per: 6, min: 12 }, group: true }
 export const STEEL = '#c3c7cc'
 export const STEEL_D = '#9aa0a7'
 export const BRASS = '#d4a64a'
-export const GLASS = '#d8eef9'
+/** 玻璃 / 透明塑料：半透明的网格没有描边，全靠颜色读出轮廓，所以要比真玻璃深一截（原来 '#d8eef9' 淡得看不见瓶子） */
+export const GLASS = '#a9cfe0'
 export const RICE = '#fffdf6'
 export const NORI = '#2f3a2e'
 export const MISO = '#c8955a'
@@ -51,7 +52,7 @@ export const ONION = '#c97f3c'
 // ---------- 小工具 ----------
 
 /** 半透明（玻璃、透明塑料、保鲜膜），不描边 */
-export function glassGhost<T extends THREE.Object3D>(o: T, color = GLASS, k = 0.38): T {
+export function glassGhost<T extends THREE.Object3D>(o: T, color = GLASS, k = 0.46): T {
   o.traverse((c) => {
     const m = c as THREE.Mesh
     if (m.isMesh) {

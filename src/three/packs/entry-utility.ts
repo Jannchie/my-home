@@ -639,7 +639,7 @@ const quarter = (inset: number): Poly[] => [wedge(BT.r - 3.2, inset)]
 export const ENTRY_UTILITY: AssetDef[] = [
   define('eu-hall-wall', '玄关挂衣墙板（带换鞋凳）', 'entrance', [HW.w, HW.d - 1.4, HW.h], HALL_PALS, hallWall, {
     type: 'coat-rack',
-    tags: ['cabinet', 'seat'],
+    tags: ['cabinet', 'seat', 'spot-entry'],
     mats: ['wood', 'paint', 'fabric'],
     surfaces: [
       ...[-1, 1].flatMap((s): SurfaceDef[] => {
@@ -653,7 +653,7 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.4, 'eu-medicine-tower', '家庭药品柜', 'storage', [MT.w, MT.d, MT.h], MED_PALS, medicineTower, {
     type: 'storage-cabinet',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-utility'],
     mats: ['wood', 'wood', 'metal'],
     surface: MT.h,
     surfaces: cabinetSurfaces(MT_SPEC),
@@ -661,7 +661,7 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.3, 'eu-spice-wall', '壁挂双开调料柜', 'dining', [SW.w, SW.back + SW.door, SW.h], SPICE_PALS, spiceWall, {
     type: 'storage-cabinet',
-    tags: ['cabinet', 'spice'],
+    tags: ['cabinet', 'spice', 'spot-kitchen'],
     mats: ['wood', 'wood', 'metal'],
     mount: SW.mount,
     surfaces: SW.ys.map((y, i) => inLevel(SW.mount + (i ? y : 1.4), i < 2 ? 16.8 : 18.6, -28, -6.6, 28, -0.2)),
@@ -682,20 +682,20 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.4, 'eu-paw-wash', '宠物洗护台', 'pets', [PW.w, PW.d, PW.h], PAW_PALS, pawWash, {
     type: 'pet-supply',
-    tags: ['dog', 'cabinet', 'wet-supply'],
+    tags: ['dog', 'cabinet', 'wet-supply', 'spot-laundry'],
     mats: ['wood', 'ceramic', 'metal'],
     surfaces: [inLevel(7.6, 40, 2.4, -24.6, 37.6, 22.6)],
     openable: true,
   }),
   define('eu-sorter-cart', '三袋分类洗衣车', 'toiletry', [SC.w, SC.d, SC.h], CART_PALS, sorterCart, {
     type: 'hamper',
-    tags: ['wet-supply'],
+    tags: ['wet-supply', 'spot-laundry'],
     mats: ['wood', 'metal', 'fabric', 'fabric', 'fabric'],
     surface: SC.h,
   }),
   fronted(1.4, 'eu-broom-cabinet', '清洁工具高柜', 'storage', [BR.w, BR.d, BR.h], BROOM_PALS, broomCabinet, {
     type: 'storage-cabinet',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-utility'],
     mats: ['wood', 'wood', 'plastic'],
     surface: BR.h,
     surfaces: [
@@ -714,7 +714,7 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.4, 'eu-sort-cabinet', '垃圾分类抽拉柜', 'storage', [SB.w, SB.d, SB.h], SORT_PALS, sortCabinet, {
     type: 'trash-bin',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-kitchen'],
     mats: ['wood', 'wood', 'plastic'],
     surface: SB.h,
     surfaces: [drawerLevel(SB_DR)],
@@ -722,7 +722,7 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.5, 'eu-rice-cabinet', '米柜', 'storage', [RC.w, RC.d, RC.h], RICE_PALS, riceCabinet, {
     type: 'pantry',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-kitchen'],
     mats: ['wood', 'wood', null],
     surface: RC.h,
     surfaces: [...RC_DR.map((d) => drawerLevel(d)), { y: RC.b + 3.8, h: RC.h - RC.b - 6.2, slide: 24, shape: [rectPoly(-20.6, -17, 20.6, 19)] }],
@@ -730,7 +730,7 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.5, 'eu-parcel-cabinet', '收件柜', 'entrance', [PC.w + 2, PC.d, PC.h], PARCEL_PALS, parcelCabinet, {
     type: 'storage-cabinet',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-entry'],
     mats: ['wood', 'wood', 'paper'],
     surface: PC.h,
     surfaces: [inLevel(PC.base + 1.8, 56, -19.6, -11.4, 19.6, 10.6)],
@@ -738,7 +738,7 @@ export const ENTRY_UTILITY: AssetDef[] = [
   }),
   fronted(1.4, 'eu-utility-sink', '家政水槽柜', 'toiletry', [US.w, US.d, US.h], SINK_PALS, utilitySink, {
     type: 'storage-cabinet',
-    tags: ['cabinet', 'laundry-supply', 'wet-supply'],
+    tags: ['cabinet', 'laundry-supply', 'wet-supply', 'spot-laundry'],
     mats: ['wood', 'stone', 'metal'],
     surface: US.top,
     surfaceShape: [rectPoly(12, -21, 40, 23)],

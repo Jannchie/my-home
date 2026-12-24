@@ -1278,9 +1278,9 @@ function canvasFrame(w: number, h: number, side: string, key: string, draw: Draw
 /** 亚克力夹：两层透明板夹住画，四角金属钉把它撑离墙面 */
 function acrylicFrame(w: number, h: number, metal: string, key: string, draw: Draw) {
   const g = new THREE.Group()
-  g.add(clearDeep(rbox(w, h, 0.4, '#eef6fa', { z: 1.8 }, 0.2), '#eef6fa', 0.25))
+  g.add(clearDeep(rbox(w, h, 0.4, '#a9cfe0', { z: 1.8 }, 0.2), '#a9cfe0', 0.55))
   g.add(paintPanel(w - 4, h - 4, key, draw, { y: 2, z: 2.3 }))
-  g.add(clearDeep(rbox(w, h, 0.4, '#eef6fa', { z: 2.8 }, 0.2), '#eef6fa', 0.25))
+  g.add(clearDeep(rbox(w, h, 0.4, '#a9cfe0', { z: 2.8 }, 0.2), '#a9cfe0', 0.2))
   for (const sx of [-1, 1])
     for (const y of [2.2, h - 2.2]) {
       // 支撑钉从墙面穿过两层板，前面拧上钉帽（原先只到 1.6，没碰到后板）

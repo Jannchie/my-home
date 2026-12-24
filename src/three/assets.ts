@@ -1128,6 +1128,10 @@ export function toiletModel(w: number, d: number, type: 'basic' | 'washlet' | 't
   const ped = cyl(w * 0.26, w * 0.33, 30, white, { z: bz }, 24)
   ped.scale.z = sz
   g.add(ped)
+  // 底座往后一直接到水箱 / 后座底下（原来只有前半截底座，水箱悬在后面）。上半段停在马桶碗后沿，不进碗里
+  const rear = -d / 2 + 2
+  g.add(rbox(w * 0.52, 28, bz - rear, white, { z: (bz + rear) / 2 }, 3))
+  g.add(rbox(w * 0.52, 12, 16, white, { y: 26, z: rear + 8 }, 3))
   const bowl = cup(w * 0.46, w * 0.3, 12, 1.4, white, { y: 28, z: bz })
   bowl.scale.z = sz
   g.add(bowl)

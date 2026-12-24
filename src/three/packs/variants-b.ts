@@ -1721,7 +1721,8 @@ function binSquare(p: string[]) {
 /** 圆顶摇盖桶：圆桶 + 半球形顶盖，前面开一个摇盖口 [桶身, 圆顶, 摇盖] */
 function binDome(p: string[]) {
   const [body, dome, flap] = p
-  const g = G(cyl(10.2, 10.2, 1.6, shade(body, -0.15), {}, 32))
+  // 底圈比桶身下沿大一圈（原来同半径，交界处一圈锯齿）
+  const g = G(cyl(10.6, 10.6, 1.6, shade(body, -0.15), {}, 36))
   g.add(cyl(10.5, 10.2, 22, body, { y: 1.4 }, 36))
   g.add(cyl(10.8, 10.8, 1.6, dome, { y: 23 }, 36))
   g.add(ball(10.6, dome, { y: 24.4 }, [1, 0.8, 1]))
@@ -1750,11 +1751,14 @@ function binRattan(p: string[]) {
 // 香水瓶（family prop-perfume）：占地 6 × 4 上下
 // ======================================================================
 
+/** 瓶身玻璃：比真玻璃深一点，半透明件没有描边，太淡就只剩里面的香水悬着 */
+const PERFUME_GLASS = '#a9c8dc'
+
 /** 扁圆瓶：透镜形玻璃瓶 + 彩色香水 + 珍珠瓶盖 [香水, 瓶盖, 底座] */
 function perfumeDisc(p: string[]) {
   const [juice, capC, foot] = p
   const g = G(cyl(1.6, 1.8, 0.6, foot, {}, 16))
-  g.add(clearDeep(ball(3, '#eef7ff', { y: 3.4 }, [1, 1, 0.64]), '#eef7ff', 0.35))
+  g.add(clearDeep(ball(3, PERFUME_GLASS, { y: 3.4 }, [1, 1, 0.64]), PERFUME_GLASS, 0.48))
   g.add(ball(2.5, juice, { y: 3.2 }, [1, 0.85, 0.5]))
   g.add(cyl(0.7, 0.8, 1, foot, { y: 6.2 }, 12))
   g.add(ball(1.3, capC, { y: 8.2 }))
@@ -1764,7 +1768,7 @@ function perfumeDisc(p: string[]) {
 /** 细长方瓶：高瘦的方玻璃瓶 + 一样高瘦的方瓶盖 [香水, 瓶盖, 标签] */
 function perfumeTall(p: string[]) {
   const [juice, capC, label] = p
-  const g = G(clearDeep(rbox(5.2, 9.5, 3.6, '#eef7ff', {}, 0.8), '#eef7ff', 0.35))
+  const g = G(clearDeep(rbox(5.2, 9.5, 3.6, PERFUME_GLASS, {}, 0.8), PERFUME_GLASS, 0.48))
   g.add(rbox(4.4, 7.6, 2.8, juice, { y: 0.6 }, 0.5))
   g.add(noOutlineDeep(rbox(2.4, 1.6, 0.3, label, { y: 3.6, z: 1.9 }, 0.1)))
   g.add(cyl(0.8, 0.8, 1, STEEL, { y: 9.5 }, 12))
@@ -1776,7 +1780,7 @@ function perfumeTall(p: string[]) {
 function perfumeAtomizer(p: string[]) {
   const [juice, bulb, metal] = p
   const g = G(cyl(1.4, 1.6, 0.5, metal, {}, 16))
-  g.add(clearDeep(ball(2, '#eef7ff', { y: 2.4 }, [1, 1.05, 1]), '#eef7ff', 0.35))
+  g.add(clearDeep(ball(2, PERFUME_GLASS, { y: 2.4 }, [1, 1.05, 1]), PERFUME_GLASS, 0.48))
   g.add(ball(1.6, juice, { y: 2.2 }))
   g.add(cyl(0.5, 0.6, 1.6, metal, { y: 4.3 }, 12))
   g.add(cyl(0.6, 0.6, 1, metal, { y: 5.8 }, 12))
@@ -1791,7 +1795,7 @@ function perfumeAtomizer(p: string[]) {
 function perfumeFacet(p: string[]) {
   const [juice, stopper, collar] = p
   const g = new THREE.Group()
-  const body = clearDeep(cyl(2.7, 3.2, 6, '#eef7ff', {}, 8), '#eef7ff', 0.35)
+  const body = clearDeep(cyl(2.7, 3.2, 6, PERFUME_GLASS, {}, 8), PERFUME_GLASS, 0.48)
   body.scale.z = 0.68
   g.add(body)
   const inner = cyl(2.2, 2.6, 4.8, juice, { y: 0.4 }, 8)

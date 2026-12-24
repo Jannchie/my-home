@@ -282,8 +282,12 @@ const STORAGE_DRAWERS = [-58, 2, 62]
 function cribDrawer(p: string[]) {
   const [frame, fab, acc] = p
   const g = new THREE.Group()
-  // 柜座
-  g.add(rbox(124, 24, 66, frame, { y: 1 }, 2))
+  // 柜座：空心，中间一道隔板（以前是实心的一整块，抽屉盒和里面的东西都嵌在里头）
+  g.add(rbox(124, 2.8, 66, frame, { y: 1 }, 1))
+  g.add(rbox(124, 2.6, 66, frame, { y: 22.4 }, 1))
+  g.add(rbox(123, 20, 2, frame, { y: 3, z: -32 }, 0.5))
+  for (const sx of [-1, 1]) g.add(rbox(4, 20, 65.6, frame, { x: sx * 59.8, y: 3 }, 0.8))
+  g.add(rbox(3.4, 20, 64, frame, { y: 3, z: 0.4 }, 0.5))
   for (const sx of [-1, 1])
     g.add(pullOut([rbox(56, 18, 1.6, shade(frame, -0.04), { x: sx * 29, y: 4, z: 32.6 }, 0.8), rbox(20, 2, 0.8, acc, { x: sx * 29, y: 17, z: 33.6 }, 0.4), drawerTray(52, 14, 50, shade(frame, 0.08), sx * 29, 4.3, 31.8)], 30))
   for (const sx of [-1, 1])

@@ -589,7 +589,7 @@ export const KITCHEN_FOOD: AssetDef[] = [
   def({ id: 'kf-mikan-box', name: '一箱橘子', w: 36, d: 40.8, h: 24.4, pals: MIKAN_PALS, build: mikanBox }),
   def({ id: 'kf-watermelon', name: '半个西瓜', category: 'tabletop', w: 28, d: 28, h: 10, pals: MELON_PALS, build: watermelonHalf }),
   def({ id: 'kf-grapes', name: '一串葡萄', category: 'tabletop', w: 18, d: 18, h: 6, pals: GRAPE_PALS, build: grapes }),
-  def({ id: 'kf-veg-basket', name: '蔬菜篮（萝卜·葱·白菜）', w: 44.2, d: 28.8, h: 16.2, pals: VEG_PALS, build: vegBasket }),
+  def({ id: 'kf-veg-basket', name: '蔬菜篮（萝卜·葱·白菜）', w: 44.2, d: 28.8, h: 13.3, pals: VEG_PALS, build: vegBasket }),
   def({ id: 'kf-onion-bags', name: '洋葱土豆网袋', w: 31.9, d: 10, h: 12.9, pals: NETBAG_PALS, build: onionPotatoBags }),
   def({ id: 'kf-eggs', name: '鸡蛋盒', w: 26, d: 23, h: 5.6, pals: EGG_PALS, build: eggCarton }),
   def({ id: 'kf-milk', name: '牛奶盒', sizeLabel: '1L', w: 7, d: 7, h: 23.4, pals: MILK_PALS, build: (p) => milkCarton(p, true) }),
@@ -624,7 +624,7 @@ export const KITCHEN_FOOD: AssetDef[] = [
 // ======================================================================
 
 const WATER = '#cfeeff'
-const PET = '#e8f6ff'
+const PET = '#b0d4e4'
 const MILK = '#fbfaf4'
 
 /** 一罐饮料：罐身 + 标签色带 + 拉环；at.y 为底面 */
@@ -669,17 +669,17 @@ function glassBottle(p: string[], kind: 'soda' | 'milk' | 'juice' | 'beer' | 'sp
   const [lab, cap, liq] = p
   const g = new THREE.Group()
   if (kind === 'soda') {
-    g.add(glassGhost(latheAt([[0, 0], [2.8, 0], [2.9, 0.4], [2.9, 9], [2.2, 12], [1.3, 16], [1.3, 18.6], [0, 18.6]], GLASS), '#cfe9d8', 0.45))
+    g.add(glassGhost(latheAt([[0, 0], [2.8, 0], [2.9, 0.4], [2.9, 9], [2.2, 12], [1.3, 16], [1.3, 18.6], [0, 18.6]], GLASS), '#9fd0b8', 0.5))
     g.add(noOutlineDeep(latheAt([[0, 0.4], [2.55, 0.4], [2.55, 9], [1.95, 12], [1.1, 15], [0, 15]], liq)))
     g.add(wrapBand(2.9, 4, lab, { y: 3 }, 32))
     g.add(cyl(1.5, 1.4, 0.9, cap, { y: 18.4 }, 16))
   } else if (kind === 'milk') {
-    g.add(glassGhost(latheAt([[0, 0], [3.1, 0], [3.2, 0.4], [3.2, 7.5], [2.4, 10.5], [2.2, 12.6], [0, 12.6]], GLASS), GLASS, 0.4))
+    g.add(glassGhost(latheAt([[0, 0], [3.1, 0], [3.2, 0.4], [3.2, 7.5], [2.4, 10.5], [2.2, 12.6], [0, 12.6]], GLASS), GLASS, 0.48))
     g.add(noOutlineDeep(latheAt([[0, 0.3], [2.9, 0.3], [2.9, 7.4], [2.15, 10.3], [2, 11.6], [0, 11.6]], MILK)))
     g.add(cyl(2.4, 2.4, 0.4, cap, { y: 12.5 }, 20))
     g.add(noOutlineDeep(cyl(2.6, 2.4, 1.2, lab, { y: 11.9 }, 20)))
   } else if (kind === 'juice') {
-    g.add(glassGhost(latheAt([[0, 0], [3.2, 0], [3.3, 0.4], [3.3, 11], [2.4, 13.5], [2, 15], [0, 15]], GLASS), GLASS, 0.4))
+    g.add(glassGhost(latheAt([[0, 0], [3.2, 0], [3.3, 0.4], [3.3, 11], [2.4, 13.5], [2, 15], [0, 15]], GLASS), GLASS, 0.48))
     g.add(noOutlineDeep(latheAt([[0, 0.4], [3, 0.4], [3, 10.8], [2.2, 13], [0, 13]], liq)))
     g.add(wrapBand(3.3, 5, lab, { y: 3.5 }, 32))
     g.add(cyl(2.2, 2.2, 1.4, cap, { y: 14.8 }, 20))
@@ -701,15 +701,15 @@ function petBottle(p: string[], big: boolean) {
   const [liq, lab, cap] = p
   const g = new THREE.Group()
   if (!big) {
-    g.add(glassGhost(bottle(3.3, 19.6, 1.35, 13.5, PET, {}), PET, 0.4))
+    g.add(glassGhost(bottle(3.3, 19.6, 1.35, 13.5, PET, {}), PET, 0.46))
     g.add(noOutlineDeep(bottle(3.05, 16.5, 1.1, 13.3, liq, { y: 0.3 })))
     g.add(wrapBand(3.3, 6, lab, { y: 5 }))
     g.add(cyl(1.5, 1.5, 1.6, cap, { y: 19.4 }, 14))
     return g
   }
   // 2L 方瓶：方身 + 圆肩
-  g.add(glassGhost(rbox(9.6, 23, 9.6, PET, {}, 2), PET, 0.4))
-  g.add(glassGhost(latheAt([[4.8, 0], [4.8, 1], [3, 4.5], [1.6, 6.2], [1.6, 8], [0, 8]], PET, { y: 23 }), PET, 0.4))
+  g.add(glassGhost(rbox(9.6, 23, 9.6, PET, {}, 2), PET, 0.46))
+  g.add(glassGhost(latheAt([[4.6, -1.6], [4.6, 0.6], [3, 4.5], [1.6, 6.2], [1.6, 8], [0, 8]], PET, { y: 23 }), PET, 0.46))
   g.add(noOutlineDeep(rbox(9, 21.6, 9, liq, { y: 0.4 }, 1.8)))
   g.add(noOutlineDeep(rbox(10.2, 7, 10.2, lab, { y: 9 }, 2))) // 比瓶身每边凸出 0.3，避免和瓶身侧面闪烁
   g.add(cyl(1.7, 1.7, 2, cap, { y: 31 }, 14))
@@ -764,7 +764,7 @@ function yogurt(p: string[], kind: 'tub' | 'four') {
 function fridgePot(p: string[]) {
   const [lid, liq, acc] = p
   const g = new THREE.Group()
-  g.add(glassGhost(cup(5.2, 5, 25, 0.3, GLASS), GLASS, 0.35))
+  g.add(glassGhost(cup(5.2, 5, 25, 0.3, GLASS), GLASS, 0.46))
   g.add(noOutlineDeep(cyl(4.85, 4.75, 19, liq, { y: 0.3 }, 24)))
   g.add(puck(5.6, 2.4, lid, { y: 24.4 }))
   g.add(rbox(3, 1.4, 3, lid, { y: 25, z: 5 }, 0.5))
@@ -931,7 +931,7 @@ function takeoutBento(p: string[]) {
     g.add(ball(1.8, '#b86a2a', { x, y: 1.75, z }, [1.1, 0.8, 1])) // 落在盒底（原来悬在盒里 0.8cm 高）
   g.add(noOutlineDeep(ball(1.4, acc, { x: -6, y: 3, z: 4.5 }, [1.4, 0.3, 1])))
   // 透明盖（倒扣的浅盒）+ 价签
-  g.add(glassGhost(tray(22.4, 3.2, 16.4, 0.3, GLASS, { y: 6.8, rx: PI }, 0.8), GLASS, 0.3))
+  g.add(glassGhost(tray(22.4, 3.2, 16.4, 0.3, GLASS, { y: 6.8, rx: PI }, 0.8), GLASS, 0.38))
   g.add(noOutlineDeep(rbox(6, 0.2, 3.5, sticker, { x: 5, y: 6.85, z: 4 }, 0.1)))
   return g
 }
@@ -963,7 +963,7 @@ function sandwichPack(p: string[]) {
     h.position.z = dz
     g.add(h)
   }
-  g.add(glassGhost(triPrism(7.2, 12, 8.4, film, -4.2), film, 0.3))
+  g.add(glassGhost(triPrism(7.2, 12, 8.4, film, -4.2), shade(film, -0.16), 0.4))
   g.add(noOutlineDeep(rbox(6, 3, 0.2, label, { x: -3, y: 2, z: 4.3 }, 0.3)))
   return g
 }
@@ -1022,15 +1022,16 @@ function noodleCase(p: string[]) {
 function candyJar(p: string[]) {
   const [lid, a, b] = p
   const g = new THREE.Group()
-  g.add(glassGhost(latheAt([[0, 0], [5.8, 0], [6.2, 1], [6.4, 10], [5.2, 13], [4.6, 14], [0, 14]], GLASS), GLASS, 0.3))
+  g.add(glassGhost(latheAt([[0, 0], [5.8, 0], [6.2, 1], [6.4, 10], [5.2, 13], [4.6, 14], [0, 14]], GLASS), GLASS, 0.42))
   const cols = [a, b, '#ffd84d', '#7ed37a', '#ff8a5c', C.white]
   const r = rng(21)
-  for (let i = 0; i < 26; i++) {
-    const layer = Math.floor(i / 7)
-    const ang = r() * PI * 2
-    const d = r() * 4
-    g.add(ball(1.1, cols[i % cols.length], { x: Math.cos(ang) * d, y: 1.4 + layer * 1.9 + r() * 0.4, z: Math.sin(ang) * d }))
-  }
+  // 一层 19 颗铺满罐子（中间 1、内圈 6、外圈 12），四层交错压着（原来随机撒 26 颗，在罐子中间堆成一根柱子）
+  for (let layer = 0; layer < 4; layer++)
+    for (let i = 0; i < 19; i++) {
+      const [d, n] = i === 0 ? [0, 1] : i < 7 ? [2.35, 6] : [4.7, 12]
+      const ang = (i / n) * PI * 2 + layer * 0.5
+      g.add(noOutlineDeep(ball(1.2, cols[Math.floor(r() * cols.length)], { x: Math.cos(ang) * d, y: 1.35 + layer * 1.9 + r() * 0.3, z: Math.sin(ang) * d }, undefined, [10, 7])))
+    }
   g.add(puck(5, 1.6, lid, { y: 14 }))
   g.add(ball(1.2, lid, { y: 16.2 }))
   return g

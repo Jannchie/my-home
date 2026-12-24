@@ -17,7 +17,8 @@ import { I, J, M, N, R, define, type Build, type Dims, type Pal } from '../packk
 const COFFEE = '#7a4a32'
 const CREAM = '#fffaf2'
 const WATER = '#cfeeff'
-const GLASS = '#dff2fb'
+// 透明件没有描边，颜色淡了就看不见杯壁，所以取得比真玻璃深
+const GLASS = '#a9cfe0'
 const SOIL = '#7a5a43'
 const DARK = '#3c3f46'
 
@@ -260,11 +261,11 @@ function standX(p: string[]) {
   for (const s of [-1, 1]) {
     const x = (s * w) / 2 - s * 2.5
     for (const sz of [-1, 1]) {
-      g.add(rod3([x, 0.8, sz * (d / 2 - 2)], [x, top, -sz * zs], 1.2, pole))
-      g.add(ball(1.8, DARK, { x, y: 1.2, z: sz * (d / 2 - 2) }, [1, 0.6, 1.2]))
+      g.add(rod3([x, 0.8, sz * (d / 2 - 2.8)], [x, top, -sz * zs], 1.2, pole))
+      g.add(ball(1.8, DARK, { x, y: 1.2, z: sz * (d / 2 - 2.8) }, [1, 0.6, 1.2]))
     }
     // 交叉处的铆钉
-    const yc = (top * (d / 2 - 2)) / (d / 2 - 2 + zs)
+    const yc = (top * (d / 2 - 2.8)) / (d / 2 - 2.8 + zs)
     g.add(cylXLegacy(2, 3.4, joint, x, yc, 0))
     // 底部的限位拉带
     g.add(cylZLegacy(0.5, d - 6, joint, x, 22, 0))
@@ -730,7 +731,9 @@ const NS_CANDY = { w: 40, d: 34, h: 46 }
 /** 糖果柜整体往后挪一点，让圆拉手也落在声明的进深里（以前由 fitted 居中） */
 const NS_CANDY_DZ = -1.1
 const nsCandyTray = (y: number): Tray => [-NS_CANDY.w / 2 + 5, NS_CANDY.w / 2 - 5, y + 0.3, 9.5, NS_CANDY.d / 2 - 1.5 + NS_CANDY_DZ, 30]
-const NS_CANDY_YS = [12.5, 26.5]
+// 两张抽屉面铺满顶板和底板之间的开口（以前矮一截，关着也露出两条大缝）
+const NS_CANDY_YS = [12.2, 27]
+const NS_CANDY_FACE = 14.6
 function nsCandy(p: string[]) {
   const [main, knob, leg] = p
   const { w, d, h } = NS_CANDY
@@ -747,7 +750,7 @@ function nsCandy(p: string[]) {
   // 背板四边各嵌进侧板 / 顶板 / 底板 0.3（原先正好相切，圆角之间留着缝）
   g.add(rbox(w - 7.4, h - 15.4, 1.2, shade(main, -0.05), { y: 11.7, z: -d / 2 + 0.6 }, 0.4))
   for (const o of g.children) o.position.z += NS_CANDY_DZ
-  for (const y of NS_CANDY_YS) g.add(drawer([rbox(w - 8, 11.6, 1.2, shade(main, 0.06), { y, z: d / 2 - 0.9 + NS_CANDY_DZ }, 3), ball(1.8, knob, { y: y + 5.8, z: d / 2 + 0.8 + NS_CANDY_DZ }, [1, 1, 0.8])], nsCandyTray(y), shade(main, 0.1)))
+  for (const y of NS_CANDY_YS) g.add(drawer([rbox(w - 7.6, NS_CANDY_FACE, 1.2, shade(main, 0.06), { y, z: d / 2 - 0.9 + NS_CANDY_DZ }, 0.5), ball(1.8, knob, { y: y + NS_CANDY_FACE / 2, z: d / 2 + 0.8 + NS_CANDY_DZ }, [1, 1, 0.8])], nsCandyTray(y), shade(main, 0.1)))
   return g
 }
 
@@ -858,7 +861,7 @@ function knifeAcrylic(p: string[]) {
   const g = new THREE.Group()
   g.add(rbox(11, 1.6, 20, base, {}, 0.6))
   const block = rbox(10, 20.6, 18, glassC, { y: 1.6 }, 1.4)
-  g.add(glassFlat(block, glassC, 0.35))
+  g.add(glassFlat(block, glassC, 0.42))
   const spots: [number, number][] = [
     [-2.6, -4],
     [0, -4],
@@ -973,20 +976,24 @@ function plushPenguin(p: string[]) {
   const [main, belly, scarf] = p
   const g = new THREE.Group()
   g.add(ball(12.5, main, { y: 17 }, [1, 1.36, 0.9]))
-  g.add(ball(10, belly, { y: 15, z: 3.6 }, [0.95, 1.2, 0.8]))
+  // 肚皮、面罩明显凸出身体（只高出一点点时，两个椭球的交线是一圈锯齿）
+  g.add(ball(10, belly, { y: 14.6, z: 4.6 }, [0.85, 1.08, 0.78]))
   // 脸部白色面罩
-  g.add(ball(6, belly, { y: 25.5, z: 6.6 }, [1.25, 0.85, 0.55]))
-  g.add(face(10, { y: 26.5, z: 9.6 }))
+  g.add(ball(6, belly, { y: 26, z: 7.4 }, [1.15, 0.8, 0.55]))
+  g.add(face(10, { y: 27, z: 10.4 }))
   const beak = cyl(0.2, 1.6, 3, '#f6a43c', {}, 10)
   beak.rotation.x = PI / 2
-  beak.position.set(0, 24.4, 11.2)
+  beak.position.set(0, 25.2, 11.4)
   g.add(beak)
   for (const s of [-1, 1]) {
     g.add(ball(3.2, main, { x: s * 12, y: 15, z: 0.5, rz: s * 0.35 }, [0.45, 1.6, 0.9]))
     g.add(ball(2.6, '#f6a43c', { x: s * 4.2, y: 1.2, z: 8 }, [1, 0.45, 1.5]))
   }
-  g.add(torus(8.6, 1.5, scarf, { y: 21, z: 0.5, rx: PI / 2 + 0.1 }))
-  g.add(rbox(3, 8, 1.4, scarf, { x: 4.2, y: 13, z: 9.3, rz: 0.15 }, 0.6))
+  // 围巾按身体的椭圆截面绕一圈（原来半径比身体小，整圈埋在肚子里，只露几块碎片）
+  const wrap = torus(11.8, 1.3, scarf, { y: 21.4, rx: PI / 2 })
+  wrap.scale.y = 0.91 // 圆环转平后，局部 y 对应世界 z
+  g.add(wrap)
+  g.add(rbox(3, 7.5, 1.2, scarf, { x: 4.6, y: 14, z: 10.8, rz: 0.12, rx: -0.12 }, 0.5))
   return g
 }
 
@@ -1093,7 +1100,7 @@ function vaseIkebana(p: string[]) {
 function vaseJar(p: string[]) {
   const [glassC, bloom, ribbon] = p
   const g = new THREE.Group()
-  g.add(glassFlat(cup(5.2, 5.6, 12, 0.4, glassC), glassC, 0.38))
+  g.add(glassFlat(cup(5.2, 5.6, 12, 0.4, glassC), glassC, 0.46))
   g.add(noOutlineDeep(cyl(4.7, 5.1, 6, WATER, { y: 0.4 }, 24)))
   // 丝带贴着瓶身：圆周和瓶身同为 32 段，管截面 6 段
   g.add(torus(5.25, 0.45, ribbon, { y: 9.5, rx: PI / 2 }, PI * 2, [6, 32]))
@@ -1554,8 +1561,8 @@ function hamperCanvas(p: string[]) {
   g.add(shell(w - 4, h - 14, d - 4, 0.6, fabric, { top: false }).translateY(10))
   // 翻过框条的布边
   for (const s of [-1, 1]) {
-    g.add(rbox(w - 5, 5, 0.6, shade(fabric, -0.06), { y: h - 6, z: s * (d / 2 - 0.1) }, 0.2))
-    g.add(rbox(0.6, 5, d - 5, shade(fabric, -0.06), { x: s * (w / 2 - 0.1), y: h - 6 }, 0.2))
+    g.add(rbox(w - 5, 5, 0.6, shade(fabric, -0.06), { y: h - 6, z: s * (d / 2 - 0.3) }, 0.2))
+    g.add(rbox(0.6, 5, d - 5, shade(fabric, -0.06), { x: s * (w / 2 - 0.3), y: h - 6 }, 0.2))
   }
   g.add(rbox(10, 4, 0.4, acc, { y: 30, z: d / 2 - 2.6 }, 0.2))
   g.add(rbox(w - 7, 27, d - 7, shade(acc, -0.05), { y: 10.6 }, 3))
@@ -1929,7 +1936,7 @@ function tbMug(p: string[]) {
 function tbGlass(p: string[]) {
   const [glassC, b1, tube] = p
   const g = new THREE.Group()
-  g.add(glassFlat(cup(3.4, 3, 10, 0.4, glassC), glassC, 0.4))
+  g.add(glassFlat(cup(3.4, 3, 10, 0.4, glassC), glassC, 0.48))
   const b = toothbrush(b1, 16)
   b.position.set(-0.8, 0.4, 0.3)
   b.rotation.z = 0.12
@@ -2024,7 +2031,7 @@ function coffeeGlass(p: string[]) {
   g.add(puck(5.2, 0.8, coaster))
   g.add(noOutlineDeep(cyl(3.1, 2.7, 3.6, '#e8d2b0', { y: 1.2 }, 24)))
   g.add(noOutlineDeep(cyl(3.3, 3.1, 3, COFFEE, { y: 4.8 }, 24)))
-  g.add(glassFlat(cup(3.7, 3.2, 9, 0.4, glassC), glassC, 0.32).translateY(0.8))
+  g.add(glassFlat(cup(3.7, 3.2, 9, 0.4, glassC), glassC, 0.42).translateY(0.8))
   g.add(noOutlineDeep(cyl(0.35, 0.35, 10, acc, { x: 1.4, y: 2, z: 0.4, rz: -0.18 }, 8)))
   return g
 }

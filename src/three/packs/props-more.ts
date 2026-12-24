@@ -1064,9 +1064,15 @@ function mosquitoCoil(p: string[]) {
 function liquidRepellent(p: string[]) {
   const [body, acc] = p
   const g = new THREE.Group()
-  g.add(clearDeep(rbox(5, 6, 3.4, '#e6f4fb', {}, 0.8), '#e6f4fb'))
-  g.add(rbox(4.4, 3.6, 2.8, '#7fc6ea', { y: 0.3 }, 0.6))
-  g.add(cyl(1, 1, 1.2, M.white, { y: 5.9 }, 12))
+  // 药液瓶：瓶壁染一点蓝、透明度压低，厚瓶底和瓶肩用实色，隔着几米也看得出是个瓶子
+  const glass = '#a9cfe0'
+  g.add(rbox(5, 0.7, 3.4, glass, {}, 0.3))
+  g.add(noOutlineDeep(rbox(4.5, 3.4, 2.9, '#5fb4e2', { y: 0.6 }, 0.4)))
+  g.add(clearDeep(rbox(5, 5, 3.4, glass, { y: 0.4 }, 0.5), glass, 0.5))
+  g.add(rbox(4.6, 0.6, 3, glass, { y: 5.1 }, 0.25))
+  // 吸液芯插在药液里，瓶口的螺圈一直接进机身底
+  g.add(cyl(0.35, 0.35, 5, '#e9dcc0', { y: 1 }, 10))
+  g.add(cyl(1.3, 1.5, 1.5, shade(M.white, -0.1), { y: 5.6 }, 16))
   g.add(rbox(6.6, 6.4, 4.6, body, { y: 6.8 }, 1.2))
   for (let i = 0; i < 3; i++) g.add(rbox(3.6, 0.4, 0.6, shade(body, -0.2), { y: 13.2, z: -1 + i, }, 0.15))
   g.add(lamp('#ff7a45', 1.6, 9.5, 2.2, 0.35))

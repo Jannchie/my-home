@@ -289,6 +289,19 @@ export const PLACEMENT_TAGS = [
   'open-shelf', // 开放格子柜架：一键布置会保证每一格都放东西
   'curio-shelf', // 多宝格类柜架
   'collection-shelf', // 展示 / 收藏类柜架
+  // 自然位置：一键布置在这类地方有空墙时，从带这个标签的素材里挑一两件补上（decorate.ts 的 SPOTS，含概率和全屋上限）
+  'spot-kitchen', // 厨房、LDK 的灶台附近（洗碗机、垃圾分类柜、米柜、学习塔…）
+  'spot-dining', // 餐厅、LDK（咖啡柜、酒水柜）
+  'spot-entry', // 玄关（挂衣墙板、收件柜、烘鞋机）
+  'spot-laundry', // 洗面所（家政水槽柜、分类洗衣车、烫衣板柜）
+  'spot-utility', // 收纳间、宽走廊（清洁工具柜、药品柜）
+  'spot-patio', // 大阳台、露台、庭院（秋千椅、户外躺床、种植架）
+  'spot-living', // 客厅（单椅、错格书架、宠物家具）
+  'spot-play', // 孩子的房间、游戏室、大客厅（沙水桌、木偶剧场）
+  'spot-bedroom', // 大人的卧室（衣物护理柜、梳妆书桌、移动屏）
+  'spot-workroom', // 兴趣房、书房、健身房（裁剪台、纺车、普拉提床）
+  'spot-shelf', // 客厅、书房、卧室的台面和层板（小摆件）
+  'spot-counter', // 厨房台面（真空封口机、气泡水机）
   'set-piece', // 成套摆放专用的部件（双人桌、棋罐、相机柜），通用查询不返回
   'retired', // 停用的旧素材：只为读旧存档保留（摆着的照常显示、能编辑），素材库不列；同时带 set-piece，一键布置不用
 ] as const

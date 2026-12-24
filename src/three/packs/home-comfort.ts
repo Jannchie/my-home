@@ -814,7 +814,7 @@ const FV_PALS: Pal[] = [
 export const HOME_COMFORT: AssetDef[] = [
   define('hc-easy-chair-set', '木框单椅（带脚凳）', 'living', [72, 133.6, 90.4], EC_PALS, fitBuild(easyChairSet), {
     type: 'armchair',
-    tags: ['chair', 'seat'],
+    tags: ['chair', 'seat', 'spot-living'],
     mats: ['fabric', 'wood', 'fabric'],
   }),
   define('hc-curve-loveseat', '弧形高背双人沙发', 'living', [158, 88, 112], LS_PALS, curveLoveseat, {
@@ -842,7 +842,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   define('hc-divider-shelf', '双面错格书架', 'storage', [DS.w, DS.d, DS.h], DS_PALS, dividerCase, {
     type: 'partition',
-    tags: ['shelving', 'cabinet', 'open-shelf'],
+    tags: ['shelving', 'cabinet', 'open-shelf', 'spot-living'],
     mats: ['wood', 'wood', 'wood'],
     surface: DS.h,
     surfaces: DS_SURFS,
@@ -859,7 +859,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   fronted(1.4, 'hc-ironing-cabinet', '烫衣板高柜', 'storage', [IR.w, IR.d, IR.h], IR_PALS, ironingCabinet, {
     type: 'storage-cabinet',
-    tags: ['cabinet', 'laundry-supply'],
+    tags: ['cabinet', 'laundry-supply', 'spot-laundry', 'spot-utility'],
     mats: ['wood', 'wood', 'fabric'],
     surface: IR.h,
     surfaces: IR_SURFS,
@@ -867,7 +867,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   fronted(1.3, 'hc-wall-bureau', '壁挂翻板写字柜', 'study', [WB.w, WB.d, WB.h], WB_PALS, wallBureau, {
     type: 'storage-cabinet',
-    tags: ['cabinet'],
+    tags: ['cabinet', 'spot-workroom'],
     mats: ['wood', 'wood', 'leather'],
     mount: WB.mount,
     surface: WB.mount + WB.h,
@@ -876,7 +876,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   fronted(2.3, 'hc-pullout-rack', '夹缝抽拉高柜', 'storage', [PR.w, PR.d, PR.h], PR_PALS, pulloutRack, {
     type: 'storage-cabinet',
-    tags: ['cabinet', 'shelving'],
+    tags: ['cabinet', 'shelving', 'spot-kitchen'],
     mats: ['wood', 'wood', 'metal'],
     surface: PR.h,
     surfaces: PR_SURFS,
@@ -884,7 +884,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   fronted(1.4, 'hc-coffee-station', '咖啡柜', 'dining', [CF.w + 2, CF.d, CF.h], CF_PALS, coffeeStation, {
     type: 'storage-cabinet',
-    tags: ['cabinet', 'shelving'],
+    tags: ['cabinet', 'shelving', 'spot-dining'],
     mats: ['wood', 'wood', 'ceramic'],
     surface: CF.h,
     surfaceShape: [rectPoly(-49.5, -21.5, 49.5, 5.5)],
@@ -893,7 +893,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   fronted(0.6, 'hc-dogbed-sideboard', '宠物窝边柜', 'pets', [DB.w, DB.d, DB.h], DB_PALS, petSideboard, {
     type: 'pet-supply',
-    tags: ['dog', 'cat', 'cabinet'],
+    tags: ['dog', 'cat', 'cabinet', 'spot-living'],
     mats: ['wood', 'wood', 'fabric'],
     surface: DB.h,
     surfaces: DB_SURFS,
@@ -901,7 +901,7 @@ export const HOME_COMFORT: AssetDef[] = [
   }),
   fronted(1.2, 'hc-flip-vanity', '翻盖镜梳妆书桌', 'bedroom', [FV.w, FV.d, FV.h], FV_PALS, flipVanity, {
     type: 'vanity',
-    tags: ['table'],
+    tags: ['table', 'spot-bedroom'],
     mats: ['wood', 'wood', 'metal'],
     surface: FV.h,
     surfaceShape: [rectPoly(-FV.w / 2 + 1, -FV.d / 2 + 1, -FV.mx - 1, FV.d / 2 - 1), rectPoly(FV.mx + 1, -FV.d / 2 + 1, FV.w / 2 - 1, FV.d / 2 - 1)],

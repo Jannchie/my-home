@@ -795,7 +795,7 @@ export const GREEN_LEISURE: AssetDef[] = [
   }),
   define('gl-hanging-garden', '吊挂种植架', 'plants', [92, 42, 150], HANG_PALS, hangingGarden, {
     type: 'plant',
-    tags: ['hobby:plants', 'leafy'],
+    tags: ['hobby:plants', 'leafy', 'spot-patio'],
     mats: ['wood', 'ceramic', 'fabric'],
     surfaces: [{ y: HG.shelf, h: 24, shape: [rectPoly(-40, -12, 40, 12)] }],
   }),
@@ -806,7 +806,7 @@ export const GREEN_LEISURE: AssetDef[] = [
   }),
   define('gl-lotus-jar', '荷花缸', 'plants', [46, 46, 89], LOTUS_PALS, lotusJar, {
     type: 'plant',
-    tags: ['leafy'],
+    tags: ['leafy', 'spot-patio'],
     mats: ['ceramic', 'plant', 'ceramic'],
   }),
   define('gl-moss-wall', '圆形苔画', 'deco', [60, 8.8, 60], MOSS_PALS, mossWall, {
@@ -836,32 +836,34 @@ export const GREEN_LEISURE: AssetDef[] = [
   }),
   define('gl-canopy-daybed', '带顶双人户外躺床', 'outdoor', [DB.w, DB.d, DB.h], DAYBED_PALS, canopyDaybed, {
     type: 'seat',
+    tags: ['spot-patio'],
     mats: ['wood', 'fabric', 'fabric', 'fabric'],
   }),
   define('gl-hammock-chair', '布艺吊床椅（带支架）', 'outdoor', [100, 106, 199], HAMMOCK_PALS, fitBuild(hammockChair), {
     type: 'armchair',
-    tags: ['seat'],
+    tags: ['seat', 'spot-patio'],
     mats: ['metal', 'fabric', 'fabric', 'fabric'],
   }),
   define('gl-canopy-swing', '带顶棚双人秋千椅', 'outdoor', [SG.w, 117.2, 174], SWING_PALS, fitBuild(canopySwing), {
     type: 'seat',
+    tags: ['spot-patio'],
     mats: ['metal', 'fabric', 'fabric', 'wood'],
   }),
   define('gl-paint-trolley', '画具推车', 'hobby', [56.5, 38.4, 93], TROLLEY_PALS, fitBuild(paintTrolley), {
     type: 'craft-tool',
-    tags: ['hobby:crafts'],
+    tags: ['hobby:crafts', 'spot-workroom'],
     mats: ['metal', 'wood'],
   }),
   define('gl-puzzle-table', '拼图桌', 'hobby', [PZ.w, PZ.d, PZ.h], PUZZLE_PALS, puzzleTable, {
     type: 'puzzle',
-    tags: ['hobby:puzzles'],
+    tags: ['hobby:puzzles', 'spot-workroom'],
     mats: ['wood', 'fabric', 'metal'],
     surfaces: PZ_DR.map((o) => drawerLevel(o)),
     openable: true,
   }),
   define('gl-tea-cart', '茶水炉车', 'hobby', [70.6, 42.7, 96.8], TEA_PALS, fitBuild(teaCart), {
     type: 'tea-set',
-    tags: ['hobby:tea'],
+    tags: ['hobby:tea', 'spot-workroom'],
     mats: ['wood', 'metal', 'ceramic'],
     ...shiftDeclared({ surfaces: [drawerLevel(TC_DR)] }, [3.29, 0, -0.35]),
     openable: true,

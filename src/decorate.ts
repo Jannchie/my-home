@@ -81,6 +81,9 @@ export interface HouseCtx {
 /** 楼梯下储物角放的东西：抽屉柜、收纳篮、纸箱、矮柜、立着的行李箱、回收箱 */
 const UNDER_STAIR = /^(st-drawer-3|st-baskets|int-cartons-[23]|sb-drawer-cab-[34]|sb-door-cab-closed|sw-fh-baskets|int-suitcase-standing|chore-recycle-crate)$/
 
+/** 咬到旁边 1cm 时试着挪开的距离，从近到远（0 在最前：本来就不咬的不动） */
+const NUDGES = [-2, -1, 0, 1, 2].flatMap((x) => [-2, -1, 0, 1, 2].map((y) => [x, y] as const)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
+
 type Rand = () => number
 
 /** 家具在平面上的朝向向量（局部 +y = 正面） */
@@ -710,8 +713,11 @@ class Decorator {
     // 跳舞毯这类低矮的东西不压在地毯上：底板比毯面还低，会被毯子淹掉
     const rugs = def.h <= 8 ? this.rugBoxes() : []
     const c = placeCandidates(room, this.ctx(), spec).filter((p) => !rugs.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot))))
+    // 立着的东西先挑不堵柜门 / 抽屉的位置
+    const fronts = def.h > 8 ? this.openFronts(room) : []
+    const blocks = (p: Fixture) => fronts.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot)))
     // 前几名里随机挑一个，每次布置都有点不一样（不顶到墙上已挂的东西）
-    const f = this.pickClear(c, asset, 3)
+    const f = (fronts.length ? this.pickClear(c.filter((p) => !blocks(p)), asset, 3) : undefined) ?? this.pickClear(c, asset, 3)
     if (f && !this.allow(asset, f)) return null
     if (f) return this.push(asset, f.x, f.y, f.rot)
     // 小东西（马桶刷、伞架、垃圾桶…）在挤的小房间里：不管门前 / 设备前的活动空间，只要不撞上实物就行
@@ -728,6 +734,7 @@ class Decorator {
     const solid = [...this.squeezeSolids(room), ...extra]
     const b = bbox(room.points)
     const edges = edgesOf(room.points)
+    const fronts = this.openFronts(room)
     const spots: { p: Vec; rot: number; score: number }[] = []
     for (let x = b.x0; x <= b.x1; x += 5)
       for (let y = b.y0; y <= b.y1; y += 5) {
@@ -742,11 +749,30 @@ class Decorator {
         const rot = rotFacingWall(best.out)
         const fp = footprint(asset, x, y, rot)
         if (!this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp)) || !this.canPlace(asset, x, y, rot)) continue
-        spots.push({ p, rot, score: best.d + this.rand() * 8 + cost(p) })
+        spots.push({ p, rot, score: best.d + this.rand() * 8 + cost(p) + (fronts.some((o) => boxOverlaps(o, fp)) ? 300 : 0) })
       }
     spots.sort((a, b) => a.score - b.score)
     const s = spots[0]
-    return s ? this.push(asset, s.p.x, s.p.y, s.rot) : null
+    if (!s) return null
+    // 上面的判断各有 1cm 容差，格子又是 5cm 一格：咬进墙面 / 旁边柜子（把手还要再凸一点）1cm 的，往旁边挪一两厘米让开
+    const clear = (x: number, y: number, gap: number) => {
+      const fp = footprint(asset, x, y, s.rot)
+      const g = { x0: fp.x0 - gap, y0: fp.y0 - gap, x1: fp.x1 + gap, y1: fp.y1 + gap }
+      return this.inside(g, room) && !solid.some((o) => boxOverlaps(o, g)) && this.canPlace(asset, x, y, s.rot)
+    }
+    const at = (gap: number) => NUDGES.find(([dx, dy]) => clear(s.p.x + dx, s.p.y + dy, gap))
+    const near = at(1.5) ?? at(0.5) ?? [0, 0]
+    return this.push(asset, s.p.x + near[0], s.p.y + near[1], s.rot)
+  }
+
+  /** 柜门、抽屉前面 40：尽量不堵（贴着抽屉面放就拉不开了），实在没有别的地方才用 */
+  private openFronts(room: Room): Box[] {
+    return this.out
+      .filter((o) => !o.z && ASSET_MAP.get(o.asset)?.openable && ASSET_MAP.get(o.asset)!.mount === undefined && pointInPolygon(o, room.points))
+      .map((o) => {
+        const d = ASSET_MAP.get(o.asset)!
+        return bbox([-d.w / 2 + 2, d.w / 2 - 2].flatMap((x) => [d.d / 2, d.d / 2 + 40].map((z) => toWorld(o, x, z))))
+      })
   }
 
   /** 挤一挤时也不能占的地方：设备本体、楼梯口留空区、门扇开合范围、已摆的实体家具、门洞正前方的通道 */
@@ -992,19 +1018,21 @@ class Decorator {
    * 风格专属造型（见 SHAPE_STYLES）：默认款（sofa2、bed-double、dining-table、tv-board、wardrobe、desk…）在当前风格下没有原生配色、
    * 只能套派生配色时，八成换成同一细分类型、尺寸相当、带这个风格原生配色的落地家具。
    * 床按宽度分档（单人 / 双人不混），其余宽、深各差 25% 以内；高度不超过默认款的 1.6 倍 + 10（架子床、华盖床这类不换进来）。
+   * 复古、工业、日式（HALF_SHAPE_STYLES）的默认款本来就有原生配色，四成换成这个风格的代表造型（见 signature），占地不比默认款大出两成。
    * 只有换款候选不为空时才消耗随机数，别的风格的布置结果不受影响。
    */
   private ownShape(def: AssetMeta): string | null {
     const st = this.style
     // 牌桌 / 棋桌按用途点名摆（自动麻将桌的牌做在模型里，手积麻将桌、折叠麻将桌另摆牌）：不和别的桌子互换造型
-    if (!SHAPE_STYLES.has(st) || def.prop || def.mount || def.stick || isNativeTo(def, st) || GAME_TABLE.test(def.id)) return null
+    const half = HALF_SHAPE_STYLES.has(st)
+    if (!(half || SHAPE_STYLES.has(st)) || def.prop || def.mount || def.stick || (half ? stylesOf(def).size < 5 : isNativeTo(def, st)) || GAME_TABLE.test(def.id)) return null
     const key = `${def.id}|${st}`
     let pool = this.shapePools.get(key)
     if (!pool) {
-      pool = ASSETS.filter((a) => sameShapeSlot(def, a) && isNativeTo(a, st))
+      pool = ASSETS.filter((a) => sameShapeSlot(def, a) && (half ? signature(a, st) && a.w * a.d <= def.w * def.d * 1.2 : isNativeTo(a, st)))
       this.shapePools.set(key, pool)
     }
-    if (!pool.length || this.rand() >= 0.8) return null
+    if (!pool.length || this.rand() >= (half ? 0.4 : 0.8)) return null
     return this.pick(pool).id
   }
 
@@ -1215,10 +1243,6 @@ class Decorator {
    * 爱料理的人家摆得多，极简的摆得少。
    */
   kitchenDress(fx: Fixture, only?: Sel[]) {
-    const w = fx.w
-    const facing = fx.variant === 'facing'
-    const d = facing ? 200 : 65
-    const { sink: sx, hob: bx } = kitchenSlots(fx)
     const cooks = this.household?.members.some((m) => m.interests.includes('cooking')) ?? false
     const coffee = this.household?.members.some((m) => m.interests.includes('coffee')) ?? false
     const want: Sel[] = [
@@ -1236,31 +1260,37 @@ class Decorator {
     // 中式 / 欧美厨房微波炉很常见：排到前面
     if (this.region !== 'jp') want.splice(2, 0, ...want.splice(5, 1))
     const n = only ? only.length : Math.round((cooks ? 7 : 4) * this.clutter)
-    const blocked: [number, number][] = [
-      [sx - 30, sx + 30],
-      [bx - 28, bx + 28],
-    ]
     let placed = 0
     for (const sel of only ?? want) {
       if (placed >= n) break
       const cand = this.find(sel, (a) => !!a.prop && a.form !== 'hanging')
       if (!cand.length) continue
-      const a = this.pick(cand)
-      // 大件家电（> 30cm 宽）在对面式厨房里放背面柜上
-      const back = facing && a.w > 30
-      const top = back ? 92 : 88
-      const z0 = back ? -d / 2 : facing ? d / 2 - 65 : -d / 2
-      const lz = z0 + a.d / 2 + 2
-      const xs: number[] = []
-      for (let x = -w / 2 + a.w / 2 + 2; x <= w / 2 - a.w / 2 - 2; x += 5) xs.push(x)
-      const ok = xs.filter((x) => back || !blocked.some(([lo, hi]) => x + a.w / 2 > lo && x - a.w / 2 < hi))
-      // 砧板放在水槽和炉灶之间
-      const pref = hasTag(a, 'cutting-board') ? ok.sort((p, q) => Math.abs(p - (sx + bx) / 2) - Math.abs(q - (sx + bx) / 2)) : ok.sort(() => this.rand() - 0.5)
-      for (const x of pref.slice(0, 12)) if (this.onFixture(fx, a.id, x, lz, top)) {
-        placed++
-        break
-      }
+      if (this.kitchenPut(fx, this.pick(cand))) placed++
     }
+  }
+
+  /** 一件东西放到厨房台面上：避开水槽和炉灶，砧板放在两者之间 */
+  private kitchenPut(fx: Fixture, a: AssetMeta): boolean {
+    const w = fx.w
+    const facing = fx.variant === 'facing'
+    const d = facing ? 200 : 65
+    const { sink: sx, hob: bx } = kitchenSlots(fx)
+    const blocked: [number, number][] = [
+      [sx - 30, sx + 30],
+      [bx - 28, bx + 28],
+    ]
+    // 大件家电（> 30cm 宽）在对面式厨房里放背面柜上
+    const back = facing && a.w > 30
+    const top = back ? 92 : 88
+    const z0 = back ? -d / 2 : facing ? d / 2 - 65 : -d / 2
+    const lz = z0 + a.d / 2 + 2
+    const xs: number[] = []
+    for (let x = -w / 2 + a.w / 2 + 2; x <= w / 2 - a.w / 2 - 2; x += 5) xs.push(x)
+    const ok = xs.filter((x) => back || !blocked.some(([lo, hi]) => x + a.w / 2 > lo && x - a.w / 2 < hi))
+    // 砧板放在水槽和炉灶之间
+    const pref = hasTag(a, 'cutting-board') ? ok.sort((p, q) => Math.abs(p - (sx + bx) / 2) - Math.abs(q - (sx + bx) / 2)) : ok.sort(() => this.rand() - 0.5)
+    for (const x of pref.slice(0, 12)) if (this.onFixture(fx, a.id, x, lz, top)) return true
+    return false
   }
 
   // ---------- 浴室 / 洗面所的补充布置（转角架进墙角、浴缸盖、门外地垫、毛巾挂钩） ----------
@@ -2612,7 +2642,7 @@ class Decorator {
 
   dining(room: Room, kitchen?: Fixture, small = false, want?: string): Furniture | null {
     // 一张桌子周围的椅子是同一款（换款只换一次）
-    const chairId = this.vary('dining-chair')
+    let chairId = this.vary('dining-chair')
     let target: Vec
     let rot = 0
     if (kitchen) {
@@ -2637,11 +2667,15 @@ class Decorator {
     const side = { x: fd.y, y: -fd.x }
     const obs = this.obstacles(room).filter((o) => !boxOverlaps(o, footprint(table.asset, table.x, table.y, table.rot)))
     const n = Math.max(1, Math.min(def.w > 140 ? 3 : 2, Math.ceil(size / 2)))
+    // 宽椅面 / 带扶手的代表造型（比默认餐椅宽，尺寸相当的换款里挑不到）：桌边排得下时偶尔用
+    const wide = HALF_SHAPE_STYLES.has(this.style) ? this.find('dining-chair', (a) => signature(a, this.style) && a.w > 52 && a.w <= 60 && a.d <= 55 && n * (a.w + 4) <= def.w) : []
+    if (wide.length && this.rand() < 0.4) chairId = this.pick(wide).id
+    const pitch = Math.max(52, ASSET_MAP.get(chairId)!.w + 4)
     const spots: { p: Vec; dir: Vec; rot: number }[] = []
     for (const s of [-1, 1])
       for (let i = 0; i < n; i++) {
         if (s > 0 && i >= size - n && size > 1 && n * 2 > size) continue
-        const along = n === 1 ? 0 : (i - (n - 1) / 2) * 52
+        const along = n === 1 ? 0 : (i - (n - 1) / 2) * pitch
         spots.push({ p: add(add({ x: table.x, y: table.y }, mul(fd, s * (def.d / 2 + 6))), mul(side, along)), dir: mul(fd, s), rot: s > 0 ? (table.rot + 180) % 360 : table.rot })
       }
     const out = this.pullOut(table, chairId, spots)
@@ -4069,6 +4103,172 @@ class Decorator {
     for (const d of this.shuffle(pool).slice(0, 4)) if (this.wall(room, d.id, { front: 70 })) return
   }
 
+  /** 另起一条随机序列跑 fn（按已摆的东西定种子）：中途插进来的补充步骤不打乱后面各步的随机数 */
+  private aside(fn: () => void) {
+    const main = this.rand
+    this.rand = rng(fnv1a(this.out.map((f) => `${f.asset}@${f.x},${f.y}`).join('|')))
+    try {
+      fn()
+    } finally {
+      this.rand = main
+    }
+  }
+
+  /**
+   * 自然位置（见 SPOTS）：这类地方还有富余的空墙时，从带对应 spot-* 标签的素材里挑一件补上。
+   * 只给用得上的人家：儿童用品要有 2～9 岁的孩子，猫 / 狗用品、兴趣器材要有对应的兴趣，运动器材要有健身兴趣或健身房。
+   * 不往挤的地方塞：素材正面留够空间（rule.front），摆上之后房间的落地占地不超过 rule.fill，主要通道照样走得通，否则撤回。
+   */
+  spots() {
+    const tagOf = (f: Furniture) => ASSET_MAP.get(f.asset)
+    for (const rule of SPOTS) {
+      const has = (f: Furniture) => hasTag(tagOf(f), rule.tag)
+      let left = rule.max - this.prior.filter(has).length - this.out.filter(has).length
+      for (const room of this.shuffle(this.plan.rooms)) {
+        if (left <= 0) break
+        const at = this.spotAt(rule.tag, room)
+        if (!at || this.rand() >= rule.p) continue
+        this.style = this.styleFor(room)
+        const pool = this.find(rule.tag, (a) => !a.prop || a.category === 'entrance').filter((a) => this.wanted(a, room) && ![...this.prior, ...this.out].some((o) => o.asset === a.id))
+        const styled = pool.filter((a) => a.styles?.includes(this.style))
+        // 大件多半先试（放得下的机会少），放不下再换小的
+        const order = (styled.length >= 2 ? styled : pool).map((a) => ({ a, k: a.w * a.d * (0.15 + this.rand()) })).sort((x, y) => y.k - x.k)
+        for (const { a } of order.slice(0, 5)) {
+          if (!this.spotWall(room, a.id, { front: rule.front, ...at }, rule.fill)) continue
+          left--
+          break
+        }
+      }
+    }
+    this.besideSofa()
+    this.style = this.baseStyle
+  }
+
+  /** 沙发边的软装篮子（毛毯篮），客厅地上偶尔一只拆到一半的快递盒；全屋各一件，放不宽裕就不放 */
+  private besideSofa() {
+    const used = (pool: AssetMeta[]) => [...this.prior, ...this.out].some((o) => pool.some((a) => a.id === o.asset))
+    const baskets = this.find('storage-box', (a) => !a.prop && !a.mount && hasTag(a, 'decor'))
+    const parcels = this.find('sundries', (a) => !!a.prop && Math.min(a.w, a.d) >= 35)
+    for (const sofa of this.out.filter((f) => !f.z && ASSET_MAP.get(f.asset)?.type === 'sofa')) {
+      const room = this.plan.rooms.find((r) => r.kind === 'ldk' && pointInPolygon(sofa, r.points))
+      if (!room) continue
+      this.style = this.styleFor(room)
+      const reach = ASSET_MAP.get(sofa.asset)!.w / 2 + 110
+      if (baskets.length && !used(baskets) && this.rand() < 0.3) this.spotWall(room, this.pick(baskets).id, { front: 30, near: sofa, nearMax: reach }, 0.36)
+      if (parcels.length && !used(parcels) && this.rand() < 0.12) this.spotWall(room, this.pick(parcels).id, { front: 30 }, 0.36)
+    }
+  }
+
+  /** 这间房是不是 spot 说的那种地方：不是返回 null，是就返回找位置时的附加条件（厨房电器要靠近灶台） */
+  private spotAt(tag: Tag, room: Room): Partial<PlaceSpec> | null {
+    const m2 = area(room.points) / 10000
+    const people = this.occupants.get(room.id) ?? []
+    const purpose = people.length ? undefined : this.purposeOf.get(room.id)
+    const yes = (ok: boolean) => (ok ? {} : null)
+    switch (tag) {
+      case 'spot-kitchen': {
+        const k = this.plan.fixtures.find((f) => f.kind === 'kitchen' && pointInPolygon(f, room.points))
+        return k && (room.kind === 'kitchen' || m2 >= 12) ? { near: { x: k.x, y: k.y }, nearMax: k.w / 2 + 170 } : null
+      }
+      case 'spot-dining':
+        return yes(room.kind === 'dining' || (room.kind === 'ldk' && m2 >= 16))
+      case 'spot-entry':
+        return yes(room.kind === 'entrance' && m2 >= 2.4)
+      case 'spot-laundry':
+        return yes(room.kind === 'wash' && m2 >= 3)
+      case 'spot-utility':
+        return yes((room.kind === 'storage' && m2 >= 2 && !this.dressing(room)) || (room.kind === 'hall' && m2 >= 4 && this.passWidth(room) >= 130))
+      case 'spot-patio':
+        return yes(room.kind === 'balcony' && m2 >= 5)
+      case 'spot-living':
+        return yes(room.kind === 'ldk' && m2 >= 16)
+      case 'spot-play':
+        return yes(purpose === 'play' || (people.length > 0 && people.every((m) => m.age >= 2 && m.age <= 9) && m2 >= 8) || (room.kind === 'ldk' && m2 >= 20))
+      case 'spot-bedroom':
+        return yes((room.kind === 'western' || room.kind === 'japanese') && people.some((m) => m.age >= 18) && m2 >= 10)
+      case 'spot-workroom':
+        return yes((!!purpose && ['study', 'library', 'hobby', 'gym'].includes(purpose)) || (room.kind === 'ldk' && m2 >= 22))
+    }
+    return null
+  }
+
+  /** 收纳间已经当衣帽间 / 鞋帽间用了：里面装了挂衣杆或摆了鞋架 */
+  private dressing(room: Room) {
+    return this.out.some((f) => hasTag(ASSET_MAP.get(f.asset), 'wardrobe', 'shoe-storage') && pointInPolygon(f, room.points))
+  }
+
+  /** 这户人家用不用得上（只看标签）：儿童用品、宠物用品、兴趣器材、运动器材各要有对应的人 */
+  private wanted(a: AssetMeta, room: Room) {
+    const ms = this.household?.members ?? []
+    const likes = (...its: InterestId[]) => ms.some((m) => m.interests.some((i) => its.includes(i)))
+    if (hasTag(a, 'for-kids')) return ms.some((m) => m.age >= 2 && m.age <= 9)
+    if (hasTag(a, 'cat', 'dog')) return (hasTag(a, 'cat') && likes('cats')) || (hasTag(a, 'dog') && likes('dogs'))
+    const gym = this.purposeOf.get(room.id) === 'gym'
+    if (hasTag(a, 'sports-gear')) return gym
+    if (gym) return false
+    const hobbies = (a.tags ?? []).filter((t) => t.startsWith('hobby:')).map((t) => t.slice(6) as InterestId)
+    // 客厅里只补兴趣用的那几件，写字柜这类通用的留给书房（会占掉电视墙）
+    if (!hobbies.length) return !(room.kind === 'ldk' && hasTag(a, 'spot-workroom'))
+    return likes(...hobbies)
+  }
+
+  /** 贴墙补一件，条件比 wall 严：不挤占使用空间（没有 squeeze 兜底）、不换款，占地和通道不合格就撤回 */
+  private spotWall(room: Room, asset: string, opts: Partial<PlaceSpec>, fill: number): Furniture | null {
+    const def = ASSET_MAP.get(asset)!
+    const again = () => this.spotWall(room, asset, opts, fill)
+    if (def.mount) return this.remember(this.mountAvoidingOnce(room, asset, []), again)
+    const used = this.out.reduce((s, f) => {
+      const d = ASSET_MAP.get(f.asset)
+      return !d || f.z || d.mount || d.stick || d.h <= 3 || !pointInPolygon(f, room.points) ? s : s + d.w * d.d
+    }, 0)
+    if (used + def.w * def.d > area(room.points) * fill) return null
+    const spec: PlaceSpec = { kind: 'ps', lengths: [def.w], depth: def.d, front: 0, sash: true, guardFront: true, ...opts }
+    const rugs = this.rugBoxes()
+    const at = this.pickClear(
+      placeCandidates(room, this.ctx(), spec).filter((p) => !rugs.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot)))),
+      asset,
+      3,
+    )
+    if (!at || !this.allow(asset, at)) return null
+    const keys = this.passageKeys()
+    const blocked = this.unreachable(keys).length
+    const f = this.push(asset, at.x, at.y, at.rot)
+    if (this.unreachable(keys).length > blocked) {
+      this.removeTree(f)
+      return null
+    }
+    return this.remember(f, again)
+  }
+
+  /** 台面上的小摆件（spot-shelf）和厨房台面小电器（spot-counter）：全屋各补一两件 */
+  spotProps() {
+    const fresh = (tag: Tag) => this.find(tag, (a) => !!a.prop && ![...this.prior, ...this.out].some((o) => o.asset === a.id))
+    const rooms = this.shuffle(this.plan.rooms.filter((r) => r.kind === 'ldk' || r.kind === 'western' || r.kind === 'japanese'))
+    let left = 2
+    for (const room of rooms) {
+      if (left <= 0) break
+      const pool = fresh('spot-shelf')
+      if (!pool.length || this.rand() >= 0.35) continue
+      const n = this.out.length
+      this.scatter(room, [this.pick(pool)], 1)
+      if (this.out.length > n) left--
+    }
+    const cooks = this.household?.members.some((m) => m.interests.includes('cooking') || m.interests.includes('coffee')) ?? false
+    // 冰箱顶上的收纳盒：到成人眼睛以上、伸手够得着的高度才放
+    const tops = this.find('storage-box', (a) => !!a.prop && hasTag(a, 'kitchenware'))
+    for (const fr of this.out.filter((f) => !f.z && isMainAppliance(ASSET_MAP.get(f.asset), 'fridge'))) {
+      const top = ASSET_MAP.get(fr.asset)!.surface ?? 0
+      if (tops.length && top >= 110 && top <= 185 && this.rand() < 0.3) this.onLevel(fr, this.pick(tops).id, 0, 0)
+    }
+    const k = this.plan.fixtures.find((f) => f.kind === 'kitchen')
+    if (!k) return
+    const pool = fresh('spot-counter')
+    if (pool.length && this.rand() < (cooks ? 0.45 : 0.15)) this.kitchenPut(k, this.pick(pool))
+    // 台面上发着芽的菜头、水培葱姜
+    const sprouts = this.find('kitchenware', (a) => !!a.prop && hasTag(a, 'leafy'))
+    if (sprouts.length && this.rand() < (cooks ? 0.3 : 0.12)) this.kitchenPut(k, this.pick(sprouts))
+  }
+
   /** 多层户型：每层至少一个垃圾桶（这一层还没有就放到走廊或最大的居室里） */
   floorTrash() {
     const has = this.out.some((f) => hasTag(ASSET_MAP.get(f.asset), 'trash-bin') && this.plan.rooms.some((r) => pointInPolygon(f, r.points)))
@@ -4155,6 +4355,8 @@ class Decorator {
     if (isMultiFloor(this.plan)) this.floorTrash()
     // 地区特色：牌桌、棋桌、茶台、神棚…
     this.specialties()
+    // 该有的都摆好之后，还有富余空墙的地方补一两件（洗碗机、挂衣墙板、秋千椅…）
+    this.aside(() => this.spots())
 
     // 2. 落地的都定好之后再挂墙上的东西：空调（欧美住宅多是中央空调，不挂壁挂机）、床头壁灯。
     //    空调在占用表里连同下方到 170 的空间一起登记，之后不会再有高家具摆到它下面
@@ -4187,6 +4389,7 @@ class Decorator {
       if (r.kind === 'ldk') this.shared(r, 'items')
     }
     this.style = this.baseStyle
+    this.aside(() => this.spotProps())
     this.robots()
     // 摄像头：宠物区的宠物摄像头、婴儿床边的婴儿监视器、玄关 / 客厅的安防摄像头、门口的可视门铃 / 猫眼
     homeCams({ d: this, plan: this.plan, rand: this.rand, household: this.household })
@@ -4479,6 +4682,23 @@ const LIMITS: [string, Tag | Tag[], 'house' | 'room' | 'surface', number][] = [
   ['cup', 'cup', 'house', 0],
 ]
 
+/**
+ * 自然位置：哪类地方（spot-* 标签，房间条件见 Decorator.spotAt）按多大概率补一件，全屋最多几件，
+ * 素材正面至少留多宽（cm），摆上之后房间里落地家具占地最多占几成。
+ */
+const SPOTS: { tag: Tag; p: number; max: number; front: number; fill: number }[] = [
+  { tag: 'spot-kitchen', p: 0.5, max: 1, front: 70, fill: 0.36 },
+  { tag: 'spot-entry', p: 0.4, max: 1, front: 70, fill: 0.36 },
+  { tag: 'spot-laundry', p: 0.45, max: 1, front: 65, fill: 0.36 },
+  { tag: 'spot-utility', p: 0.4, max: 1, front: 75, fill: 0.36 },
+  { tag: 'spot-patio', p: 0.5, max: 1, front: 50, fill: 0.45 },
+  { tag: 'spot-play', p: 0.45, max: 1, front: 60, fill: 0.36 },
+  { tag: 'spot-workroom', p: 0.55, max: 1, front: 60, fill: 0.4 },
+  { tag: 'spot-living', p: 0.35, max: 1, front: 60, fill: 0.34 },
+  { tag: 'spot-dining', p: 0.25, max: 1, front: 70, fill: 0.34 },
+  { tag: 'spot-bedroom', p: 0.25, max: 1, front: 65, fill: 0.4 },
+]
+
 /** 居室里放不下床的扣分：比通道堵住（每个出入口 150 + 30）扣得还多，床一定要摆，通道交给校验再挪别的东西 */
 const BED_MISS = 1000
 
@@ -4591,6 +4811,12 @@ const SCONCE_STYLES = new Set<StyleTag>(['classic', 'japanese', 'chinese', 'farm
  * 客厅还会多摆一件这个风格的标志性落地件（屏风、落地座钟、壁炉…）。
  */
 const SHAPE_STYLES = new Set<StyleTag>(['chinese', 'classic', 'farmhouse'])
+/** 默认款换个配色也认得出、但有自己代表造型的风格：一部分主力家具换成代表造型 */
+const HALF_SHAPE_STYLES = new Set<StyleTag>(['retro', 'industrial', 'japanese'])
+/** 素材的原生配色覆盖了哪些风格 */
+const stylesOf = (def: AssetMeta) => new Set(def.palettes.map((_, i) => paletteStyle(def, i)))
+/** 这个风格的代表造型：第一套配色就是它，而且只属于少数几个风格（什么风格都有配色的是通用款） */
+const signature = (def: AssetMeta, st: StyleTag) => paletteStyle(def, 0) === st && stylesOf(def).size <= 3
 /** 牌桌 / 棋桌（自动麻将桌、折叠 / 和室麻将桌、棋桌、台球桌）：按用途点名摆，不参与风格专属造型的互换 */
 const GAME_TABLE = /^(int-mahjong-(table|shuffle|walls|win)$|hg-mj-|hg-jantaku$|hg-qizhuo$|hg-game-table|hg-pool-table)/
 

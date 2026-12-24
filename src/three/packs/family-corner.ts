@@ -667,13 +667,13 @@ const BUTTER_PALS: Pal[] = [
 const FC_KID = { tags: ['for-kids' as const] }
 
 export const FAMILY_CORNER: AssetDef[] = [
-  define('fc-learning-tower', '厨房学习塔', 'kids', [LT.w, LT.d, LT.h], TOWER_PALS, learningTower, { ...FC_KID, type: 'kitchenware', mats: ['wood', 'wood', 'plastic'] }),
-  define('fc-sensory-table', '沙水桌', 'kids', [84, 49.2, 58], SENSE_PALS, fitBuild(sensoryTable), { ...FC_KID, type: 'toy', mats: ['wood', 'plastic', 'plastic', 'plastic'] }),
-  define('fc-puppet-theater', '木偶剧场', 'kids', [98, 35, PT.h], PUPPET_PALS, fitBuild(puppetTheater), { ...FC_KID, type: 'toy', mats: ['wood', 'fabric', 'paint'] }),
+  define('fc-learning-tower', '厨房学习塔', 'kids', [LT.w, LT.d, LT.h], TOWER_PALS, learningTower, { ...FC_KID, type: 'kitchenware', tags: ['for-kids', 'spot-kitchen'], mats: ['wood', 'wood', 'plastic'] }),
+  define('fc-sensory-table', '沙水桌', 'kids', [84, 49.2, 58], SENSE_PALS, fitBuild(sensoryTable), { ...FC_KID, type: 'toy', tags: ['for-kids', 'spot-play'], mats: ['wood', 'plastic', 'plastic', 'plastic'] }),
+  define('fc-puppet-theater', '木偶剧场', 'kids', [98, 35, PT.h], PUPPET_PALS, fitBuild(puppetTheater), { ...FC_KID, type: 'toy', tags: ['for-kids', 'spot-play'], mats: ['wood', 'fabric', 'paint'] }),
   define('fc-marble-run', '弹珠轨道', 'kids', [46, 17, 41], RUN_PALS, fitBuild(marbleRun), { ...PROP, ...FC_KID, type: 'toy', mats: ['wood', 'wood', 'wood'] }),
   fronted(1.5, 'fc-litter-cabinet', '猫砂柜', 'pets', [LC.w, LC.d, LC.h], LITTER_PALS, litterCabinet, {
     type: 'litter-box',
-    tags: ['cat', 'pet-supply', 'hobby:cats', 'cabinet'],
+    tags: ['cat', 'pet-supply', 'hobby:cats', 'cabinet', 'spot-living'],
     mats: ['wood', 'wood', 'metal'],
     surface: LC.h,
     surfaceShape: [rectPoly(-46, -24, 46, 24)],
@@ -682,19 +682,19 @@ export const FAMILY_CORNER: AssetDef[] = [
   }),
   fronted(1.6, 'fc-feeding-station', '宠物喂食柜', 'pets', [FS.w + 2, FS.d, FS.h], FEED_PALS, feedingStation, {
     type: 'dog',
-    tags: ['cat', 'pet-supply', 'hobby:dogs', 'cabinet'],
+    tags: ['cat', 'pet-supply', 'hobby:dogs', 'cabinet', 'spot-living'],
     mats: ['wood', 'wood', 'metal'],
     surface: FS.h,
     surfaceShape: [rectPoly(-28, -15.6, 28, 15.6)],
     surfaces: [drawerLevel(FS_DR)],
     openable: true,
   }),
-  define('fc-reformer', '普拉提核心床', 'fitness', [69.1, 212.5, 76.3], REF_PALS, fitBuild(reformer), { type: 'yoga', tags: ['sports-gear'], mats: ['wood', 'leather', 'fabric'] }),
+  define('fc-reformer', '普拉提核心床', 'fitness', [69.1, 212.5, 76.3], REF_PALS, fitBuild(reformer), { type: 'yoga', tags: ['sports-gear', 'spot-workroom'], mats: ['wood', 'leather', 'fabric'] }),
   define('fc-guitar-rack', '多把吉他架', 'music', [43.2, 66.7, 116.8], RACK_PALS, fitBuild(guitarRack), { type: 'guitar', tags: ['instrument', 'hobby:music'], mats: ['metal', 'wood', 'wood', 'paint'] }),
-  define('fc-spinning-wheel', '手纺车', 'hobby', [85, 38.9, 104], SPIN_PALS, fitBuild(spinningWheel), { type: 'craft-tool', tags: ['hobby:crafts'], mats: ['wood', 'pile', 'fabric'] }),
+  define('fc-spinning-wheel', '手纺车', 'hobby', [85, 38.9, 104], SPIN_PALS, fitBuild(spinningWheel), { type: 'craft-tool', tags: ['hobby:crafts', 'spot-workroom'], mats: ['wood', 'pile', 'fabric'] }),
   define('fc-cutting-table', '裁剪台', 'hobby', [CT.w, CT.d, CT.h], CUT_PALS, cuttingTable, {
     type: 'craft-tool',
-    tags: ['hobby:crafts', 'cabinet'],
+    tags: ['hobby:crafts', 'cabinet', 'spot-workroom'],
     mats: ['wood', 'wood', 'metal'],
     surface: CT.h + 0.5,
     surfaceShape: [rectPoly(-53, -27, 37, 27)],

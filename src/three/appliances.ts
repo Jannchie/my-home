@@ -23,14 +23,16 @@ function porthole(g: THREE.Group, r: number, y: number, z: number, ring: string,
 }
 
 /** 滚筒机身（洗衣机或干衣机）：机身 + 顶部操作面板 + 小屏 + 圆门 */
-function drumUnit(g: THREE.Group, body: string, w: number, h: number, d: number, o: { x?: number; y?: number; dryer?: boolean; r?: number; knobs?: boolean } = {}) {
+function drumUnit(g: THREE.Group, body: string, w: number, h: number, d: number, o: { x?: number; y?: number; dryer?: boolean; r?: number; knobs?: boolean; back?: number } = {}) {
   const x = o.x ?? 0
   const y0 = o.y ?? 0
   const trim = shade(body, -0.1)
   const dark = shade(body, -0.45)
   // 机身比占地浅 4cm、往后靠：门圈、面板凸出来也不超出占地
   const z = d / 2 - 4
-  g.add(rbox(w, h, d - 4, body, { x, y: y0, z: -2 }, 5))
+  // back：背面再收进去多少（叠放在上面的干衣机，让开墙上的给水龙头）
+  const back = o.back ?? 0
+  g.add(rbox(w, h, d - 4 - back, body, { x, y: y0, z: -2 + back / 2 }, 5))
   g.add(rbox(w - 4, 10, 2, trim, { x, y: y0 + h - 12, z }, 1))
   g.add(glow(10, 4, o.dryer ? '#ffd59f' : '#9fe3ff', { x: x + w / 2 - 16, y: y0 + h - 9, z: z + 1.1 }, 0.8))
   if (o.knobs) for (const dx of [-w / 2 + 10, -w / 2 + 18]) g.add(cyl(2.2, 2.2, 1.6, dark, { x: x + dx, y: y0 + h - 7, z: z + 1.2, rx: Math.PI / 2 }, 14))
@@ -83,7 +85,7 @@ export function washerModel(style: WasherStyle, body: string, w: number, d: numb
       const lower = Math.round(h * 0.477)
       drumUnit(g, body, w, lower, d, { r: 14 })
       g.add(rbox(w, 3, d - 2, shade(body, -0.3), { y: lower, z: -1 }, 1))
-      drumUnit(g, body, w, h - lower - 3, d, { y: lower + 3, dryer: true, r: 13 })
+      drumUnit(g, body, w, h - lower - 3, d, { y: lower + 3, dryer: true, r: 13, back: 6 })
       break
     }
     case 'twin': {
