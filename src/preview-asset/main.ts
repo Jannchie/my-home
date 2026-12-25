@@ -1,11 +1,12 @@
 // 素材预览页（素材外观检查用）：
-//   单件（scripts/shot-asset.mjs）：?id=素材id&c=配色序号&dir=front|three|left|back|side|top|low&bg=色&nohl&open
+//   单件（scripts/shot-asset.mjs）：?id=素材id&c=配色序号&dir=front|three|left|back|side|sideL|top|low|bottom&bg=色&nohl&open&look=real|anime|…（见 look.ts）
 //   拼图（scripts/shot-sheet.mjs）：?ids= / ?match= / ?from=&n= ，参数见 sheet.ts
 import * as THREE from 'three'
 import { ASSET_MAP } from '../three/assets'
 import { furnitureModel } from '../three/house'
 import { createStage, fitSun, frameCamera } from '../three/stage'
 import { toon } from '../three/toon'
+import { applyLook } from './look'
 import { DIRS, runSheet } from './sheet'
 import { shadowCatcher } from '../three/geo'
 
@@ -58,9 +59,10 @@ function single() {
   if (q.has('nohl')) stage.scene.traverse((o) => { if (o.userData.isOutline) o.visible = false })
   ;(window as unknown as Record<string, unknown>).__dbg = { palette: def.palettes[color], count: def.palettes.length, mats: [] }
 
-  stage.render()
+  const render = applyLook(stage, q.get('look'))
+  render()
   requestAnimationFrame(() => {
-    stage.render()
+    render()
     document.body.dataset.ready = '1'
     document.title = `${id} · ${def.w}×${def.d}×${def.h} · ${JSON.stringify(def.palettes[color])}`
   })

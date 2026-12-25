@@ -6,6 +6,7 @@
 //   node scripts/shot-sheet.mjs --ids a,b,c                  点名
 //   node scripts/shot-sheet.mjs --cat pets                   按分类
 //   选项：--per 20（每张几件）  --cols 5  --cell 300  --color 0  --dir three  --inset back|none  --open（可开合的打开）  --innards（关着也画抽屉内部，对比用）
+//         --dirs front,back,side,sideL,top,bottom,three+open（每件一行、每个角度一格，这时 --per 是一张图几件，默认 5）  --look real（画面效果，默认缩略图的样子）
 //         --from 0 --to 100（只截素材库下标区间）  --port 5199  --out <目录>（默认系统临时目录下 asset-sheets）  --name sheet
 // 输出：<out>/<name>-0000.png … 和 <out>/<name>.json（每张图里依次是哪些 id、三角面数、实测包围盒）
 import fs from 'node:fs'
@@ -15,8 +16,9 @@ import { launch, parseArgs, waitFor } from './cdp.mjs'
 
 const args = parseArgs()
 const port = args.port ?? 5199
-const per = Number(args.per ?? 20)
-const cols = Number(args.cols ?? 5)
+const dirs = typeof args.dirs === 'string' ? args.dirs : null
+const per = Number(args.per ?? (dirs ? 5 : 20))
+const cols = dirs ? dirs.split(',').length : Number(args.cols ?? 5)
 const cell = Number(args.cell ?? 300)
 const out = path.resolve(typeof args.out === 'string' ? args.out : path.join(os.tmpdir(), 'asset-sheets'))
 const name = typeof args.name === 'string' ? args.name : 'sheet'
@@ -25,6 +27,8 @@ fs.mkdirSync(out, { recursive: true })
 const base = new URLSearchParams({ cols: String(cols), cell: String(cell), c: String(args.color ?? 0), dir: String(args.dir ?? 'three'), inset: String(args.inset ?? 'back') })
 if (args.open) base.set('open', '1')
 if (args.innards) base.set('innards', '1')
+if (dirs) base.set('dirs', dirs)
+if (typeof args.look === 'string') base.set('look', args.look)
 if (typeof args.cat === 'string') base.set('cat', args.cat)
 if (typeof args.match === 'string') base.set('match', args.match)
 

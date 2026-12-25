@@ -4,7 +4,7 @@
 // 用法（先 pnpm dev）：
 //   node scripts/shot-asset.mjs --ids fp-cat-post,fp-music-stand
 //   node scripts/shot-asset.mjs --ids fp-ladder-desk --colors all --dirs three,back,side
-//   选项：--port 5199  --colors 0 | 0,2 | all（默认 0）  --dirs three,front,back（可选 front three left back side top）
+//   选项：--port 5199  --colors 0 | 0,2 | all（默认 0）  --dirs three,front,back（可选 front three left back side sideL top low bottom）  --look real（画面效果）  --open（打开的样子）
 //         --size 480（单格边长）  --out <目录>（默认系统临时目录下 asset-shots）  --sheet false（只存单张，不拼图）
 import fs from 'node:fs'
 import os from 'node:os'
@@ -25,7 +25,7 @@ const b = await launch({ width: cell, height: cell })
 try {
   /** 打开一格并截图，返回 PNG 的 base64 */
   async function shot(id, c, dir) {
-    const url = `http://localhost:${port}/preview-asset.html?id=${encodeURIComponent(id)}&c=${c}&dir=${dir}`
+    const url = `http://localhost:${port}/preview-asset.html?id=${encodeURIComponent(id)}&c=${c}&dir=${dir}${typeof args.look === 'string' ? `&look=${args.look}` : ''}${args.open ? '&open' : ''}`
     await b.send('Page.navigate', { url })
     if (!(await waitFor(b, "document.body?.dataset?.ready === '1'", 30000))) {
       const overlay = await b.evaluate("document.querySelector('vite-error-overlay')?.shadowRoot?.textContent?.slice(0, 600) ?? document.title").catch(() => '')
