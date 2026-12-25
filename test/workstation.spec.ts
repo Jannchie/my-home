@@ -7,7 +7,8 @@ import { dist, type Furniture, type Plan } from '/src/model'
 import { fitsOnSurface, toLocal } from '/src/surface'
 import { ASSETS, ASSET_MAP } from '/src/three/assets'
 import { pinwheelWalls } from '/src/three/kit'
-import { isMonitor, isTower } from '/src/workstation'
+import { isTower } from '/src/three/tags'
+import { isMonitor } from '/src/workstation'
 import { JP_OPTS, range } from './helpers'
 
 interface Case {

@@ -76,7 +76,7 @@ function intersect(a: [number, number][], b: [number, number][]) {
     }
   return out
 }
-const range = (poly: Poly, k: 0 | 1) => [Math.min(...poly.map((p) => p[k])), Math.max(...poly.map((p) => p[k]))]
+const minMax = (poly: Poly, k: 0 | 1) => [Math.min(...poly.map((p) => p[k])), Math.max(...poly.map((p) => p[k]))]
 
 /** 前沿折线（层板第 0 个点是墙角，其余点依次是朝外的轮廓） */
 const chainOf = (poly: Poly) => poly.slice(1)
@@ -119,7 +119,8 @@ function polyline(g: THREE.Group, pts: Poly, y: number, r: number, color: string
     const b = pts[(k + 1) % pts.length]
     g.add(rod3([a[0], y, a[1]], [b[0], y, b[1]], r, color, 6))
   }
-  for (const p of pts) g.add(ball(r * 1.05, color, { x: p[0], y, z: p[1] }))
+  // 转角处补一颗小球：和 6 边的杆一样粗，6 × 4 段就够
+  for (const p of pts) g.add(ball(r * 1.05, color, { x: p[0], y, z: p[1] }, undefined, [6, 4]))
 }
 /** 沿一段边立一块薄板（深篮、挡边） */
 function panel(g: THREE.Group, a: [number, number], b: [number, number], y: number, h: number, t: number, color: string) {
@@ -250,11 +251,11 @@ function unit(u: Unit): Build {
       if (u.deck === 'wire') {
         const r = 0.26
         polyline(g, toward0(poly0, 0.35), y + 0.4, 0.38, main, true)
-        const [z0, z1] = range(poly0, 1)
+        const [z0, z1] = minMax(poly0, 1)
         for (let z = z0 + 1.4; z < z1 - 0.5; z += 2.1) for (const [a, b] of spansAt(poly0, z, 'z')) if (b - a > 1.2) g.add(rod3([a + 0.3, y + r, z], [b - 0.3, y + r, z], r, main, 6))
       } else if (u.deck === 'slat') {
         const sw = 2.4
-        const [z0, z1] = range(poly0, 1)
+        const [z0, z1] = minMax(poly0, 1)
         // 板条从贴墙一侧到前沿均匀铺满（两头各留 0.1）：以前按固定间距 3.2 往前排，排不下的最后一根直接没有，
         // 前沿空出 1.4～3cm——前排立柱够不着板条，板下的挂钩悬在空中
         const span = z1 - z0 - 0.2
@@ -265,7 +266,7 @@ function unit(u: Unit): Build {
           for (const [a, b] of intersect(spansAt(poly0, z - sw / 2, 'z'), spansAt(poly0, z + sw / 2, 'z'))) if (b - a > 1.5) g.add(rbox(b - a, t, sw, main, { x: (a + b) / 2, y, z }, 0.3))
         }
         // 底下两根托条（沿 z）
-        const [x0, x1] = range(poly0, 0)
+        const [x0, x1] = minMax(poly0, 0)
         for (const x of [x0 + 2.2, x0 + (x1 - x0) * 0.45]) for (const [a, b] of intersect(spansAt(poly0, x - 0.8, 'x'), spansAt(poly0, x + 0.8, 'x'))) g.add(rbox(1.6, 1, b - a - 0.6, u.hold === 'frame' ? main : acc, { x, y: y - 1, z: (a + b) / 2 }, 0.2))
       } else if (u.deck === 'glass' || u.deck === 'acrylic') {
         g.add(clearDeep(plank(poly0, t, u.deck === 'acrylic' ? main : GLASS, y), u.deck === 'acrylic' ? main : GLASS, u.deck === 'acrylic' ? 0.6 : 0.5))
@@ -364,10 +365,12 @@ function unit(u: Unit): Build {
       g.add(cyl(0.9, 0.9, y1 - y0, acc, { x: cx + 1.1, y: y0, z: cz + 1.1 }, 10))
       for (const y of [y0, y1]) g.add(ball(1.3, acc, { x: cx + 1.1, y, z: cz + 1.1 }))
     } else if (u.hold === 'plates') {
-      const y0 = u.ys[0] - 4
-      const hh = yTop - y0 + 8
+      // 深篮的挡板比固定条高，条从层板底下伸出去只剩两截白片：收在篮子高度以内
+      const deep = u.rim?.kind === 'panel'
+      const y0 = u.ys[0] - (deep ? 0 : 4)
+      const hh = yTop - y0 + (deep ? 6 : 8)
       // 深篮（实心挡板贴着墙）的固定条做薄一点，埋进挡板里：0.6 厚时正面正好和挡板内壁共面，篮子里闪烁
-      const pt = u.rim?.kind === 'panel' ? 0.4 : 0.6
+      const pt = deep ? 0.4 : 0.6
       g.add(rbox(2.4, hh, pt, acc, { x: cx + backLen * 0.55, y: y0, z: cz + pt / 2 }, 0.25))
       if (!u.backOnly) g.add(rbox(pt, hh, 2.4, acc, { x: cx + pt / 2, y: y0, z: cz + leftLen * 0.55 }, 0.25))
       else g.add(rbox(2.4, hh, pt, acc, { x: cx + backLen * 0.12, y: y0, z: cz + pt / 2 }, 0.25))
@@ -440,7 +443,7 @@ const DIMS: Record<string, [number, number, number, number]> = {
   'bc-rect-bamboo-2': [30, 14.3, 36.6, 85.9],
   'bc-rect-stone-1': [29, 13, 28, 98],
   'bc-basket-wire-2': [26.5, 26.5, 45.5, 81.7],
-  'bc-basket-pp-1': [25.3, 25.3, 13.1, 100],
+  'bc-basket-pp-1': [25.2, 25.2, 9.1, 104],
   'bc-mini-suction': [20.1, 20.1, 5.5, 114],
   'bc-towel-tri-2': [44.5, 24.5, 44.7, 90.6],
   'bc-hook-fan-3': [24, 24, 62, 76],

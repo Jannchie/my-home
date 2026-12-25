@@ -172,7 +172,7 @@ export function clearanceZones(room: Room, ctx: PlaceCtx, avoidWindows: boolean,
 function stairClearances(room: Room, ctx: PlaceCtx): Box[] {
   const plan = ctx as Partial<Plan>
   return ctx.fixtures
-    .filter((f) => f.kind === 'stairs' && !f.id.endsWith('~hole'))
+    .filter((f) => f.kind === 'stairs' && f.ghost !== 'stair-hole')
     .flatMap((f) => stairKeepOut(f, plan.floors ? riseOf(plan as Plan, floorOf(plan as Plan, f)) : 270))
     .filter((poly) => poly.some((q) => pointInPolygon(q, room.points)) || pointInPolygon(centroidOf(poly), room.points))
     .map(bbox)

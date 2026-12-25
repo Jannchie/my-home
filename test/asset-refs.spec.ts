@@ -15,7 +15,7 @@ const FILES = fs.readdirSync(path.join(ROOT, 'src')).filter((f) => /^(generate.*
 const KNOWN_MISSING: Record<string, string> = {}
 
 /** 不是素材 id 的字面量（户型 / 住户 / 生成器里的分组名、键名等） */
-const NOT_ASSET = new Set(['three-gen', 'cn-public', 'west-great'])
+const NOT_ASSET = new Set(['three-gen', 'cn-public', 'west-great', 'stair-hole'])
 
 /** 看起来像素材 id：小写字母开头、只含小写字母数字和连字符，且带连字符或数字 */
 const looksLikeId = (s: string) => /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(s) && /[-0-9]/.test(s)

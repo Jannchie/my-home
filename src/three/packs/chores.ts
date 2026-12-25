@@ -635,7 +635,7 @@ function bottleCrate(p: string[]) {
   const g = new THREE.Group()
   const long = [-13, 0, 13].map((x) => ({ kind: 'rect' as const, x, y: 7, w: 9, h: 11, r: 1.5 }))
   const short = [-6.5, 6.5].map((x) => ({ kind: 'rect' as const, x, y: 7, w: 8, h: 11, r: 1.5 }))
-  g.add(shell(44, 22, 32, 1.4, crate, { top: false, front: long, back: long, left: short, right: short }))
+  g.add(shell(44, 22, 32, 1.4, crate, { top: false, front: long, back: long, left: short, right: short, seg: 4 }))
   const bottle = (x: number, z: number, c: string) => {
     g.add(cyl(3.4, 3.4, 15, c, { x, y: 1.4, z }, 18))
     g.add(cyl(1.2, 3.4, 4, c, { x, y: 16.4, z }, 18))

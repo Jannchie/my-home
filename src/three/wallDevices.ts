@@ -10,6 +10,7 @@ import { add, mul, rotFacingWall, uid, type Furniture, type Plan, type Vec } fro
 import { isIndoor } from '../walls'
 import { floorViews, perFloorFurniture } from '../floors'
 import { ASSET_MAP } from './assets'
+import { hasTag } from './tags'
 import { openingInfos, roomAt, type OpeningInfo } from './house'
 
 export type WallDeviceKind = 'switch' | 'intercom' | 'heater-remote' | 'bath-remote' | 'doorbell'
@@ -48,7 +49,7 @@ export function wallDeviceSpots(plan: Plan, infos: OpeningInfo[]): WallDeviceSpo
         // 户外一侧：玄关大门外装门铃；同一位置已经装了可视门铃（素材 hc-doorbell-*，一键布置或手动摆的）就不画默认门铃
         if (info.owner.kind === 'entrance' && info.outer) {
           const p = add(add(info.center, mul(info.dir, along + 6)), mul(side, info.wall / 2))
-          if (!plan.furniture.some((f) => f.asset.startsWith('hc-doorbell') && Math.hypot(f.x - p.x, f.y - p.y) < 40)) out.push({ kind: 'doorbell', info, side, along: along + 6, y: 145 })
+          if (!plan.furniture.some((f) => hasTag(ASSET_MAP.get(f.asset), 'doorbell') && Math.hypot(f.x - p.x, f.y - p.y) < 40)) out.push({ kind: 'doorbell', info, side, along: along + 6, y: 145 })
         }
         continue
       }

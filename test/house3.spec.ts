@@ -116,7 +116,7 @@ describe('按层布置的协调', () => {
     expect(
       each(({ plan }) =>
         plan.fixtures
-          .filter((f) => f.kind === 'stairs' && !f.id.endsWith('~hole'))
+          .filter((f) => f.kind === 'stairs' && f.ghost !== 'stair-hole')
           .flatMap((st) =>
             stairKeepOut(st, riseOf(plan, floorOf(plan, st))).flatMap((zone) => {
               const zb = bbox(zone)

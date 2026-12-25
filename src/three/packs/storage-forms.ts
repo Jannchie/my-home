@@ -9,8 +9,9 @@
 
 import * as THREE from 'three'
 import { ball, capsule, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
-import { C, glow, rectPoly, rng, slab, type AssetCategory, type AssetDef, type FormTag, type Poly } from '../kit'
+import { C, glow, paintPanel, rectPoly, rng, slab, type AssetCategory, type AssetDef, type FormTag, type Poly } from '../kit'
 import { G, P, PI, batten, box3, cappedTube, cylX, cylZ, ghost, rod3, type TubeOpts, type V3 } from '../geo'
+import { inCm, kiku, leaf, mixHex, peony, plum, seigaiha, through, type Bloom } from '../brush'
 import { I, J, M, N, R, define, hookRing, type Build, type Dims, type Pal } from '../packkit'
 
 /** 本包弯管的默认参数（段数、截面段数、球帽 / 外包 Group 的约定） */
@@ -2166,6 +2167,53 @@ const KIMONO_PALS: Pal[] = [
   ['nordic', [N.blue, N.oak, N.white]],
   ['retro', [R.teal, R.caramel, R.cream]],
 ]
+/** 友禅花样：下摆青海波和流水，花从肩头斜着散到下摆（訪問着的排法），中间留白 */
+function kimonoArt(w: number, main: string, acc: string, part: 'body' | 'left' | 'right' | 'fold') {
+  return inCm(w, (g, W, h) => {
+    g.fillStyle = main
+    g.fillRect(0, 0, W, h)
+    const gold = '#d9b25a'
+    const coral = '#d9705c'
+    const blooms: Bloom[] = [
+      { petal: acc, deep: coral, line: gold, core: gold },
+      { petal: mixHex(coral, acc, 0.25), deep: '#b8483c', line: acc, core: gold },
+      { petal: mixHex(gold, acc, 0.3), deep: gold, line: acc, core: coral },
+    ]
+    const green: [string, string] = [mixHex('#7f9f78', acc, 0.15), mixHex('#4f7050', main, 0.2)]
+    const pale = mixHex(main, acc, 0.28)
+    const water = (y: number) => {
+      g.strokeStyle = pale
+      g.lineWidth = 0.6
+      for (let k = 0; k < 4; k++) {
+        through(g, [[-2, y + k * 1.7], [W * 0.22, y - 5 + k * 1.7], [W * 0.5, y + 4 + k * 1.7], [W * 0.78, y - 2 + k * 1.7], [W + 2, y - 7 + k * 1.7]])
+        g.stroke()
+      }
+    }
+    const put = (list: [number, number, number][]) => {
+      for (const [x, y, r] of list) for (const a of [0.5, 2.3, 3.9, 5.4]) leaf(g, x, y, a + x, r * 1.75, green[0], green[1], 0.26)
+      list.forEach(([x, y, r], i) => {
+        if (i % 3 === 0) peony(g, x, y, r, blooms[i % 2], i)
+        else if (i % 3 === 1) kiku(g, x, y, r * 0.95, blooms[2 - (i % 2)])
+        else plum(g, x, y, r * 0.85, blooms[(i + 1) % 3], i, true)
+      })
+      // 散开的小花瓣
+      list.forEach(([x, y, r], i) => plum(g, x + r * 1.7, y - r * 1.2, r * 0.3, blooms[i % 3], i, true))
+    }
+    if (part === 'body') {
+      seigaiha(g, 0, h - 13, W, 13, 3.4, [gold, main, pale, main])
+      water(h - 26)
+      put([[14, h - 30, 7], [27, h - 23, 5], [40, h - 30, 6], [54, h - 38, 7.4], [48, h - 52, 4.6], [6, h - 44, 4.6], [58, h - 60, 4], [22, h - 44, 4], [10, 20, 6], [19, 30, 4], [6, 34, 4]])
+    } else if (part === 'fold') {
+      water(h * 0.55)
+      put([[29, 62, 6.4], [21, 71, 4.6], [31, 74, 4.4], [10, 76, 4.6], [30, 48, 4.4], [5, 14, 4.6], [30, 12, 5]])
+    } else {
+      const f = (x: number) => (part === 'right' ? x : W - x)
+      water(h - 12)
+      put([[f(9), h - 11, 6], [f(20), h - 8, 4.4], [f(26), h - 18, 5], [f(15), h - 24, 3.8], [f(6), h - 30, 3.4]])
+    }
+  })
+}
+
 function kimonoHanging(p: string[]) {
   const [main, wood, acc] = p
   const T = 1.6
@@ -2185,20 +2233,18 @@ function kimonoHanging(p: string[]) {
     g.add(e)
   }
   g.add(rbox(64.4, 4, T + 0.4, shade(main, -0.1), { y: top - 136.2, z: zc }, 0.4))
-  const flowers: [number, number][] = [
-    [-20, top - 110],
-    [14, top - 122],
-    [-6, top - 95],
-    [22, top - 80],
-    [-48, top - 38],
-    [48, top - 30],
-  ]
-  for (const [x, y] of flowers) g.add(cylZ(2.2, 0.4, acc, x, y, front + 0.1, 16))
+  // 衣身、两只袖子正反两面都是友禅花
+  for (const s of [1, -1]) {
+    const face = new THREE.Group()
+    face.add(paintPanel(63, 131.4, `sf-kimono-body-${main}-${acc}`, kimonoArt(63, main, acc, 'body'), { y: top - 132 }, 0, 768))
+    for (const e of [-1, 1]) face.add(paintPanel(32, 47, `sf-kimono-sleeve-${main}-${acc}-${e}`, kimonoArt(32, main, acc, e > 0 ? 'right' : 'left'), { x: e * 48.3, y: top - 47.5, z: -0.1 }, 0, 512))
+    g.add(P(face, 0, 0, zc + s * (T / 2 + 0.05), 0, s > 0 ? 0 : PI))
+  }
   return g
 }
 function kimonoFolded(p: string[]) {
   const [main, , acc] = p
-  return ground(G(rbox(40, 4, 86, main, {}, 1), rbox(4, 0.4, 60, acc, { x: -10, y: 3.9, z: -8 }, 0.15), cyl(2.2, 2.2, 0.4, acc, { x: 8, y: 3.9, z: 18 }, 16)))
+  return ground(G(rbox(40, 4, 86, main, {}, 1), rbox(4, 0.4, 60, acc, { x: -10, y: 3.9, z: -8 }, 0.15), paintPanel(38, 84, `sf-kimono-fold-${main}-${acc}`, kimonoArt(38, main, acc, 'fold'), { y: 4.06, z: 42, rx: -PI / 2 }, 0, 768)))
 }
 
 // 围裙：挂起时脖带套在 S 钩上

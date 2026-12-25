@@ -8,7 +8,7 @@ import { generatePlan } from '/src/generate-region'
 import { add, edgeInfo, edgesOf, mul, openingsOn, pointInPolygon, type Furniture, type Plan, type Region } from '/src/model'
 import { supportOf, toLocal, toWorld } from '/src/surface'
 import { ASSET_MAP, type AssetDef } from '/src/three/assets'
-import { hasTag } from '/src/three/tags'
+import { hasTag, isTower } from '/src/three/tags'
 import { curtainSpecs, fixtureSpans } from '/src/curtains'
 import { isOpenBetween, isIndoor, wallThicknessAt } from '/src/walls'
 import { penetration, range } from './helpers'
@@ -122,8 +122,6 @@ const all = (fn: (c: Case, items: Item[]) => string[]) =>
 const isSeat = (d: AssetDef) => hasTag(d, 'chair', 'seat', 'stool', 'floor-cushion')
 /** 桌子：椅子、比桌面矮的东西可以塞到下面 */
 const isTable = (d: AssetDef) => !!d.surface && hasTag(d, 'table', 'desk', 'workbench', 'dining-table', 'low-table', 'coffee-table', 'kotatsu', 'vanity')
-/** 主机机箱 */
-const isTower = (d: AssetDef) => d.type === 'pc' || d.id === 'of-mini-pc'
 
 describe('一键布置不穿模（jp / cn / west seed 1..20）', () => {
   test('落地家具、摆件、壁挂物都不嵌进墙里（墙面按半个墙厚算，敞开的边和门洞除外）', () => {

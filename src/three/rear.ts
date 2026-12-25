@@ -5,8 +5,9 @@ import * as THREE from 'three'
 import { shade } from './toon'
 import { paintPanel } from './kit'
 
-/** av 播放器 / 功放；console 游戏主机；gear 仪器 / 焊台 / 吉他音箱；speaker 音箱的接线盒；battery 收音机、闹钟的电池仓盖 */
-export type RearKind = 'av' | 'console' | 'gear' | 'speaker' | 'battery'
+/** av 播放器 / 功放；console 游戏主机；gear 仪器 / 焊台 / 吉他音箱；speaker 音箱的接线盒；battery 收音机、闹钟的电池仓盖；
+ * fridge 冰箱 / 酒柜（散热盘管 + 压缩机仓百叶）；washer 洗衣机（圆形检修盖 + 冷热水进水口 + 排水管）；dryer 干衣机（排气口 + 进风百叶） */
+export type RearKind = 'av' | 'console' | 'gear' | 'speaker' | 'battery' | 'fridge' | 'washer' | 'dryer'
 
 const HOLE = '#15161a'
 const METAL = '#b9bec6'
@@ -98,6 +99,51 @@ export function rearPanel(w: number, h: number, kind: RearKind, body: string, z:
       rect(w * 0.1, h * 0.1, w * 0.8, h * 0.8, HOLE, w * 0.12)
       jack(w * 0.32, h * 0.5, Math.min(w, h) * 0.17, '#d8453c')
       jack(w * 0.68, h * 0.5, Math.min(w, h) * 0.17, '#33353b')
+    } else if (kind === 'fridge') {
+      // 上面一片来回弯的散热盘管，下面压缩机仓的百叶盖和电源线入口
+      const low = Math.min(h * 0.24, 26)
+      const top = h - low
+      const [x0, x1] = [w * 0.12, w * 0.88]
+      const n = Math.max(5, Math.round((top * 0.86) / 7))
+      const p = (top * 0.86) / n
+      g.lineJoin = 'round'
+      g.lineCap = 'round'
+      for (const [lw, c] of [[1.1, line], [0.5, METAL]] as const) {
+        g.strokeStyle = c
+        g.lineWidth = lw * u
+        g.beginPath()
+        g.moveTo(x0 * u, top * 0.06 * u)
+        for (let i = 0; i <= n; i++) {
+          const y = top * 0.06 + i * p
+          const [a, b] = i % 2 ? [x1, x0] : [x0, x1]
+          g.lineTo(a * u, y * u)
+          g.lineTo(b * u, y * u)
+        }
+        g.stroke()
+      }
+      for (let i = 1; i < 8; i++) rect(x0 + ((x1 - x0) * i) / 8 - 0.15, top * 0.045, 0.3, top * 0.89, METAL, 0.1)
+      rect(w * 0.06, top, w * 0.88, low - w * 0.05, line, 0.8)
+      vents(w * 0.12, top + low * 0.16, w * 0.52, low * 0.5, HOLE)
+      inlet(w * 0.72, top + low * 0.24, Math.min(6, w * 0.16), Math.min(4, low * 0.3))
+    } else if (kind === 'washer' || kind === 'dryer') {
+      const r = Math.min(w * 0.3, h * 0.27)
+      const [cx, cy] = [w / 2, h * 0.52]
+      // 圆形检修盖：压出来的两圈筋 + 一圈螺丝
+      dot(cx, cy, r, line)
+      dot(cx, cy, r - 0.5, plate)
+      dot(cx, cy, r * 0.62, line)
+      dot(cx, cy, r * 0.62 - 0.4, plate)
+      for (let i = 0; i < 8; i++) dot(cx + Math.cos((i + 0.5) * Math.PI / 4) * r * 0.82, cy + Math.sin((i + 0.5) * Math.PI / 4) * r * 0.82, 0.5, METAL)
+      if (kind === 'washer') {
+        // 上沿冷、热水进水口；右下排水管接头
+        jack(w * 0.14, h * 0.09, 1.7, '#3f7fd0')
+        jack(w * 0.14 + 5.5, h * 0.09, 1.7, '#d8453c')
+        jack(w * 0.86, h * 0.88, 2.2, '#8a8f98')
+      } else {
+        jack(w * 0.2, h * 0.88, Math.min(4.5, w * 0.08), '#8a8f98')
+        vents(w * 0.42, h * 0.84, w * 0.42, h * 0.09, line)
+      }
+      inlet(w * 0.72, h * 0.06, 5, 3.2)
     } else {
       // 电池仓盖：一圈缝 + 卡扣，边上一个电源孔
       rect(w * 0.06, h * 0.2, w * 0.62, h * 0.62, line, 0.3)

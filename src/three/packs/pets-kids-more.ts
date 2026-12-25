@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { ball, box, cup, cyl, face, leaf, markWater, nub, puck, rbox, shade, torus, tray } from '../toon'
 import { C, glow, holePanel, rectPoly, type AssetDef } from '../kit'
 import { G, P, PI, bakeMeshes, batten, cappedTube, cylX, cylZ, fitGroup, fitWall, ghost, lathe, lit, mesh, noOutline, rod3, taperRod3, tube, type V2, type V3 } from '../geo'
+import { rimGlass } from '../clearEdge'
 import { M, N, R, define, PROP, type Pal } from '../packkit'
 
 const STEEL = '#c3c7cc'
@@ -150,7 +151,7 @@ function autoFeeder(p: string[]) {
   g.add(rbox(22, 26, 26, main, { z: bz }, 4))
   // 粮仓：副色压边 + 透明罩 + 罩里的一堆粮 + 罩顶的提钮
   g.add(rbox(21.4, 1.4, 25.4, sub, { y: 25.2, z: bz }, 0.6))
-  g.add(ghost(rbox(20, 7.6, 24, C.glass, { y: 26.4, z: bz }, 3), C.glass, 0.3))
+  g.add(rimGlass(rbox(20, 7.6, 24, C.glass, { y: 26.4, z: bz }, 3), C.glass, 0.3))
   g.add(ball(8.6, KIBBLE, { y: 26.6, z: bz }, [1.05, 0.42, 1.28], [16, 10]))
   g.add(rbox(7, 1.2, 2.4, sub, { y: 33.6, z: bz }, 0.5))
   // 前面的食盆托 + 不锈钢碗 + 碗里的粮（铺到碗底、边缘压进碗壁，和碗一样 16 段）

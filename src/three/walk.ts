@@ -622,7 +622,7 @@ export function miniMapData(plan: Plan, floor: string): MiniMapData {
     if (!d || f.z || d.mount || d.stick || d.h < 30) continue
     boxes.push(furnitureBox(f.asset, f.x, f.y, f.rot))
   }
-  for (const fx of view.fixtures) if (!fx.id.startsWith('stair-clear-')) boxes.push(fixtureBox(fx))
+  for (const fx of view.fixtures) if (fx.ghost !== 'stair-clear') boxes.push(fixtureBox(fx))
   return { rooms: view.rooms, boxes }
 }
 

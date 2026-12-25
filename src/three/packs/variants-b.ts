@@ -1261,7 +1261,7 @@ function key(color: string) {
   for (const x of [1.2, 2.2]) k.add(rbox(0.6, 0.4, 0.6, color, { x, y: 0.25, z: -0.7 }, 0.15))
   return k
 }
-function at<T extends THREE.Object3D>(o: T, x: number, y: number, z: number, ry = 0): T {
+function posed<T extends THREE.Object3D>(o: T, x: number, y: number, z: number, ry = 0): T {
   o.position.set(x, y, z)
   o.rotation.y = ry
   return o
@@ -1550,8 +1550,8 @@ function keyLeather(p: string[]) {
   for (const sz of [-1, 1]) g.add(rbox(15, 2.6, 0.4, leather, { z: sz * 5.5, rx: sz * 0.35 }, 0.15))
   for (const sx of [-1, 1]) g.add(rbox(0.4, 2.6, 11, leather, { x: sx * 7.5, rz: -sx * 0.35 }, 0.15))
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(0.6, 0.6, 0.8, snap, { x: sx * 7.9, y: 1.6, z: sz * 5.9, rz: (-sx * PI) / 2 }, 12))
-  g.add(at(key(STEEL), -1.4, 0.4, 1.2, 0.3))
-  g.add(at(key(BRASS), 2, 0.4, -1.4, -0.6))
+  g.add(posed(key(STEEL), -1.4, 0.4, 1.2, 0.3))
+  g.add(posed(key(BRASS), 2, 0.4, -1.4, -0.6))
   g.add(rbox(3.2, 0.5, 2, acc, { x: 3.6, y: 0.4, z: 2.2, ry: 0.3 }, 0.25))
   return g
 }
@@ -1566,7 +1566,7 @@ function keyBean(p: string[]) {
   })
   const g = G(shapeTray(outline, 0.86, 1.6, ceramic))
   g.add(noOutlineDeep(rbox(4, 0.2, 0.5, acc, { x: -4, y: 1.4, z: -4.1, ry: 0.4 }, 0.1)))
-  g.add(at(key(STEEL), -1.2, 0.6, -0.8, 0.2))
+  g.add(posed(key(STEEL), -1.2, 0.6, -0.8, 0.2))
   g.add(torus(1, 0.3, ringC, { x: 3.4, y: 0.9, z: 1.2, rx: PI / 2 }))
   g.add(cyl(1.2, 1.2, 0.3, BRASS, { x: 4.2, y: 0.6, z: -2 }, 16))
   return g
@@ -1577,8 +1577,8 @@ function keyWood(p: string[]) {
   const [wood, pod, acc] = p
   const g = G(tray(19, 2.4, 12, 0.9, wood))
   g.add(rbox(0.9, 2, 10.4, wood, { x: 2.5 }, 0.3))
-  g.add(at(key(STEEL), -3.5, 0.9, 1.4, 0.2))
-  g.add(at(key(BRASS), -3, 0.9, -2, -0.4))
+  g.add(posed(key(STEEL), -3.5, 0.9, 1.4, 0.2))
+  g.add(posed(key(BRASS), -3, 0.9, -2, -0.4))
   g.add(rbox(5, 2.2, 4, pod, { x: 6, y: 0.9, z: 1.6 }, 1.6))
   g.add(cyl(1.1, 1.1, 0.3, acc, { x: 6, y: 0.9, z: -3 }, 16))
   g.add(cyl(1.1, 1.1, 0.3, acc, { x: 6.4, y: 1.2, z: -2.6 }, 16))
@@ -1596,7 +1596,7 @@ function keyCat(p: string[]) {
     g.add(noOutlineDeep(prism([[sx * 6.5, -2.6], [sx * 6.3, -5.2], [sx * 4.4, -3.7]], 0.3, ear, 1.6)))
     g.add(noOutlineDeep(ball(1.1, ear, { x: sx * 4.6, y: 0.7, z: 3.4 }, [1, 0.2, 0.7])))
   }
-  g.add(at(key(STEEL), -1, 0.6, 0.6, 0.3))
+  g.add(posed(key(STEEL), -1, 0.6, 0.6, 0.3))
   g.add(ball(0.9, bell, { x: -4.4, y: 1.5, z: 1.2 }))
   return g
 }

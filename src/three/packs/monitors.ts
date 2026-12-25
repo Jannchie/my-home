@@ -35,6 +35,9 @@ interface PanelOpts {
   back?: string
 }
 
+/** 屏上第 i 行字的宽（占屏宽的比例），长短错落 */
+const lineW = (i: number, step: number, span: number, min: number) => min + ((i * step) % span) / 100
+
 /** 一块屏幕：外框 + 背后的凸起 + 亮着的画面和几个窗口；原点在面板底边中点、厚度中心 */
 function panel(w: number, h: number, frame: string, acc: string, variant = 0, o: PanelOpts = {}) {
   const g = new THREE.Group()
@@ -52,11 +55,12 @@ function panel(w: number, h: number, frame: string, acc: string, variant = 0, o:
   if (variant % 3 === 0) {
     g.add(glow(gw * 0.56, gh * 0.7, '#ffffff', { x: -gw * 0.18, y: y0 + gh * 0.12, z: 1.5 }, 0.6))
     g.add(glow(gw * 0.56, gh * 0.06, acc, { x: -gw * 0.18, y: y0 + gh * 0.84, z: 1.75 }, 0.6))
-    for (let i = 0; i < (tall ? 9 : 5); i++) g.add(glow(gw * (0.2 + ((i * 37) % 30) / 100), gh * 0.025, '#9fb8d8', { x: -gw * 0.4 + gw * 0.12, y: y0 + gh * (0.72 - i * (tall ? 0.065 : 0.11)), z: 1.75 }, 0.4))
+    // 文字行：左对齐在窗口里
+    for (let i = 0; i < (tall ? 9 : 5); i++) g.add(glow(gw * lineW(i, 37, 30, 0.2), gh * 0.025, '#9fb8d8', { x: gw * (-0.42 + lineW(i, 37, 30, 0.2) / 2), y: y0 + gh * (0.72 - i * (tall ? 0.065 : 0.11)), z: 1.75 }, 0.4))
     g.add(glow(gw * 0.26, gh * 0.4, '#fff3b0', { x: gw * 0.3, y: y0 + gh * 0.3, z: 1.5 }, 0.6))
   } else if (variant % 3 === 1) {
     g.add(glow(gw * 0.8, gh * 0.8, '#26303f', { y: y0 + gh * 0.08, z: 1.5 }, 0.4))
-    for (let i = 0; i < (tall ? 12 : 6); i++) g.add(glow(gw * (0.15 + ((i * 53) % 40) / 100), gh * 0.022, i % 3 ? '#9be7b5' : acc, { x: -gw * 0.3 + gw * 0.08, y: y0 + gh * (0.78 - i * (tall ? 0.055 : 0.11)), z: 1.75 }, 0.6))
+    for (let i = 0; i < (tall ? 12 : 6); i++) g.add(glow(gw * lineW(i, 53, 40, 0.15), gh * 0.022, i % 3 ? '#9be7b5' : acc, { x: gw * (-0.36 + lineW(i, 53, 40, 0.15) / 2), y: y0 + gh * (0.78 - i * (tall ? 0.055 : 0.11)), z: 1.75 }, 0.6))
   } else {
     g.add(glow(gw * 0.42, gh * 0.75, '#ffffff', { x: -gw * 0.22, y: y0 + gh * 0.1, z: 1.5 }, 0.6))
     g.add(glow(gw * 0.42, gh * 0.75, '#e6f2ff', { x: gw * 0.24, y: y0 + gh * 0.1, z: 1.5 }, 0.55))
@@ -375,14 +379,14 @@ const ROUND_PALS: Pal[] = [
 ]
 
 export const MONITORS: AssetDef[] = [
-  one('mon-slim-22', '窄边框显示器', [49, 18, 38], slim(SLIM_215, 18), SLIM_215, { series: 'mon-slim', sizeLabel: '21.5 寸' }),
-  one('mon-slim-24', '窄边框显示器', [54, 18, 41], slim(SLIM_24, 18), SLIM_24, { series: 'mon-slim', sizeLabel: '24 寸' }),
-  one('mon-slim-27', '窄边框显示器', [62, 20, 45], slim(SLIM_27, 20), SLIM_27, { series: 'mon-slim', sizeLabel: '27 寸' }),
-  one('mon-pivot-27', '升降旋转显示器', [62, PIVOT_D, 48], pivot(PIVOT_H), PIVOT_H, { series: 'mon-pivot', sizeLabel: '27 寸' }),
+  one('mon-slim-22', '窄边框显示器', [49, 18, 38], slim(SLIM_215, 18), SLIM_215, { series: 'mon-slim', sizeLabel: '21.5 寸', tags: ['for-coder'] }),
+  one('mon-slim-24', '窄边框显示器', [54, 18, 41], slim(SLIM_24, 18), SLIM_24, { series: 'mon-slim', sizeLabel: '24 寸', tags: ['for-coder'] }),
+  one('mon-slim-27', '窄边框显示器', [62, 20, 45], slim(SLIM_27, 20), SLIM_27, { series: 'mon-slim', sizeLabel: '27 寸', tags: ['for-coder'] }),
+  one('mon-pivot-27', '升降旋转显示器', [62, PIVOT_D, 48], pivot(PIVOT_H), PIVOT_H, { series: 'mon-pivot', sizeLabel: '27 寸', tags: ['for-coder', 'for-designer'] }),
   one('mon-pivot-27-v', '升降旋转显示器', [37, PIVOT_D, 68], pivot(PIVOT_V), PIVOT_V, { series: 'mon-pivot', sizeLabel: '27 寸竖屏' }),
-  one('mon-uhd-32', '4K 显示器', [72, 24, 52], uhd32, UHD_32, { sizeLabel: '32 寸' }),
-  one('mon-alu-27', '铝合金显示器', [63, 18, 48], alu27, ALU_27, { sizeLabel: '27 寸 5K' }, ALU_PALS),
-  one('mon-arm-27', '支臂显示器', [62, ARM_D, 55], arm27, ARM_27, { sizeLabel: '27 寸' }),
+  one('mon-uhd-32', '4K 显示器', [72, 24, 52], uhd32, UHD_32, { sizeLabel: '32 寸', tags: ['for-designer'] }),
+  one('mon-alu-27', '铝合金显示器', [63, 18, 48], alu27, ALU_27, { sizeLabel: '27 寸 5K', tags: ['for-designer'] }, ALU_PALS),
+  one('mon-arm-27', '支臂显示器', [62, ARM_D, 55], arm27, ARM_27, { sizeLabel: '27 寸', tags: ['for-coder'] }),
   one('mon-portable-16', '便携显示器', [36, PORT_D, 24], portable, PORTABLE, { sizeLabel: '15.6 寸' }, PORT_PALS),
   one('mon-round-24', '圆润显示器', [54, 21, 45], round24, ROUND_24, { sizeLabel: '24 寸' }, ROUND_PALS),
   one('mon-uw-34', '带鱼屏显示器', [81, 24, 48], curved(81, 36.5, 150, 11, -3, 24, 9, false), UW_34, { sizeLabel: '34 寸 21:9' }),

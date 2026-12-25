@@ -58,13 +58,13 @@ const MUSIC: AssetDef[] = [
     ['cute', C.sky, C.sakura, '#c07a3e'],
     ['nordic', N.white, N.blue, '#c07a3e'],
   ], fitBuild(violinCase), { ...PROP, form: 'open' }),
-  define('int-violin-stand', '小提琴', 'music', [23, 23, 66], [
+  define('int-violin-stand', '小提琴', 'music', [23.3, 21.1, 65.5], [
     ['retro', DARK, '#b0652e', '#2a2220'],
     ['nordic', N.oak, '#c07a3e', '#2a2220'],
     ['modern', M.silver, '#9a5428', '#1f1f22'],
     ['japanese', J.dark, '#b0652e', J.sumi],
   ], fitBuild(violinStand), { ...PROP, form: 'standing' }),
-  define('int-cello', '大提琴（支架）', 'music', [50, 34.5, 133.5], [
+  define('int-cello', '大提琴（支架）', 'music', [50, 31.4, 132.4], [
     ['retro', '#b0652e', DARK, '#2a2220'],
     ['nordic', '#c07a3e', N.oak, '#2a2220'],
     ['modern', '#9a5428', M.char, '#1f1f22'],
@@ -103,7 +103,7 @@ const MUSIC: AssetDef[] = [
     ['industrial', '#8a6a3a', I.iron, '#e8dcc0'],
     ['cute', '#f0c868', C.white, '#fffaf4'],
   ], saxStand),
-  define('int-trumpet', '小号', 'music', [50, 12, 15.2], [
+  define('int-trumpet', '小号', 'music', [50.3, 12.4, 15.4], [
     ['retro', BRASS, '#f4ead2', METAL],
     ['modern', '#c3c7cc', '#f4f4f2', '#9a9da3'],
     ['cute', '#f0c868', C.pink, METAL],
@@ -484,7 +484,7 @@ const LIFE: AssetDef[] = [
     ['retro', R.mustard, R.cream, R.teal],
     ['industrial', I.steel, I.concrete, I.rust],
   ], suitcaseOpen, { form: 'open' }),
-  define('int-raincoat', '雨衣（挂钩）', 'entrance', [42, 18.7, 87], [
+  define('int-raincoat', '雨衣（挂钩）', 'entrance', [41.1, 18.7, 87], [
     ['retro', '#f0c040', '#3a3a3a', R.caramel],
     ['cute', C.pink, C.white, C.woodL],
     ['nordic', N.sage, N.white, N.oak],

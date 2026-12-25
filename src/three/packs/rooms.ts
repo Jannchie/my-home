@@ -3,10 +3,11 @@
 
 import * as THREE from 'three'
 import { ball, capsule, cyl, markMirror, puck, rbox, shade, toon, torus, tray } from '../toon'
-import { C, G, SWING_OPEN, holePanel, legs, lPoly, movable, rectPoly, rng, rod, shell, slab, type AssetDef, type DoorMotion, type SurfaceDef } from '../kit'
+import { C, G, SWING_OPEN, holePanel, legs, lPoly, movable, paintPanel, rectPoly, rng, rod, shell, slab, type AssetDef, type DoorMotion, type SurfaceDef } from '../kit'
 import { trayBoxLevel, trayDrawer } from '../cabinetKit'
 import { soft, type SoftFn } from '../geo'
-import { glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
+import { P, PI, glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
+import { flowerBough, inCm, leaf, mixHex, peony, plum, type Bloom } from '../brush'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
 
 // ---------- 小工具 ----------
@@ -784,6 +785,24 @@ function tallChest(p: string[]) {
 }
 
 /** 四折屏风 */
+/** 折屏的画：花枝从左下爬到右上，几只蝴蝶似的落瓣 */
+function screenArt(ground: string, acc: string, part: number) {
+  return inCm(35, (g, w, h) => {
+    g.fillStyle = ground
+    g.fillRect(0, 0, w, h)
+    g.translate(-part * w, 0)
+    const bloom: Bloom = { petal: mixHex(acc, '#ffffff', 0.55), deep: acc, line: shade(acc, -0.14), core: '#e6b84a' }
+    const pale: Bloom = { petal: '#fffaf4', deep: mixHex(acc, '#ffffff', 0.3), line: shade(acc, -0.1), core: '#e6b84a' }
+    const leafC: [string, string] = ['#8aa67c', '#5f7d56']
+    const wood = '#8a6a52'
+    const put = (x: number, y: number, r: number, i: number) => (i % 3 === 1 ? plum(g, x, y, r * 0.8, pale, i) : peony(g, x, y, r, i % 2 ? pale : bloom, i))
+    flowerBough(g, [[-4, 128], [22, 112], [44, 84], [72, 74], [98, 46], [146, 30]], 2.6, wood, leafC, put, [[0.1, -2, -14, 6], [0.2, 10, 12, 5], [0.34, -10, -14, 7], [0.42, 12, 8, 5], [0.55, -4, -16, 6.4], [0.66, 9, 13, 5.4], [0.8, -6, -13, 6], [0.93, 2, 13, 5]])
+    flowerBough(g, [[146, 136], [122, 120], [104, 108], [84, 112]], 1.8, wood, leafC, put, [[0.15, -2, -13, 5.6], [0.5, 4, -14, 6.4], [0.72, -4, 12, 4.6], [1, -5, -5, 5.2]])
+    flowerBough(g, [[-4, 22], [14, 30], [34, 24], [50, 34]], 1.5, wood, leafC, put, [[0.3, 2, -11, 4.6], [0.62, 2, 11, 5.4], [1, 4, 5, 4.6]])
+    for (const [x, y, a] of [[60, 118, 0.4], [70, 24, 1.2], [92, 88, 2], [30, 60, 0.9], [118, 72, 2.6], [78, 134, 1.7]] as const) leaf(g, x, y, a, 3, bloom.petal, bloom.deep, 0.4)
+  })
+}
+
 function screen(p: string[]) {
   const [frame, fabric, acc] = p
   const n = 4
@@ -804,14 +823,8 @@ function screen(p: string[]) {
     pg.add(rbox(pw - 3, 3, 2.6, frame, { y: 14 }, 0.8))
     pg.add(rbox(pw - 5, ph - 17, 1.2, fabric, { y: 17 }, 0.4))
     for (const y of [60, 100, 140]) pg.add(rbox(pw - 5, 1.2, 2.2, frame, { y }, 0.4))
-    // 小花
-    const fx = odd ? -6 : 6
-    const fy = 120 - (i % 3) * 18
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2
-      pg.add(ball(2, acc, { x: fx + Math.cos(a) * 2.6, y: fy + Math.sin(a) * 2.6 }, [1, 1, 0.45]))
-    }
-    pg.add(ball(1.4, C.lemon, { x: fx, y: fy }, [1, 1, 0.6]))
+    // 四扇连成一幅折枝花，正反两面都有
+    for (const s of [1, -1]) pg.add(P(G(paintPanel(pw - 5, ph - 17, `bd-screen-${fabric}-${acc}-${s > 0 ? i : n - 1 - i}`, screenArt(fabric, acc, s > 0 ? i : n - 1 - i), {}, 0, 1024)), 0, 17, s * 0.64, 0, s > 0 ? 0 : PI))
     pg.position.x = -(step * n) / 2 + step * (i + 0.5)
     pg.rotation.y = odd ? -th : th
     g.add(pg)

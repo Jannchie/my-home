@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { ball, box, cup, cyl, face, plate, puck, rbox, shade, torus, tray } from '../toon'
 import { C, gridHoles, holePanel, paintPanel, rng, slab, type AssetDef, type Hole } from '../kit'
 import { batten, cappedTube, cylX, cylZ, fitGroup, G, ghost, lathe, lit, mesh, noOutline, P, PI, rod3, sideSlab, strutBox, taperRod3, tiltFrame, tube, UP, type V2, type V3 } from '../geo'
+import { rimGlass, rimWire } from '../clearEdge'
 import { CL, CN, F, I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
 const STEEL = '#c3c7cc'
@@ -391,7 +392,7 @@ function perfumeOrgan(p: string[]) {
     }
   })
   // 台前：量杯（玻璃 + 液面）、试香纸筒（一把扇开的纸条）、配方本 + 铅笔
-  g.add(ghost(cup(2.6, 2.4, 6.5, 0.2, GLASS, { x: -13, y: by, z: 8.5 }, 20), GLASS, 0.35))
+  g.add(rimGlass(cup(2.6, 2.4, 6.5, 0.2, GLASS, { x: -13, y: by, z: 8.5 }, 20), GLASS, 0.35), rimWire(2.5, by + 6.5, GLASS, 0.07, { x: -13, z: 8.5 }))
   g.add(cyl(2.25, 2.2, 2.8, shade(accent, 0.25), { x: -13, y: by + 0.3, z: 8.5 }, 20))
   for (let k = 1; k <= 4; k++) g.add(noOutline(box(1, 0.12, 0.2, DARK, { x: -13, y: by + k * 1.3, z: 8.5 + 2.55 })))
   g.add(cup(1.9, 1.8, 5, 0.25, accent, { x: -6.5, y: by, z: 8.5 }, 16))
@@ -441,7 +442,7 @@ function candleMaking(p: string[]) {
     [-2, waxC, PAPER],
     [6.5, '#d9c8ef', shade(body, 0.2)],
   ] as [number, string, string][]) {
-    g.add(ghost(cup(3.4, 3.2, 7.5, 0.3, GLASS, { x, z: 8 }, 16), GLASS, 0.35))
+    g.add(rimGlass(cup(3.4, 3.2, 7.5, 0.3, GLASS, { x, z: 8 }, 16), GLASS, 0.35))
     g.add(cyl(3.15, 3.0, 5.6, c, { x, y: 0.3, z: 8 }, 16))
     g.add(cyl(0.12, 0.12, 1.2, DARK, { x, y: 5.8, z: 8 }, 6))
     g.add(cyl(3.5, 3.45, 2.6, lbl, { x, y: 1.8, z: 8 }, 16))
@@ -1159,7 +1160,7 @@ function coffeeRoaster(p: string[]) {
     const rr = 5.3 + r() * 0.2
     return [rx - 7.6 + r() * 15.2, dy + Math.sin(a) * rr, rz + Math.cos(a) * rr]
   })
-  g.add(ghost(cylX(6, 17.2, GLASS, rx, dy, rz, 28), GLASS, 0.28))
+  g.add(rimGlass(cylX(6, 17.2, GLASS, rx, dy, rz, 28), GLASS, 0.28))
   // 冷却盘：底座（风扇）+ 浅盘，盘里一层深色豆
   const cx = 14.5
   const cz = 5.5
@@ -1181,7 +1182,7 @@ function coffeeRoaster(p: string[]) {
     const rr = Math.sqrt(r()) * 2.6
     return [jx + Math.cos(a) * rr, 7.9, jz + Math.sin(a) * rr]
   })
-  g.add(ghost(cup(3.8, 3.8, 11, 0.3, GLASS, { x: jx, z: jz }, 20), GLASS, 0.3))
+  g.add(rimGlass(cup(3.8, 3.8, 11, 0.3, GLASS, { x: jx, z: jz }, 20), GLASS, 0.3))
   g.add(cyl(4.1, 4.1, 1.6, lidC, { x: jx, y: 11, z: jz }, 20))
   g.add(cyl(1.2, 1.2, 0.8, shade(lidC, -0.15), { x: jx, y: 12.6, z: jz }, 12))
   return fitGroup(g)
@@ -1215,7 +1216,7 @@ function homebrew(p: string[]) {
   g.add(cyl(16.2, 16.2, 2.2, shade(ferm, -0.05), { x: fx, y: fh, z: fz }, 36))
   g.add(cyl(1.5, 1.5, 0.8, RUBBER, { x: fx, y: fh + 2, z: fz }, 12))
   g.add(cyl(0.5, 0.5, 2, '#f4f4f2', { x: fx, y: fh + 2.6, z: fz }, 8))
-  g.add(ghost(cyl(1.6, 1.6, 6.5, GLASS, { x: fx, y: fh + 4.4, z: fz }, 16), GLASS, 0.4))
+  g.add(rimGlass(cyl(1.6, 1.6, 6.5, GLASS, { x: fx, y: fh + 4.4, z: fz }, 16), GLASS, 0.4))
   g.add(cyl(1.3, 1.3, 2.4, '#9fd4ea', { x: fx, y: fh + 4.6, z: fz }, 14))
   g.add(cyl(1.85, 1.85, 0.9, accent, { x: fx, y: fh + 10.8, z: fz }, 16))
   // 两侧提手、正面刻度条和标签（竖平板半埋进桶壁）

@@ -13,7 +13,7 @@
 import * as THREE from 'three'
 import { ball, capsule, cyl, rbox, shade, torus, tray } from '../toon'
 import { C, paintPanel, rng, type AssetDef, type FormTag, type Poly } from '../kit'
-import { G, P, PI, cappedTube, cylZFrom, type TubeOpts, type V3 } from '../geo'
+import { G, P, PI, cappedTube, cylZFrom, mesh, noOutlineDeep, softLoft, type LoftRing, type TubeOpts, type V3 } from '../geo'
 import { I, J, M, N, PROP, R, definer, type Build, type Pal } from '../packkit'
 
 /** 本包默认是桌面摆件（prop: true） */
@@ -263,7 +263,7 @@ function ecoOpen(print: Print): Build {
     const g = new THREE.Group()
     g.add(rbox(W, H, D, main, {}, 4))
     // 袋口：深一点的内衬，比顶面高出一点
-    g.add(rbox(W - 7, 1, D - 6, shade(main, -0.25), { y: H - 0.6 }, 0.4))
+    g.add(rbox(W - 7, 1, D - 6, shade(main, -0.1), { y: H - 0.6 }, 0.4))
     g.add(negi(36, -0.28, [-7, H - 12, 0]))
     g.add(carton([4, H - 9, -1]))
     g.add(apple([10.5, H + 1.2, 1.5]))
@@ -475,60 +475,135 @@ const REGI_PALS: Pal[] = [
   ['cute', ['#fbe3ea', '#f4a9c0']],
 ]
 
-/** 鼓起来的袋身 + 两只「耳朵」提手；r 为袋身半径 */
-function regiBody(p: string[], r: number) {
+/** 薄薄一条提手：沿 pts 走，宽度方向是 x；ws 是起点、中点、终点的宽 */
+function strap(pts: V3[], ws: [number, number, number], t: number, color: string) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)))
+  const n = 20
+  const pos: number[] = []
+  const idx: number[] = []
+  const side = new THREE.Vector3(1, 0, 0)
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const c = curve.getPoint(u)
+    const tan = curve.getTangent(u)
+    const x = side.clone().addScaledVector(tan, -side.dot(tan)).normalize()
+    const nor = tan.clone().cross(x).normalize()
+    const k = u < 0.5 ? u * 2 : 2 - u * 2
+    const w = (u < 0.5 ? ws[0] : ws[2]) * (1 - k) ** 1.6 + ws[1] * (1 - (1 - k) ** 1.6)
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const v = c.clone().addScaledVector(x, (a * w) / 2).addScaledVector(nor, (b * t) / 2)
+      pos.push(v.x, v.y, v.z)
+    }
+  }
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < 4; k++) {
+      const [p, q] = [i * 4 + k, i * 4 + ((k + 1) % 4)]
+      idx.push(p, q, p + 4, q, q + 4, p + 4)
+    }
+  idx.push(0, 2, 1, 0, 3, 2, n * 4, n * 4 + 1, n * 4 + 2, n * 4, n * 4 + 2, n * 4 + 3)
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setIndex(idx)
+  const flat = geo.toNonIndexed()
+  flat.computeVertexNormals()
+  return mesh(flat, color)
+}
+
+/** 立着的背心袋：方底鼓肚的软袋身、敞开的袋口，左右各一条从前片翻到后片的宽提手；w × d × h 是袋身（不含提手） */
+function regiBody(p: string[], w: number, d: number, h: number) {
   const [main, acc] = p
   const g = new THREE.Group()
-  g.add(ball(r, main, { y: r * 0.95 }, [1.05, 0.95, 0.62]))
-  for (const s of [-1, 1]) {
-    const ear = torus(r * 0.3, 0.45, shade(main, -0.04), { x: s * r * 0.55, y: r * 1.9 + r * 0.25 })
-    ear.scale.set(0.6, 1.6, 1)
-    g.add(ear)
+  const W = w / 2
+  const D = d / 2
+  const at = (k: number): LoftRing => {
+    const bulge = Math.sin(Math.min(1, k * 1.25) * PI)
+    return [W * (0.88 + 0.12 * bulge), D * (0.84 + 0.16 * bulge), h * k, 3.4 - 0.8 * k]
   }
-  // 袋子上的一道彩色条（店里的配色，不写字）
-  const band = ball(r * 1.01, acc, { y: r * 0.95 }, [1.06, 0.12, 0.63])
-  band.position.y = r * 0.7
-  g.add(band)
+  const rim = at(1)
+  g.add(
+    softLoft(
+      [[W * 0.76, D * 0.7, 0, 3.4], [W * 0.86, D * 0.82, h * 0.03, 3.4], at(0.1), at(0.25), at(0.4), at(0.55), at(0.7), at(0.85), rim,
+        [rim[0] - 0.35, rim[1] - 0.35, h, rim[3]], [rim[0] - 0.6, rim[1] - 0.6, h - 2.4, rim[3]]],
+      main,
+      { bottom: true },
+    ),
+  )
+  // 袋里：袋口往下一点的暗面，东西从里面冒出来
+  g.add(softLoft([[rim[0] - 0.5, rim[1] - 0.5, h - 2.2, rim[3]]], shade(main, -0.14), { top: true }))
+  // 两道彩色条（店里的配色，不写字）：贴着袋身一圈
+  for (const [a, b] of [[0.3, 0.42], [0.46, 0.49]]) {
+    const out = (k: number): LoftRing => [at(k)[0] + 0.12, at(k)[1] + 0.12, h * k, at(k)[3]]
+    g.add(noOutlineDeep(softLoft([out(a), out((a + b) / 2), out(b)], acc)))
+  }
+  const top = h * 1.42
+  const ear = shade(main, -0.04)
+  for (const s of [-1, 1]) {
+    // 根部收在袋口内侧、宽度不超过袋口的圆角，不会从袋身外面翘出来
+    const x = s * rim[0] * 0.52
+    const zr = rim[1] * 0.75
+    g.add(strap([[x, h - 1.4, zr], [x * 1.02, h + (top - h) * 0.55, zr * 0.84], [x * 1.05, top, 0], [x * 1.02, h + (top - h) * 0.55, -zr * 0.84], [x, h - 1.4, -zr]], [rim[0] * 0.5, rim[0] * 0.3, rim[0] * 0.5], 0.3, ear))
+  }
   return g
 }
 
 function regiOpen(p: string[]) {
-  const g = regiBody(p, 14)
-  g.add(negi(34, 0.3, [3, 12, 0]))
-  g.add(carton([-7.5, 15, -1], '#e5533d'))
-  g.add(loaf([1, 21, -1]))
+  const g = regiBody(p, 30, 17, 29)
+  g.add(negi(36, 0.2, [4.5, 14, -3]))
+  g.add(carton([-6.5, 21, -1], '#e5533d'))
+  g.add(loaf([3, 25, 2]))
   return grounded(g)
 }
 
 function konbiniOpen(p: string[]) {
-  const g = regiBody(p, 9)
-  g.add(petBottle([-3, 5, 0]))
-  g.add(onigiri([3.5, 16.5, 0.5], 0.2))
+  const g = regiBody(p, 19, 11.5, 17)
+  g.add(petBottle([-3.4, 4.5, 0]))
+  g.add(onigiri([3.8, 18, 0.5], 0.2))
   return grounded(g)
 }
 
-/** 挂起：袋中袋（塑料袋里塞满塑料袋），两只耳朵搭在挂点上；r 为袋身半径 */
+/** 挂起：袋中袋（塑料袋里塞满塑料袋），两条提手收拢搭在挂点上；r 为袋身半宽 */
 function regiHanging(r: number): Build {
   return (p) => {
     const [main, acc] = p
-    const zc = 0.3 + r * 0.62 + 0.2
-    const cy = -r * 1.15 - r * 1.25
+    const zc = 0.3 + r * 0.6
+    const h = r * 2.1
+    const y0 = -r * 3.4
     const g = new THREE.Group()
-    g.add(ball(r, main, { y: cy, z: zc }, [1, 1.15, 0.62]))
-    const band = ball(r * 1.01, acc, { y: cy - r * 0.3, z: zc }, [1.01, 0.12, 0.63])
-    g.add(band)
+    // 袋身：底下坠得圆鼓，往上收向提手
+    const at = (k: number): LoftRing => {
+      const f = 0.62 + 0.38 * Math.sin(Math.min(1, 0.22 + k * 0.95) * PI) ** 0.7
+      return [r * f, r * 0.6 * f, y0 + h * k, 2.8 - 0.5 * k]
+    }
+    const rim = at(0.92)
+    const body = new THREE.Group()
+    body.add(
+      softLoft(
+        [[r * 0.5, r * 0.3, y0, 2.6], [r * 0.7, r * 0.43, y0 + h * 0.03, 2.7], at(0.12), at(0.25), at(0.4), at(0.55), at(0.7), at(0.82), rim,
+          [rim[0] - 0.3, rim[1] - 0.3, rim[2], rim[3]], [rim[0] - 0.5, rim[1] - 0.5, rim[2] - 1.6, rim[3]]],
+        main,
+        { bottom: true },
+      ),
+      softLoft([[rim[0] - 0.4, rim[1] - 0.4, rim[2] - 1.5, rim[3]]], shade(main, -0.14), { top: true }),
+    )
+    for (const [a, b] of [[0.34, 0.46], [0.5, 0.53]]) {
+      const out = (k: number): LoftRing => [at(k)[0] + 0.12, at(k)[1] + 0.12, at(k)[2], at(k)[3]]
+      body.add(noOutlineDeep(softLoft([out(a), out((a + b) / 2), out(b)], acc)))
+    }
     // 袋口塞着的塑料袋团
-    for (const x of [-r * 0.35, r * 0.3]) g.add(ball(r * 0.32, shade(main, -0.03), { x, y: cy + r * 1.08, z: zc }, [1.1, 0.8, 0.9]))
-    const yTop = cy + r * 0.9
+    for (const s of [-1, 1]) body.add(ball(r * 0.27, shade(main, s < 0 ? -0.03 : -0.08), { x: s * r * 0.24, y: rim[2] + r * 0.02, z: 0 }, [1.1, 0.8, 0.95]))
+    g.add(P(body, 0, 0, zc))
+    const yTop = rim[2] - 1
+    const zr = rim[1] * 0.75
     for (const s of [-1, 1]) {
+      const x = s * rim[0] * 0.5
       g.add(
-        cappedTube([
-            [s * r * 0.6, yTop, zc - r * 0.25],
-            [s * r * 0.3, (yTop + HANG_TOP) / 2, (zc + HANG_Z) / 2 - 0.5],
-            [s * 0.4, HANG_TOP + 0.45, HANG_Z + s * 0.3],
-            [s * r * 0.15, (yTop + HANG_TOP) / 2 - 1, zc + 1],
-            [s * r * 0.45, yTop, zc + r * 0.3],
-          ], 0.45, shade(main, -0.04), TUBE),
+        strap([
+            [x, yTop, zc - zr],
+            [x * 0.62, (yTop + HANG_TOP) / 2, (zc - zr + HANG_Z) / 2 - 0.2],
+            [s * 0.3, HANG_TOP + 0.25, HANG_Z + s * 0.45],
+            [x * 0.62, (yTop + HANG_TOP) / 2, (zc + zr + HANG_Z) / 2 + 0.4],
+            [x, yTop, zc + zr],
+          ], [rim[0] * 0.5, 1.2, rim[0] * 0.5], 0.3, shade(main, -0.04)),
       )
     }
     return g
@@ -549,11 +624,11 @@ function regiFolded(p: string[]) {
 }
 
 const REGI: AssetDef[] = [
-  asset('bag-regi-open', 'レジ袋（塑料袋）', 'kitchenware', [30, 17.8, 46.2], REGI_PALS, regiOpen, { sizeLabel: '大号', form: 'open', formLabel: '装着东西' }),
+  asset('bag-regi-open', 'レジ袋（塑料袋）', 'kitchenware', [30.2, 17.2, 51], REGI_PALS, regiOpen, { sizeLabel: '大号', form: 'open', formLabel: '装着东西' }),
   asset('bag-regi-folded', 'レジ袋（塑料袋）', 'kitchenware', [20.4, 11, 3.8], REGI_PALS, regiFolded, { sizeLabel: '大号', form: 'folded', formLabel: '叠成三角' }),
-  asset('bag-regi-hanging', 'レジ袋（塑料袋）', 'kitchenware', [24.5, 15.3, 43], REGI_PALS, regiHanging(12), { sizeLabel: '大号', form: 'hanging', formLabel: '袋中袋挂起' }),
-  asset('bag-konbini-open', 'レジ袋（塑料袋）', 'kitchenware', [19.3, 11.5, 24.8], REGI_PALS, konbiniOpen, { sizeLabel: '便利店小号', form: 'open', formLabel: '装着饭团饮料' }),
-  asset('bag-konbini-hanging', 'レジ袋（塑料袋）', 'kitchenware', [16.3, 10.2, 28.8], REGI_PALS, regiHanging(8), { sizeLabel: '便利店小号', form: 'hanging' }),
+  asset('bag-regi-hanging', 'レジ袋（塑料袋）', 'kitchenware', [24.2, 14.6, 40.7], REGI_PALS, regiHanging(12), { sizeLabel: '大号', form: 'hanging', formLabel: '袋中袋挂起' }),
+  asset('bag-konbini-open', 'レジ袋（塑料袋）', 'kitchenware', [19.3, 11.7, 24.3], REGI_PALS, konbiniOpen, { sizeLabel: '便利店小号', form: 'open', formLabel: '装着饭团饮料' }),
+  asset('bag-konbini-hanging', 'レジ袋（塑料袋）', 'kitchenware', [16.2, 9.8, 27.1], REGI_PALS, regiHanging(8), { sizeLabel: '便利店小号', form: 'hanging' }),
 ]
 
 // =====================================================================
@@ -622,22 +697,25 @@ const NET_PALS: Pal[] = [
 ]
 
 /** 网：椭球上的经线 + 两圈纬线 */
-function netOver(rx: number, ry: number, rz: number, cy: number, cz: number, color: string, th0: number, th1: number) {
+function netOver(rx: number, ry: number, rz: number, cy: number, cz: number, color: string, th0: number, th1: number, full = 1) {
   const g = new THREE.Group()
+  // 下半截可以比椭球更鼓（full < 1）：装满时网兜贴着最外面的橘子，不会让它们从网线之间戳出去
+  const cosAt = (th: number) => (th < 0 ? Math.cos(th) ** full : Math.cos(th))
   const n = 8
   for (let i = 0; i < n; i++) {
     const ph = (i / n) * PI * 2
     const pts: V3[] = []
     for (let k = 0; k <= 8; k++) {
       const th = th0 + ((th1 - th0) * k) / 8
-      pts.push([rx * Math.cos(th) * Math.cos(ph), cy + ry * Math.sin(th), cz + rz * Math.cos(th) * Math.sin(ph)])
+      pts.push([rx * cosAt(th) * Math.cos(ph), cy + ry * Math.sin(th), cz + rz * cosAt(th) * Math.sin(ph)])
     }
     // 网线只有 0.22 粗：截面 5 段、沿线 24 段足够；两头收在网兜的上下口，不要球帽（16 个球帽就是 2800 面）
     g.add(cappedTube(pts, 0.22, color, { ...TUBE, seg: 24, radial: 5, caps: false }))
   }
-  for (const th of [-0.35, 0.35]) {
+  // 纬线；装满时上下口再各收一圈，经线的头不散着
+  for (const th of full < 1 ? [th0, -0.35, 0.35, th1] : [-0.35, 0.35]) {
     const t = torus(1, 0.2 / Math.max(rx, rz), color, { y: cy + ry * Math.sin(th), z: cz, rx: PI / 2 })
-    t.scale.set(rx * Math.cos(th), rz * Math.cos(th), 1)
+    t.scale.set(rx * cosAt(th), rz * cosAt(th), 1)
     g.add(t)
   }
   return g
@@ -649,10 +727,10 @@ function netOpen(p: string[]) {
   const cy = 10
   const pos: V3[] = [
     // 橘子一颗压一颗（相邻两颗的球心距 ≤ 6.9，球径 7.2）：以前上面五颗和下面的差一两毫米，都是悬着的
-    [-4.5, 3.6, -3.4],
-    [4.5, 3.6, -3.4],
-    [-4.5, 3.6, 3.4],
-    [4.5, 3.6, 3.4],
+    [-4.2, 3.6, -3.4],
+    [4.2, 3.6, -3.4],
+    [-4.2, 3.6, 3.4],
+    [4.2, 3.6, 3.4],
     [-5.5, 9.5, 0],
     [5.5, 9.5, 0],
     [0, 9.5, 4.2],
@@ -660,7 +738,7 @@ function netOpen(p: string[]) {
     [0, 14.9, 0],
   ]
   for (const q of pos) g.add(orange(q))
-  g.add(netOver(10.6, 10, 9.2, cy, 0, cord, -1.25, 1.35))
+  g.add(netOver(10.6, 10, 9.4, cy, 0, cord, -1.25, 1.35, 0.4))
   for (const s of [-1, 1]) g.add(loop(4, 19.5, 13, s * 2, 0.5, handle))
   return grounded(g)
 }
@@ -694,7 +772,7 @@ function netHanging(p: string[]) {
 }
 
 const NET: AssetDef[] = [
-  asset('bag-net-open', '网兜', 'kitchenware', [21.6, 18.8, 33], NET_PALS, netOpen, { form: 'open', formLabel: '装着橘子' }),
+  asset('bag-net-open', '网兜', 'kitchenware', [21.7, 19.3, 33], NET_PALS, netOpen, { form: 'open', formLabel: '装着橘子' }),
   asset('bag-net-hanging', '网兜', 'kitchenware', [15.6, 14.4, 40.7], NET_PALS, netHanging, { form: 'hanging', formLabel: '挂着洋葱' }),
 ]
 
@@ -949,8 +1027,8 @@ function comboDoorUmbrella(p: string[]) {
 
 const COMBOS: AssetDef[] = [
   asset('bag-set-mag-eco', '挂钩 + 购物袋', 'entrance', [30, 5.3, 51.6], COMBO_PALS_MAGNET_ECO, comboMagnetEco, { stick: true, sizeLabel: '磁吸挂钩 · 环保袋' }),
-  asset('bag-set-mag-regi', '挂钩 + 购物袋', 'entrance', [22.4, 15.5, 40.7], COMBO_PALS_MAGNET_REGI, comboMagnetRegi, { stick: true, sizeLabel: '磁吸挂钩 · 袋中袋' }),
-  asset('bag-set-door-net', '挂钩 + 购物袋', 'entrance', [38.8, 19.7, 79.5], COMBO_PALS_DOOR_NET, comboDoorNet, { stick: true, sizeLabel: '门顶挂钩 · 环保袋 + 网兜' }),
+  asset('bag-set-mag-regi', '挂钩 + 购物袋', 'entrance', [22.2, 14.8, 39.1], COMBO_PALS_MAGNET_REGI, comboMagnetRegi, { stick: true, sizeLabel: '磁吸挂钩 · 袋中袋' }),
+  asset('bag-set-door-net', '挂钩 + 购物袋', 'entrance', [38.8, 17.4, 79.5], COMBO_PALS_DOOR_NET, comboDoorNet, { stick: true, sizeLabel: '门顶挂钩 · 环保袋 + 网兜' }),
   asset('bag-set-door-umbrella', '挂钩 + 购物袋', 'entrance', [34, 8.2, 97.2], COMBO_PALS_DOOR_UMB, comboDoorUmbrella, { stick: true, sizeLabel: '门顶挂钩 · 环保袋 + 雨伞' }),
 ]
 

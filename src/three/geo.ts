@@ -541,6 +541,44 @@ export function soft(color: string, f: SoftFn, opts: { wrinkle?: number; freq?: 
   return mesh(geo, color)
 }
 
+/** 软面的一圈截面：[半宽, 半深, 高, 方圆程度（2 = 椭圆，越大越方）] */
+export type LoftRing = [number, number, number, number]
+/** 沿高度从下往上蒙出来的软面（袋子、衣身、袖子）：每圈一个圆角方截面；cap：底 / 顶要不要封上 */
+export function softLoft(rings: LoftRing[], color: string, cap: { bottom?: boolean; top?: boolean; seg?: number } = {}) {
+  const seg = cap.seg ?? 32
+  const pos: number[] = []
+  const idx: number[] = []
+  for (const [w, d, y, e] of rings)
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * PI * 2
+      const c = Math.cos(a)
+      const s = Math.sin(a)
+      pos.push(w * Math.sign(c) * Math.abs(c) ** (2 / e), y, d * Math.sign(s) * Math.abs(s) ** (2 / e))
+    }
+  for (let k = 0; k + 1 < rings.length; k++)
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg
+      const [p, q, u, v] = [k * seg + i, k * seg + j, (k + 1) * seg + i, (k + 1) * seg + j]
+      idx.push(p, u, q, q, u, v)
+    }
+  const fan = (k: number, up: boolean) => {
+    const c = pos.length / 3
+    pos.push(0, rings[k][2], 0)
+    for (let i = 0; i < seg; i++) {
+      const [p, q] = [k * seg + i, k * seg + ((i + 1) % seg)]
+      if (up) idx.push(c, q, p)
+      else idx.push(c, p, q)
+    }
+  }
+  if (cap.bottom) fan(0, false)
+  if (cap.top) fan(rings.length - 1, true)
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  return mesh(geo, color)
+}
+
 // ---------- 合并 ----------
 
 /**
@@ -560,3 +598,47 @@ export function bakeMeshes(parts: THREE.Mesh[], color: string) {
 
 /** 几何体的三角面数 */
 export const triCount = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3
+
+// ---------- 各素材包共用的小工具 ----------
+
+export const range = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+/** 挪到位的小组合 */
+export function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
+  const g = new THREE.Group()
+  if (parts.length) g.add(...parts)
+  g.position.set(x, y, z)
+  return g
+}
+
+/** 整组转一下 */
+export function turn<T extends THREE.Object3D>(o: T, rx: number, ry = 0, rz = 0): T {
+  o.rotation.set(rx, ry, rz)
+  return o
+}
+
+/** 过控制点的平滑曲线 */
+export function smooth(pts: V2[], n = 24): V2[] {
+  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
+  return c.getPoints(n).map((q): V2 => [q.x, q.y])
+}
+
+/** 圆角矩形轮廓，n 为每个角的点数；r 可以四角分别给（右上、左上、左下、右下） */
+export function cornerRing(w: number, h: number, r: number | [number, number, number, number], cx = 0, cy = 0, n = 6): V2[] {
+  const rs = typeof r === 'number' ? [r, r, r, r] : r
+  return ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], q) =>
+    range(rs[q] > 0.05 ? n : 1).map((i): V2 => { const a = (q + i / (n - 1)) * (PI / 2); return [cx + sx * (w / 2 - rs[q]) + Math.cos(a) * rs[q], cy + sy * (h / 2 - rs[q]) + Math.sin(a) * rs[q]] }))
+}
+
+/** 轮廓挤出成板：厚 t，可带洞，边缘倒角 bevel；axis z 立着（厚度中心在 at），axis y 平放（底面在 at，轮廓的 y 对应 +z） */
+export function outlineSlab(pts: V2[], t: number, color: string, o: { at?: number; holes?: V2[][]; bevel?: number; seg?: number; axis?: 'y' | 'z' } = {}) {
+  const bevel = o.bevel ?? Math.min(0.4, t * 0.2)
+  const sgn = o.axis === 'y' ? -1 : 1
+  const v = (q: V2[]) => q.map(([x, y]) => new THREE.Vector2(x, y * sgn))
+  const s = new THREE.Shape(v(pts))
+  for (const h of o.holes ?? []) s.holes.push(new THREE.Path(v(h)))
+  const geo = new THREE.ExtrudeGeometry(s, { depth: t - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: o.seg ?? 1 })
+  if (o.axis === 'y') geo.rotateX(-PI / 2).translate(0, (o.at ?? 0) + bevel, 0)
+  else geo.translate(0, 0, (o.at ?? 0) - t / 2 + bevel)
+  return mesh(geo, color)
+}

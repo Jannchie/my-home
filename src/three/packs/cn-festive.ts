@@ -7,6 +7,7 @@ import { ball, box, cached, cup, cyl, face, nub, plate, rbox, shade, torus } fro
 import { C, paintPanel, rng, shell, type AssetDef } from '../kit'
 import { G, P, PI, cylX, cylZ, fitGroup, fitWall, lathe, litOutlined, mesh, noOutline, rod3, soft, strutBox, taperRod3, tube, type V2, type V3 } from '../geo'
 import { CN, J, PROP, define, type Pal } from '../packkit'
+import { qinghua } from '../porcelain'
 
 const WHITE = '#fbf7f1'
 const INK = '#221d1c'
@@ -812,7 +813,7 @@ function zongziPlate(p: string[]) {
   return g
 }
 
-// ---------- 汤圆碗：带圈足的青花碗（口沿和圈足各一道色带、碗腰一圈花瓣点），甜汤里几颗白汤圆，一只瓷勺搭在碗沿上 ----------
+// ---------- 汤圆碗：带圈足的青花碗（莲瓣、缠枝莲、回纹），甜汤里几颗白汤圆，一只瓷勺搭在碗沿上 ----------
 
 function tangyuan(p: string[]) {
   const [china, blue, soup] = p
@@ -842,37 +843,15 @@ function tangyuan(p: string[]) {
       20,
     ),
   )
-  // 口沿下和圈足上的色带（贴着碗壁浮出一点的一圈薄片）
+  // 外壁满绘：圈足上莲瓣、碗腰缠枝莲、口沿下回纹（轮廓取碗外壁的几个车削点）
   g.add(
-    noOutline(
-      lathe(
-        [
-          [6.34, 5],
-          [6.5, 5.75],
-        ],
-        blue,
-        20,
-      ),
-    ),
+    qinghua([[2.8, 0.9], [3.7, 1.4], [5.2, 2.6], [6.1, 4.2], [6.5, 6]], [0.92, 5.98], china, blue, [
+      { kind: 'petals', y0: 1, y1: 1.9, n: 16 },
+      { kind: 'lotus', y0: 2.05, y1: 4.9, n: 8 },
+      { kind: 'fret', y0: 5.1, y1: 5.8, n: 26 },
+    ], 20),
   )
-  g.add(
-    noOutline(
-      lathe(
-        [
-          [2.86, 0.15],
-          [2.86, 0.8],
-        ],
-        blue,
-        20,
-      ),
-    ),
-  )
-  // 碗腰一圈花瓣点（顺着碗壁的斜度贴）
-  for (let i = 0; i < 9; i++) {
-    const d = pip(0.85, blue, 0, 3.3, 5.62, [1, 0.75, 0.16], true)
-    d.rotation.x = 0.51
-    g.add(P(G(noOutline(d)), 0, 0, 0, 0, (i / 9) * PI * 2, 0))
-  }
+  g.add(noOutline(lathe([[2.86, 0.15], [2.86, 0.8]], blue, 20)))
   // 甜汤 + 汤圆（一颗粉的）+ 几粒枸杞
   g.add(noOutline(cyl(6.12, 6.12, 0.3, soup, { y: 5.1 }, 20)))
   const balls: [number, number, string][] = [

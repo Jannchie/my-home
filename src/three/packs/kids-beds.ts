@@ -870,7 +870,7 @@ function starryBed(p: string[]) {
   for (let i = 0; i < 26; i++) {
     const x = -40 + rnd(i) * 80
     const z = -90 + rnd(i + 50) * 180
-    g.add(lit(ball(1.2 + rnd(i + 99) * 0.8, STAR, { x, y: 169.6, z }, [1, 0.35, 1])))
+    g.add(lit(ball(1.2 + rnd(i + 99) * 0.8, STAR, { x, y: 169.6, z }, [1, 0.35, 1], [8, 4])))
   }
   // 垂挂的星星和月亮
   for (const [x, z, L] of [
@@ -890,7 +890,7 @@ function starryBed(p: string[]) {
     for (let i = 0; i <= 12; i++) {
       const z = -90 + i * 15
       const t = (z / 90) ** 2
-      g.add(lit(ball(1.3, STAR, { x: sx * 46, y: 152 + t * 12, z }), 0.9))
+      g.add(lit(ball(1.3, STAR, { x: sx * 46, y: 152 + t * 12, z }, undefined, [8, 6]), 0.9))
     }
   // 灯串的电线：串起各个小灯，两头挂到床柱上（以前小灯一颗颗悬空）
   for (const sx of [-1, 1]) {

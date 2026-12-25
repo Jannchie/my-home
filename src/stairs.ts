@@ -255,7 +255,7 @@ export function stairHoles(p: Plan, floorId: string): StairHole[] {
 export function withStairHoles(p: Plan, view: Plan, floorId: string): Plan {
   const holes = stairHoles(p, floorId)
   if (!holes.length) return view
-  return { ...view, fixtures: [...view.fixtures, ...holes.map((h) => ({ ...h.stair, id: `${h.stair.id}~hole`, floor: floorId }))] }
+  return { ...view, fixtures: [...view.fixtures, ...holes.map((h) => ({ ...h.stair, id: `${h.stair.id}~hole`, ghost: 'stair-hole' as const, floor: floorId }))] }
 }
 
 /** 楼板上要挖空的区域：楼梯洞口 + 挑空房间 */
@@ -488,7 +488,7 @@ const centroidOf = (pts: Vec[]): Vec => {
 
 /** 留空的地方当作一件不占使用空间的设备（PS）：只在这份子户型里，不写回户型 */
 export function clearZoneFixtures(p: Plan, floorId: string): Fixture[] {
-  return stairClearZones(p, floorId).map((b, i) => ({ id: `stair-clear-${floorId}-${i}`, kind: 'ps', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, d: b.y1 - b.y0, rot: 0 }))
+  return stairClearZones(p, floorId).map((b, i) => ({ id: `stair-clear-${floorId}-${i}`, ghost: 'stair-clear', kind: 'ps', x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, d: b.y1 - b.y0, rot: 0 }))
 }
 
 /** 一键布置 / 检查补漏用的子户型：上层的楼梯洞口当设备，楼梯口留空的地方也当设备 */
@@ -506,7 +506,7 @@ function railKeepout(view: Plan): Fixture[] {
     const mid = lerpV(s.a, s.b, 0.5)
     if (!pointInPolygon(add(mid, mul(n, 10)), s.room.points)) n = mul(n, -1)
     const b = bbox([s.a, s.b, add(s.a, mul(n, 35)), add(s.b, mul(n, 35))])
-    return { id: `void-rail-${i}`, kind: 'ps' as const, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: Math.max(1, b.x1 - b.x0), d: Math.max(1, b.y1 - b.y0), rot: 0 }
+    return { id: `void-rail-${i}`, ghost: 'void-rail' as const, kind: 'ps' as const, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: Math.max(1, b.x1 - b.x0), d: Math.max(1, b.y1 - b.y0), rot: 0 }
   })
 }
 

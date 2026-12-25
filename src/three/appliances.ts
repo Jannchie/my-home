@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { ball, cyl, rbox, shade, toon, torus } from './toon'
 import { C, glow } from './kit'
+import { rearPanel } from './rear'
 
 /** 洗衣机 / 干衣机的款式 */
 export type WasherStyle = 'drum' | 'top' | 'compact' | 'stack' | 'twin' | 'mini' | 'dryer' | 'us' | 'us-dryer'
@@ -33,6 +34,7 @@ function drumUnit(g: THREE.Group, body: string, w: number, h: number, d: number,
   // back：背面再收进去多少（叠放在上面的干衣机，让开墙上的给水龙头）
   const back = o.back ?? 0
   g.add(rbox(w, h, d - 4 - back, body, { x, y: y0, z: -2 + back / 2 }, 5))
+  g.add(rearPanel(w - 9, h - 9, o.dryer ? 'dryer' : 'washer', body, -d / 2 + back, y0 + 4.5, x))
   g.add(rbox(w - 4, 10, 2, trim, { x, y: y0 + h - 12, z }, 1))
   g.add(glow(10, 4, o.dryer ? '#ffd59f' : '#9fe3ff', { x: x + w / 2 - 16, y: y0 + h - 9, z: z + 1.1 }, 0.8))
   if (o.knobs) for (const dx of [-w / 2 + 10, -w / 2 + 18]) g.add(cyl(2.2, 2.2, 1.6, dark, { x: x + dx, y: y0 + h - 7, z: z + 1.2, rx: Math.PI / 2 }, 14))
@@ -65,6 +67,7 @@ export function washerModel(style: WasherStyle, body: string, w: number, d: numb
       // 立式波轮：机身 + 顶盖（略浅、带透明窗）+ 后部操作面板
       const hb = h - 8
       g.add(rbox(w, hb, d, body, {}, style === 'mini' ? 7 : 5))
+      g.add(rearPanel(w - 13, hb - 13, 'washer', body, -d / 2, 6.5))
       g.add(rbox(w - 4, 2, d - 18, shade(body, 0.04), { y: hb, z: 6 }, 2))
       // 透明窗嵌在顶盖里，只高出 0.3（以前整块 0.6 厚摆在顶盖上面）：顶盖是能摆东西的面（素材声明的 surface = h - 5.7）
       const win = rbox(w - 20, 0.6, d - 34, C.glass, { y: hb + 1.7, z: 6 })
@@ -92,6 +95,7 @@ export function washerModel(style: WasherStyle, body: string, w: number, d: numb
       // 二槽式：横长机身，左洗右脱水，顶上两块盖子，后部操作面板上三个大旋钮
       const hb = h - 4
       g.add(rbox(w, hb, d, body, {}, 4))
+      g.add(rearPanel(w - 8, hb - 8, 'washer', body, -d / 2, 4))
       g.add(rbox(w * 0.56, 2, d - 8, shade(body, 0.05), { x: -w * 0.2, y: hb, z: 2 }, 1.5))
       g.add(rbox(w * 0.34, 2, d - 8, shade(body, 0.05), { x: w * 0.3, y: hb, z: 2 }, 1.5))
       g.add(rbox(w - 4, 8, 5, trim, { y: hb - 4, z: -d / 2 + 3 }, 1.5))
@@ -127,6 +131,7 @@ export function fridgeModel(style: FridgeStyle, body: string, w: number, d: numb
   // 机身底下的踢脚板 / 调平脚
   g.add(rbox(fw - 10, 2.4, fd - 10, shade(body, -0.5), { z: -2.5 }, 0.6))
   g.add(rbox(fw, H, fd, body, { y: 2, z: -1.5 }, R))
+  g.add(rearPanel(fw - R * 2, H - R * 2, 'fridge', body, -d / 2, 2 + R))
   switch (style) {
     case 'mini':
       // 单门：一扇门到底，侧边竖把手，门里上方是小冷冻格（看不到）
@@ -195,6 +200,7 @@ export function wineCoolerModel(body: string, w: number, d: number, h: number) {
   g.add(rbox(w, 4, bd, body, { y: h - 4, z: -2 }, 1.2))
   g.add(rbox(w, 9, bd, body, { z: -2 }, 1.2))
   g.add(rbox(w - 4, h - 12, 2, shade(body, -0.55), { y: 8, z: -d / 2 + 1 }, 0.6))
+  g.add(rearPanel(w - 6, h - 14, 'fridge', body, -d / 2, 9))
   const front = d / 2 - 3
   // 门框（四条边框，中间是玻璃，看得到里面的酒瓶）
   const fh = h - 10

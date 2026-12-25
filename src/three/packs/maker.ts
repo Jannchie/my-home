@@ -2198,7 +2198,8 @@ function drawerCab(W: number, D: number, rows: { h: number; n: number }[], plint
         bin.add(pbox(tw - 0.9, row.h * (0.25 + r() * 0.25), 0.6, c, { x, y: y + 0.7, z: zf + 0.4 }))
         // 半透明的抽屉面：0.08 的圆角看不出来、半透明也不描边，用直角盒（39 格的圆角盒光这一项就三千多面）
         bin.add(ghostDeep(pbox(cw - 0.45, row.h - 0.45, 0.2, tint, { x, y: y + 0.22, z: zf + 0.85 }), tint, 0.4))
-        bin.add(rbox(Math.min(cw * 0.4, 4), 0.5, 0.5, handle, { x, y: y + row.h * 0.55, z: zf + 1.15 }, 0.15))
+        // 拉手只有 0.5 粗，圆角看不出来：直角盒（几十格省六千多面）
+        bin.add(pbox(Math.min(cw * 0.4, 4), 0.5, 0.5, handle, { x, y: y + row.h * 0.55, z: zf + 1.15 }))
         g.add(movable(bin, { kind: 'drawer', dz: Math.round(D * 0.5) }))
       }
     })

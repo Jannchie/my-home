@@ -9,7 +9,8 @@
 import * as THREE from 'three'
 import { ball, cup, cyl, faceOn, puck, rbox, toon, torus } from '../toon'
 import { C, type AssetDef } from '../kit'
-import { G, P, fitGroup, lit, litOutlined, rod3, tube, type TubeOpts, type V3 } from '../geo'
+import { G, P, fitGroup, lit, litOutlined, rod3, tube, type TubeOpts, type V2, type V3 } from '../geo'
+import { qinghua } from '../porcelain'
 import { CL, CN, F, I, J, M, N, R, pal, type PalFlat } from '../packkit'
 
 /** 本包弯管的默认参数（段数、截面段数、球帽 / 外包 Group 的约定） */
@@ -1299,9 +1300,13 @@ function vaseTable(p: string[]) {
   const [vase, silk, pattern] = p
   const g = new THREE.Group()
   g.add(cyl(5.5, 6, 1.6, CN.rosewood, {}, 24))
-  g.add(latheGlow([[0, 0], ...soften([[5, 0], [6, 2], [8.5, 12], [9, 16], [6.5, 20], [3, 22], [2.4, 24], [3.2, 25]], 3), [0, 25]], vase, { y: 1.6 }, 32))
-  for (const y of [8, 13]) g.add(ring(y === 8 ? 7.6 : 8.9, 0.35, pattern, 1.6 + y))
-  g.add(ring(6.9, 0.35, pattern, 1.6 + 19.6))
+  const prof = soften([[5, 0], [6, 2], [8.5, 12], [9, 16], [6.5, 20], [3, 22], [2.4, 24], [3.2, 25]], 3)
+  g.add(latheGlow([[0, 0], ...prof, [0, 25]], vase, { y: 1.6 }, 32))
+  g.add(qinghua(prof as V2[], [0.4, 22.4], vase, pattern, [
+    { kind: 'petals', y0: 0.8, y1: 4.6, n: 12 },
+    { kind: 'lotus', y0: 5.2, y1: 15.8, n: 6 },
+    { kind: 'ruyi', y0: 16.4, y1: 21, n: 8 },
+  ], 32).translateY(1.6))
   g.add(cyl(0.6, 0.6, 9, BRASS, { y: 26.6 }, 8))
   g.add(shadeOpen(9, 12, 14, silk, { y: 30 }))
   g.add(ring(12, 0.4, pattern, 30))

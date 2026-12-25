@@ -5,8 +5,10 @@
 
 import * as THREE from 'three'
 import { ball, box, cached, cup, cyl, face, markMirror, nub, rbox, shade, toon, torus, tray } from '../toon'
-import { C, ellipsePoly, type AssetDef } from '../kit'
+import { C, ellipsePoly, paintPanel, type AssetDef } from '../kit'
+import { dotAt, inCm, leaf, mixHex, peony, type Bloom } from '../brush'
 import { G, P, PI, UP, bakeMeshes, cylX, cylZ, fitGroup, fitWall, ghost, lathe, lit, mesh, noOutline, rod3, soft, taperRod3, tube, type V2, type V3 } from '../geo'
+import { rimGlass } from '../clearEdge'
 import { CL, CN, F, I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
 const BRASS = '#c9a25a'
@@ -15,6 +17,8 @@ const SB_GLASS = '#b9dccb'
 const SNOW = '#ffffff'
 const PAPER = '#fbf7f1'
 const THREAD = '#efe6d2'
+/** 挂在半空的吊线：比线色深，浅墙前也看得出东西是吊着的 */
+const HANG_THREAD = '#a08a68'
 const SKIN = '#fde3cf'
 const HAIR = '#3a2a2a'
 const CORK = '#c9a06a'
@@ -276,7 +280,7 @@ function snowGlobe(p: string[]) {
   ])
     g.add(noOutline(ball(0.22, SNOW, { x, y, z }, undefined, [4, 2])))
   // 玻璃球：下沿坐进底座的收口里
-  g.add(ghost(ball(4.8, GLASS, { y: 8.1 }), GLASS, 0.26))
+  g.add(rimGlass(ball(4.8, GLASS, { y: 8.1 }), GLASS, 0.26))
   return g
 }
 
@@ -403,7 +407,7 @@ function shipBottle(p: string[]) {
   g.add(P(sailShip(10.4, 0.62, hull, PAPER, shade(hull, -0.18), false), -6.2, cy - 2.75, 0))
   // 玻璃瓶和软木塞
   // 玻璃带一点绿，瓶口一圈厚一些的唇口，透明的瓶身也能看出轮廓、软木塞不像飘着
-  g.add(P(ghost(lathe(SB_BOTTLE, SB_GLASS, 20), SB_GLASS, 0.36), x0, cy, 0, 0, 0, -PI / 2))
+  g.add(P(rimGlass(lathe(SB_BOTTLE, SB_GLASS, 20), SB_GLASS, 0.36), x0, cy, 0, 0, 0, -PI / 2))
   g.add(ghost(cylX(2.05, 0.9, SB_GLASS, x0 + 26.45, cy, 0, 20), SB_GLASS, 0.6))
   g.add(cylX(1.3, 2.4, CORK, x0 + 27.4, cy, 0, 12))
   return fitGroup(g)
@@ -427,6 +431,21 @@ const MT_PROFILE: V2[] = [
   [0, 1],
 ]
 const MT_HEIGHTS = [16, 13, 10.4, 8.2, 6.3]
+/** 套娃肚兜：一大两小的玫瑰、叶子、四周一圈点 */
+function apronArt(ground: string, flower: string, edge: string) {
+  return inCm(10, (g) => {
+    g.fillStyle = ground
+    g.fillRect(0, 0, 10, 10)
+    g.translate(5, 5)
+    const col: Bloom = { petal: mixHex(flower, '#ffffff', 0.3), deep: flower, line: shade(flower, -0.16), core: '#ffd24a' }
+    for (let k = 0; k < 24; k++) dotAt(g, Math.cos((k / 24) * PI * 2) * 4.35, Math.sin((k / 24) * PI * 2) * 4.35, 0.2, edge)
+    for (const a of [0.4, 1.1, 2, 2.75, 3.6, 4.4, 5, 5.8]) leaf(g, Math.cos(a) * 1.2, Math.sin(a) * 1.2, a, 2.7, '#4f8f4a', '#2f6233', 0.3)
+    peony(g, -1.7, 1.9, 1.35, col, 0.4)
+    peony(g, 1.9, 1.7, 1.2, col, 0.9)
+    peony(g, 0, -0.7, 2.3, col)
+  })
+}
+
 function nestingDoll(h: number, body: string, apron: string, flower: string) {
   const g = new THREE.Group()
   g.add(lathe(MT_PROFILE.map(([r, y]): V2 => [r * h, y * h]), body, h >= 13 ? 18 : 12))
@@ -449,13 +468,19 @@ function nestingDoll(h: number, body: string, apron: string, flower: string) {
   // 下巴底下的头巾结
   g.add(ball(0.035 * h, flower, { y: 0.655 * h, z: 0.19 * h }, undefined, [6, 4]))
   // 花肚兜：鼓出肚子表面的一块椭圆，上面一朵五瓣花
-  g.add(ball(0.2 * h, apron, { y: 0.3 * h, z: 0.115 * h }, [0.85, 1.1, 0.9]))
-  const az = 0.293 * h
-  g.add(dot(0.022 * h, 0.25, '#ffd24a', 0, 0.3 * h, az + 0.05))
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * PI * 2 + PI / 2
-    g.add(dot(0.026 * h, 0.25, flower, Math.cos(a) * 0.046 * h, 0.3 * h + Math.sin(a) * 0.046 * h, az))
-  }
+  const A: V3 = [0.19 * h, 0.24 * h, 0.18 * h]
+  g.add(ball(1, apron, { y: 0.3 * h, z: 0.115 * h }, A))
+  const art = paintPanel(40, 40, `dm-apron-${apron}-${flower}`, apronArt(apron, flower, shade(body, -0.04)), { y: 0.3 * h, z: 0.115 * h })
+  // 肚兜朝前的那一半椭球面，画从正前方投影上去
+  art.geometry = cached('dm-apron-cap', () => {
+    const cap = new THREE.SphereGeometry(1.015, 16, 8, 0, PI * 2, 0, PI * 0.42).rotateX(PI / 2)
+    const q = cap.getAttribute('position')
+    const uv = cap.getAttribute('uv')
+    for (let i = 0; i < q.count; i++) uv.setXY(i, 0.5 + q.getX(i) / 2.04, 0.5 + q.getY(i) / 2.04)
+    return cap
+  }) as THREE.BufferGeometry as THREE.PlaneGeometry
+  art.scale.set(...A)
+  g.add(art)
   return g
 }
 function matryoshka(p: string[]) {
@@ -559,7 +584,7 @@ function crystalBall(p: string[]) {
     m.castShadow = false
     g.add(m)
   }
-  g.add(ghost(ball(6, tint, { y: cy }), tint, 0.3))
+  g.add(rimGlass(ball(6, tint, { y: cy }), tint, 0.3))
   return g
 }
 
@@ -571,15 +596,15 @@ function dreamcatcher(p: string[]) {
   const r0 = 11
   const cy = 42
   g.add(torus(r0, 0.75, hoop, { y: cy }, PI * 2, [6, 32]))
-  g.add(noOutline(torus(1.3, 0.2, THREAD, { y: cy + r0 + 1.7 }, PI * 2, [4, 12])))
+  g.add(noOutline(torus(1.3, 0.2, HANG_THREAD, { y: cy + r0 + 1.7 }, PI * 2, [4, 12])))
   // 网：环上八个点，隔两个 / 隔三个各连一圈，叠成两层星花
   const pt = (i: number): V3 => {
     const a = PI / 8 + (i * PI) / 4
     return [Math.cos(a) * r0, cy + Math.sin(a) * r0, 0]
   }
   for (let i = 0; i < 8; i++) {
-    g.add(noOutline(rod3(pt(i), pt(i + 3), 0.11, THREAD, 5)))
-    g.add(noOutline(rod3(pt(i), pt(i + 2), 0.11, THREAD, 5)))
+    g.add(noOutline(rod3(pt(i), pt(i + 3), 0.13, HANG_THREAD, 5)))
+    g.add(noOutline(rod3(pt(i), pt(i + 2), 0.13, HANG_THREAD, 5)))
   }
   // 网上串着的两颗珠子（落在线的中点上）
   for (const [i, r] of [
@@ -593,7 +618,7 @@ function dreamcatcher(p: string[]) {
   const strand = (x: number, cord: number, len: number, tilt: number) => {
     const y0 = cy - Math.sqrt(r0 * r0 - x * x)
     const y1 = y0 - cord
-    g.add(noOutline(rod3([x, y0 + 0.3, 0], [x, y1 - 0.6, 0], 0.13, THREAD, 5)))
+    g.add(noOutline(rod3([x, y0 + 0.3, 0], [x, y1 - 0.6, 0], 0.13, HANG_THREAD, 5)))
     g.add(ball(0.9, bead, { x, y: y0 - cord * 0.45 }))
     g.add(ball(0.65, shade(bead, 0.14), { x, y: y0 - cord * 0.45 - 1.5 }))
     g.add(ball(0.75, hoop, { x, y: y1 + 0.4 }))
@@ -601,7 +626,7 @@ function dreamcatcher(p: string[]) {
     // 羽毛是很扁的一片：一圈 8 段
     f.add(ball(len / 2, feather, { y: -len / 2 }, [0.34, 1, 0.07], [8, 8]))
     f.add(ball(len * 0.3, shade(feather, -0.2), { y: -len * 0.7 }, [0.4, 1, 0.16], [8, 6]))
-    f.add(noOutline(rod3([0, 0, len * 0.02], [0, -len * 0.96, len * 0.035], 0.12, THREAD, 5)))
+    f.add(noOutline(rod3([0, 0, len * 0.02], [0, -len * 0.96, len * 0.035], 0.12, HANG_THREAD, 5)))
     g.add(P(f, x, y1, 0, 0, 0, tilt))
   }
   strand(-6.6, 9, 10, -0.08)
@@ -677,12 +702,12 @@ function senbazuru(p: string[]) {
   g.add(cylX(0.55, 30, bar, 0, SZ.bar, 0, 10))
   for (const s of [-1, 1]) {
     g.add(ball(0.85, bar, { x: s * 15, y: SZ.bar }))
-    g.add(noOutline(rod3([s * 11, SZ.bar, 0], [0, SZ.bar + 5, 0], 0.12, THREAD, 5)))
+    g.add(noOutline(rod3([s * 11, SZ.bar, 0], [0, SZ.bar + 5, 0], 0.12, HANG_THREAD, 5)))
   }
-  g.add(noOutline(torus(0.9, 0.18, THREAD, { y: SZ.bar + 5.7 }, PI * 2, [4, 12])))
+  g.add(noOutline(torus(0.9, 0.18, HANG_THREAD, { y: SZ.bar + 5.7 }, PI * 2, [4, 12])))
   SZ_ENDS.forEach((end, i) => {
     const x = -12.5 + i * 5
-    g.add(noOutline(rod3([x, SZ.bar, 0], [x, end, 0], 0.07, THREAD, 5)))
+    g.add(noOutline(rod3([x, SZ.bar, 0], [x, end, 0], 0.12, HANG_THREAD, 5)))
     g.add(ball(0.55, cols[i % cols.length], { x, y: end }))
     const n = Math.floor((SZ.bar - 6 - end - 3) / 7.2) + 1
     for (let k = 0; k < n; k++) {
@@ -1197,7 +1222,7 @@ function sandArt(p: string[]) {
   const cols = [sa, PAPER, sb, sc, PAPER, sa]
   const level = (i: number) => (a: number) => SA_LEVELS[i][0] + SA_LEVELS[i][1] * Math.cos(a - SA_LEVELS[i][2])
   for (let i = 0; i < cols.length; i++) g.add(P(sandLayer(level(i), level(i + 1), cols[i]), bx, 0, 0))
-  g.add(P(ghost(lathe(SA_BOTTLE, GLASS, 24), GLASS, 0.22), bx, 0, 0))
+  g.add(P(rimGlass(lathe(SA_BOTTLE, GLASS, 24), GLASS, 0.22), bx, 0, 0))
   // 瓶口一圈厚一些的唇口（和瓶中船一样）：瓶颈几乎是透明的，没有它软木塞像飘在瓶子上方；扎口的细绳系在唇口底下
   g.add(ghost(cyl(2, 2, 0.9, GLASS, { x: bx, y: 12.9 }, 16), GLASS, 0.6))
   g.add(cyl(1.25, 1.4, 1.8, CORK, { x: bx, y: 12.9 }, 12))

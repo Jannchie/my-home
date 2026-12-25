@@ -173,9 +173,9 @@ export function checklist(plan: Plan, hh?: Household): CheckItem[] {
         if (hasKitchen) {
           // 冰箱是家具：全屋有一台就行（中式厨房小，冰箱常放在餐厅）
           item(r, '冰箱', countIf(all, (d) => d.type === 'fridge'), 1, { how: 'appliance', kind: 'fridge' })
-          item(r, '微波炉', count(all, TAGS.microwave), 1, { how: 'fixture', sel: /^prop-microwave/, fixture: 'kitchen' })
-          item(r, '电饭煲', count(all, TAGS.rice), 1, { how: 'fixture', sel: /^prop-rice-cooker$/, fixture: 'kitchen' })
-          item(r, '电水壶', count(all, TAGS.kettle), 1, { how: 'fixture', sel: /^prop-kettle$/, fixture: 'kitchen' })
+          item(r, '微波炉', count(all, TAGS.microwave), 1, { how: 'fixture', sel: 'microwave', fixture: 'kitchen' })
+          item(r, '电饭煲', count(all, TAGS.rice), 1, { how: 'fixture', sel: 'rice-cooker', fixture: 'kitchen' })
+          item(r, '电水壶', count(all, TAGS.kettle), 1, { how: 'fixture', sel: 'electric-kettle', fixture: 'kitchen' })
         }
       }
       if (r.kind === 'entrance' && region !== 'west') {
@@ -185,7 +185,7 @@ export function checklist(plan: Plan, hh?: Household): CheckItem[] {
           .filter((x) => x.kind === 'builtin' && (x.builtinType ?? 'shoe') === 'shoe' && spotInRoom(x, r.points))
           .flatMap((x) => cabinetsOn(plan.furniture, x))
           .filter((c) => !fe.includes(c))
-        item(r, '鞋柜 / 鞋架', count([...fe, ...onSpots], TAGS.shoeCab), 1, spotFix(r, 'shoe', { how: 'wall', sel: /^shoe-cabinet$/ }))
+        item(r, '鞋柜 / 鞋架', count([...fe, ...onSpots], TAGS.shoeCab), 1, spotFix(r, 'shoe', { how: 'wall', sel: 'shoe-storage' }))
         item(r, '伞架', count(fe, TAGS.umbrella), 1, { how: 'wall', sel: /^umbrella-stand$/ })
         item(r, '鞋子', count(f, TAGS.shoes, (d) => !!d.prop), 1, { how: 'scatter', sel: 'shoe' })
       }
@@ -204,11 +204,11 @@ export function checklist(plan: Plan, hh?: Household): CheckItem[] {
         item(r, '毛巾', count(f, TAGS.towel), 1, { how: 'scatter', sel: 'towel' })
         item(r, '吹风机', count(f, TAGS.dryer), 1, { how: 'scatter', sel: 'hair-dryer' })
         // 体重秤全屋有一台就行（放卧室、更衣间也算）
-        item(r, '体重秤', count(all, TAGS.scale), 1, { how: 'wall', sel: /^(wet-body-scale|scale-glass|scale-round)$/ })
+        item(r, '体重秤', count(all, TAGS.scale), 1, { how: 'wall', sel: 'body-scale' })
       }
       if (r.kind === 'bath') {
-        item(r, '洗发水', count(f, TAGS.shampoo), 1, { how: 'scatter', sel: /^wet-shampoo$/ })
-        item(r, '沐浴露', count(f, TAGS.bodySoap), 1, { how: 'scatter', sel: /^wet-body-soap$/ })
+        item(r, '洗发水', count(f, TAGS.shampoo), 1, { how: 'scatter', sel: 'shampoo' })
+        item(r, '沐浴露', count(f, TAGS.bodySoap), 1, { how: 'scatter', sel: 'body-soap' })
         if (region === 'jp') {
           item(r, '浴凳', count(f, TAGS.bathStool), 1, { how: 'wall', sel: 'bath-stool' })
           item(r, '洗面桶', count(f, TAGS.bucket), 1, { how: 'wall', sel: 'bath-pail' })
@@ -225,7 +225,7 @@ export function checklist(plan: Plan, hh?: Household): CheckItem[] {
       }
       if (r.kind === 'balcony') {
         // 晾衣：日式每个阳台；中式只看生活阳台（没有就看景观阳台）；欧美 Patio 不晒衣服（有烘干机）
-        if (region === 'jp' || (region === 'cn' && (serviceBalcony ?? firstBalcony) === r)) item(r, '晾衣架', region === 'cn' ? count(plan.rooms.filter((o) => o.kind === 'balcony').flatMap((o) => inRoom(plan, o)), TAGS.laundryStand) : count(f, TAGS.laundryStand), 1, { how: 'wall', sel: /^laundry-stand$/ })
+        if (region === 'jp' || (region === 'cn' && (serviceBalcony ?? firstBalcony) === r)) item(r, '晾衣架', region === 'cn' ? count(plan.rooms.filter((o) => o.kind === 'balcony').flatMap((o) => inRoom(plan, o)), TAGS.laundryStand) : count(f, TAGS.laundryStand), 1, { how: 'wall', sel: 'laundry-stand' })
         const ac = count(all, TAGS.aircon)
         // 外机数只在第一个阳台上列一次（中式两个阳台不重复报）
         if (ac && region !== 'west' && r === firstBalcony) item(r, `空调外机（对应 ${ac} 台室内机）`, plan.fixtures.filter((x) => x.kind === 'outdoor').length, ac, { how: 'outdoor' })
@@ -250,9 +250,9 @@ export function checklist(plan: Plan, hh?: Household): CheckItem[] {
       if (count(all, TAGS.dining)) item(null, `餐椅（${hh.members.length} 人）`, chairs, hh.members.length, { how: 'chairs' })
       const deskUsers = hh.members.filter((m) => JOBS[m.job].wfh || m.job === 'student' || m.job === 'schoolkid').length
       if (deskUsers) item(null, '书桌（在家工作 / 学习的人）', count(all, TAGS.desk, (d) => !d.prop && !!d.surface), deskUsers, { how: 'desk' })
-      if (hh.members.some((m) => m.age < 3)) item(null, '婴儿床', count(all, TAGS.crib), 1, { how: 'wall', sel: /^kid-crib/ })
+      if (hh.members.some((m) => m.age < 3)) item(null, '婴儿床', count(all, TAGS.crib), 1, { how: 'wall', sel: 'crib' })
       if (hh.members.some((m) => m.interests.includes('cats'))) {
-        item(null, '猫爬架', count(all, TAGS.catTower), 1, { how: 'wall', sel: /^cat-tower$/ })
+        item(null, '猫爬架', count(all, TAGS.catTower), 1, { how: 'wall', sel: 'cat-tower' })
         item(null, '猫砂盆', count(all, TAGS.litter), 1, { how: 'wall', sel: 'litter-box' })
       }
     }

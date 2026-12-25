@@ -1,20 +1,21 @@
 // 收藏类素材包：花瓶 / 瓷器、矿石 / 化石、硬币、邮票，以及放收藏品的展示家具。
 // 约定见 kit.ts 开头。全部 id 以 col- 开头，避免和其他素材包撞名。
-// 瓶身一律用 LatheGeometry 车削（口沿空心）；纹样用细环带 + 浮出的小贴片近似；
+// 瓶身一律用 LatheGeometry 车削（口沿空心）；青花一类的满绘纹样用 porcelain.ts 画成绕一圈的贴图；
 // 画面（邮票、标签、硬币册页面、盘心纹样）都用 paintPanel 画在贴图上，圆形 / 异形画面用 alphaTest 抠形。
 
 import * as THREE from 'three'
 import { ParametricGeometry } from 'three/addons/geometries/ParametricGeometry.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, cached, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
-import { C, legs, paintPanel, rectPoly, rng, rod, type AssetDef, type Poly } from '../kit'
+import { C, legs, paintPanel, paintPlate, rectPoly, rng, rod, type AssetDef, type Poly } from '../kit'
+import { bough, dotAt, inCm, kiku, leaf, peony, pinePad, plum, through, type Bloom, type Ctx, type Draw } from '../brush'
 import { swingDoor } from '../cabinetKit'
 import { edgeWire, rimWire } from '../clearEdge'
-import { G, P, PI, UP, bakeMeshes, fitBuild, fitGroup, ghost, lit, mesh, noOutline, type V3 } from '../geo'
+import { G, P, PI, UP, bakeMeshes, fitBuild, fitGroup, ghost, lit, mesh, noOutline, type V2, type V3 } from '../geo'
 import { I, J, M, N, PROP, R, define, type PalFlat } from '../packkit'
+import { qinghua } from '../porcelain'
 
 type RY = [number, number]
-type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void
 
 const GOLD = '#e3b549'
 const SILVER = '#cfd3d8'
@@ -97,6 +98,8 @@ interface Vessel {
   r: (y: number) => number
   /** 口沿顶 */
   top: number
+  /** 外轮廓 [半径, 高]，从底到口 */
+  outer: V2[]
 }
 
 /**
@@ -142,7 +145,7 @@ function vessel(ctrl: RY[], t: number, color: string, seg = 40, opts: { n?: numb
     }
     pts.push(vec2(Math.max(0.12, pts[pts.length - 1].x * 0.6), floor), vec2(0, floor))
   }
-  return { m: mesh(new THREE.LatheGeometry(pts, seg), color), r: (y) => radiusAt(out, y), top: O.y + t / 2 }
+  return { m: mesh(new THREE.LatheGeometry(pts, seg), color), r: (y) => radiusAt(out, y), top: O.y + t / 2, outer: out.map((q): V2 => [q.x, q.y]) }
 }
 
 /** 实心车削体（盖子、钮）：ctrl 从底到顶，第一点 y = 0 */
@@ -158,22 +161,23 @@ function latheRaw(pts: RY[], color: string, seg = 40) {
 
 /** 瓶身上的环带纹 */
 function band(v: Vessel, y: number, color: string, tube = 0.2) {
-  return noOutline(torus(v.r(y) + tube * 0.15, tube, color, { y, rx: PI / 2 }))
+  return noOutline(torus(v.r(y) + tube * 0.15, tube, color, { y, rx: PI / 2 }, PI * 2, [5, 32]))
 }
 
 /**
  * 纹样贴片用的扁球：两极朝 z（压扁的方向），轮廓 12 边、厚度方向只留 4 段。
- * 压到 0.16 厚以后厚度方向的细分看不出来；一只青花罐有四五十片，用 ball 的 12 × 8 段光贴片就八千多个三角面
+ * 只要朝外的半个（里半个埋在瓶身里）。压到 0.16 厚以后厚度方向的细分看不出来；一只青花罐有四五十片，用 ball 的 12 × 8 段光贴片就八千多个三角面
  */
-const patchGeo = () => cached('col-patch', () => new THREE.SphereGeometry(1, 12, 4).rotateX(PI / 2))
+const patchGeo = () => cached('col-patch', () => new THREE.SphereGeometry(1, 12, 2, 0, PI * 2, 0, PI / 2).rotateX(PI / 2))
 
 /** 瓶身上浮出的小纹样贴片：高度 y、方位角 a，宽 sw 高 sh */
 function patch(v: Vessel, y: number, a: number, sw: number, sh: number, color: string) {
   const r = v.r(y)
   const s = v.r(y + 0.4) - v.r(y - 0.4)
   const m = noOutline(mesh(patchGeo(), color))
-  m.position.z = r
-  m.scale.set(sw, sh, 0.16)
+  // 半球的平面埋进瓶身：宽的纹样两侧跟着瓶身弯不过去，浮在面上会露缝
+  m.position.z = r - 0.15
+  m.scale.set(sw, sh, 0.31)
   m.rotation.x = Math.atan2(s, 0.8)
   return P(G(m), 0, y, 0, 0, a)
 }
@@ -205,13 +209,19 @@ function meiping(p: string[]) {
     ],
     0.45,
     body,
+    40,
+    { n: 24 },
   )
-  const g = G(v.m, band(v, 1.6, deco), band(v, 4.2, deco, 0.14), band(v, 25.6, deco))
-  for (let i = 0; i < 6; i++) {
-    g.add(patch(v, 16, (i * PI) / 3 + 0.3, 1.7, 1.2, deco))
-    g.add(patch(v, 10.5, (i * PI) / 3 + 0.3 + PI / 6, 0.8, 0.6, deco))
-  }
-  return g
+  return G(
+    v.m,
+    qinghua(v.outer, [0.6, 30], body, deco, [
+      { kind: 'petals', y0: 1.2, y1: 6.4, n: 12 },
+      { kind: 'curl', y0: 6.9, y1: 8.8, n: 10 },
+      { kind: 'lotus', y0: 9.3, y1: 20.6, n: 6 },
+      { kind: 'ruyi', y0: 21.1, y1: 26.6, n: 8 },
+      { kind: 'petals-down', y0: 27, y1: 29, n: 14 },
+    ], 40, [29.4]),
+  )
 }
 
 /** 葫芦瓶：上下两个球腹，腰间系绳 */
@@ -233,8 +243,16 @@ function hulu(p: string[]) {
     ],
     0.4,
     body,
+    40,
+    { n: 24 },
   )
-  const g = G(v.m, band(v, 1.2, deco), band(v, 26.2, deco, 0.15))
+  const g = G(v.m, qinghua(v.outer, [0.5, 26.6], body, deco, [
+    { kind: 'petals', y0: 0.9, y1: 3.2, n: 16 },
+    { kind: 'lotus', y0: 3.7, y1: 11.2, n: 6 },
+    { kind: 'ruyi', y0: 11.6, y1: 14, n: 10 },
+    { kind: 'lotus', y0: 17.2, y1: 22.8, n: 6 },
+    { kind: 'petals-down', y0: 23.2, y1: 25.8, n: 8 },
+  ], 40))
   g.add(noOutline(torus(v.r(15.6) + 0.2, 0.28, cord, { y: 15.6, rx: PI / 2 })))
   // 绳结 + 垂下的穗
   g.add(ball(0.55, cord, { x: 0, y: 15.5, z: v.r(15.6) + 0.5 }))
@@ -243,7 +261,6 @@ function hulu(p: string[]) {
   const ez = v.r(ey) + 0.45
   const L = Math.hypot(ez - kz, 15.4 - ey)
   g.add(P(G(cyl(0.35, 0.15, L, cord, { y: -L })), 0, 15.4, kz, -Math.atan2(ez - kz, 15.4 - ey)))
-  for (let i = 0; i < 5; i++) g.add(patch(v, 7.5, (i * 2 * PI) / 5, 1.4, 1.1, deco))
   return g
 }
 
@@ -265,10 +282,19 @@ function yuhuchun(p: string[]) {
     ],
     0.4,
     body,
+    40,
+    { n: 24 },
   )
-  const g = G(v.m, band(v, 1.8, deco), band(v, 12.6, deco, 0.16), band(v, 21.6, deco, 0.14), band(v, 28, deco, 0.14))
-  for (let i = 0; i < 8; i++) g.add(patch(v, 18.5, (i * PI) / 4, 0.35, 1.5, deco))
-  return g
+  return G(
+    v.m,
+    qinghua(v.outer, [0.6, 28.8], body, deco, [
+      { kind: 'petals', y0: 1, y1: 3.8, n: 14 },
+      { kind: 'lotus', y0: 4.3, y1: 12.8, n: 6 },
+      { kind: 'curl', y0: 13.2, y1: 14.8, n: 8 },
+      { kind: 'ruyi', y0: 15.2, y1: 17.8, n: 8 },
+      { kind: 'plantain', y0: 18.4, y1: 27.6, n: 8 },
+    ], 40),
+  )
 }
 
 /** 天球瓶：球腹、直长颈 */
@@ -288,15 +314,19 @@ function tianqiu(p: string[]) {
     ],
     0.45,
     body,
+    40,
+    { n: 24 },
   )
-  const g = G(v.m, band(v, 1, deco), band(v, 22.8, deco), band(v, 33.6, deco, 0.15))
-  for (let i = 0; i < 7; i++) {
-    const a = (i * 2 * PI) / 7
-    g.add(patch(v, 11.5, a, 2.2, 1.6, deco))
-    g.add(patch(v, 15.4, a + 0.45, 1, 0.7, deco))
-    g.add(patch(v, 7.4, a + 0.45, 1, 0.7, deco))
-  }
-  return g
+  return G(
+    v.m,
+    qinghua(v.outer, [0.6, 34], body, deco, [
+      { kind: 'petals', y0: 1, y1: 4, n: 18 },
+      { kind: 'lotus', y0: 4.5, y1: 17, n: 6 },
+      { kind: 'ruyi', y0: 17.4, y1: 21.4, n: 10 },
+      { kind: 'plantain', y0: 23.2, y1: 31.6, n: 8 },
+      { kind: 'fret', y0: 32.2, y1: 33.6, n: 12 },
+    ], 40),
+  )
 }
 
 /** 长颈瓶（鹤首）：扁球腹 + 细长颈 */
@@ -370,30 +400,25 @@ function bwJar(p: string[]) {
     { n: 24, lidded: true },
   )
   const jar = G(v.m)
-  for (const y of [1.5, 4.8, 16.6, 19.8]) jar.add(band(v, y, blue, 0.2))
-  for (let i = 0; i < 8; i++) {
-    const a = (i * PI) / 4
-    jar.add(patch(v, 10.8, a, 1.8, 1.8, blue))
-    jar.add(patch(v, 10.8, a + PI / 8, 0.5, 1.1, blue))
-    jar.add(patch(v, 7.6, a + PI / 8, 0.9, 0.6, blue))
-    jar.add(patch(v, 13.8, a + PI / 8, 0.9, 0.6, blue))
-    jar.add(patch(v, 18.2, a, 0.6, 0.8, blue))
-    jar.add(patch(v, 2.9, a + PI / 8, 0.35, 1, blue))
-  }
-  // 盖：宽沿 + 穹顶 + 宝珠钮
-  const lid = solid(
-    [
-      [6.9, 0],
-      [7, 0.7],
-      [6.2, 2.4],
-      [3.4, 3.8],
-      [1.2, 4.3],
-    ],
-    body,
-    32,
-    14,
+  jar.add(
+    qinghua(v.outer, [0.5, 21.4], body, blue, [
+      { kind: 'petals', y0: 0.9, y1: 4.6, n: 16 },
+      { kind: 'lotus', y0: 5.1, y1: 14.6, n: 6 },
+      { kind: 'ruyi', y0: 15, y1: 18.8, n: 10 },
+      { kind: 'fret', y0: 19.4, y1: 21, n: 18 },
+    ], 32),
   )
-  jar.add(P(lid, 0, v.top + 0.05, 0))
+  // 盖：宽沿 + 穹顶 + 宝珠钮
+  const lidRim: RY[] = [
+    [6.9, 0],
+    [7, 0.7],
+    [6.2, 2.4],
+    [3.4, 3.8],
+    [1.2, 4.3],
+  ]
+  const lid = solid(lidRim, body, 32, 14)
+  const lidTop = spline(lidRim, 14).map((q): V2 => [q.x, q.y])
+  jar.add(P(G(lid, qinghua(lidTop, [0.9, 4.2], body, blue, [{ kind: 'petals-down', y0: 1.1, y1: 3.8, n: 14 }], 32)), 0, v.top + 0.05, 0))
   jar.add(noOutline(torus(6.95, 0.18, blue, { y: v.top + 0.45, rx: PI / 2 })))
   jar.add(ball(1.5, body, { y: v.top + 5.3 }))
   jar.add(cyl(0.2, 0.7, 1.4, body, { y: v.top + 6.4 }))
@@ -401,7 +426,7 @@ function bwJar(p: string[]) {
   return g
 }
 
-/** 青花缠枝赏瓶：环带 + 腹部缠枝花 + 颈部蕉叶纹 */
+/** 青花缠枝赏瓶：口沿海水、颈部蕉叶、肩部如意云肩和卷草、腹部缠枝莲、近底变形莲瓣 */
 function bwVase(p: string[]) {
   const [body, blue] = p
   const v = vessel(
@@ -420,18 +445,19 @@ function bwVase(p: string[]) {
     0.45,
     body,
     32,
+    { n: 24 },
   )
-  const g = G(v.m)
-  for (const y of [1.4, 4, 17.6, 22, 33.6]) g.add(band(v, y, blue, 0.18))
-  for (let i = 0; i < 7; i++) {
-    const a = (i * 2 * PI) / 7
-    g.add(patch(v, 11, a, 2, 1.8, blue))
-    g.add(patch(v, 13.4, a + PI / 7, 0.9, 0.6, blue))
-    g.add(patch(v, 8.4, a + PI / 7, 0.9, 0.6, blue))
-    g.add(patch(v, 2.6, a, 0.4, 0.9, blue))
-  }
-  for (let i = 0; i < 10; i++) g.add(patch(v, 26.6, (i * PI) / 5, 0.55, 2.4, blue))
-  return g
+  return G(
+    v.m,
+    qinghua(v.outer, [0.6, 34], body, blue, [
+      { kind: 'petals', y0: 1, y1: 4, n: 14 },
+      { kind: 'lotus', y0: 4.5, y1: 14.6, n: 6 },
+      { kind: 'curl', y0: 15, y1: 16.8, n: 10 },
+      { kind: 'ruyi', y0: 17.2, y1: 20.6, n: 8 },
+      { kind: 'plantain', y0: 21.6, y1: 31, n: 8 },
+      { kind: 'wave', y0: 31.6, y1: 33.6, n: 14 },
+    ], 32),
+  )
 }
 
 const BW_PALS: PalFlat[] = [
@@ -442,63 +468,70 @@ const BW_PALS: PalFlat[] = [
   ['nordic', '#f7f5f0', '#5f86b0', N.oak],
 ]
 
-/** 伊万里赏盘的盘心：染付蓝 + 赤 + 金，六开光 */
+/** 伊万里赏盘：盘心一枝牡丹，盘沿六开光，蓝地金卷草和白地折枝花相间，轮廓描金 */
 function drawImari(ground: string, blue: string, red: string, gold: string): Draw {
-  return (g, W, H) => {
-    const cx = W / 2
-    const cy = H / 2
-    const r = Math.min(W, H) / 2
-    g.save()
-    g.beginPath()
-    g.arc(cx, cy, r, 0, PI * 2)
-    g.clip()
+  const redB: Bloom = { petal: red, deep: shade(red, -0.12), line: gold, core: gold }
+  const paleB: Bloom = { petal: ground, deep: red, line: blue, core: gold }
+  const leafC: [string, string] = [blue, gold]
+  return inCm(30, (g) => {
     g.fillStyle = ground
-    g.fillRect(0, 0, W, H)
+    g.fillRect(0, 0, 30, 30)
+    g.translate(15, 15)
     for (let k = 0; k < 6; k++) {
-      const a0 = (k / 6) * PI * 2 + 0.06
-      const a1 = ((k + 1) / 6) * PI * 2 - 0.06
-      g.fillStyle = k % 2 ? red : blue
+      g.save()
+      g.rotate((k / 6) * PI * 2)
+      const a = PI / 6 - 0.035
+      // 开光：扇形，内边收成如意头
       g.beginPath()
-      g.arc(cx, cy, r * 0.96, a0, a1)
-      g.arc(cx, cy, r * 0.6, a1, a0, true)
+      g.arc(0, 0, 14.5, -PI / 2 - a, -PI / 2 + a)
+      g.lineTo(Math.sin(a) * 9.4, -Math.cos(a) * 9.4)
+      g.quadraticCurveTo(2.6, -9.6, 1.5, -8.9)
+      g.quadraticCurveTo(0.9, -8.3, 0, -8.1)
+      g.quadraticCurveTo(-0.9, -8.3, -1.5, -8.9)
+      g.quadraticCurveTo(-2.6, -9.6, -Math.sin(a) * 9.4, -Math.cos(a) * 9.4)
       g.closePath()
+      g.fillStyle = k % 2 ? ground : blue
       g.fill()
-      const am = (a0 + a1) / 2
-      g.fillStyle = k % 2 ? gold : ground
-      for (let j = -1; j <= 1; j++) {
-        const rr = r * 0.78
-        const aa = am + j * 0.28
-        g.beginPath()
-        g.arc(cx + Math.cos(aa) * rr, cy + Math.sin(aa) * rr, r * (j ? 0.05 : 0.08), 0, PI * 2)
-        g.fill()
+      g.strokeStyle = k % 2 ? blue : gold
+      g.lineWidth = 0.28
+      g.stroke()
+      if (k % 2) {
+        for (const [x, y, t] of [[0, -11.4, 0.5], [0, -11.4, -0.5], [0, -11.4, PI - 0.4], [0, -11.4, PI + 0.4]] as const) leaf(g, x, y, t, 4.4, blue, ground, 0.24)
+        peony(g, 0, -11.5, 1.9, redB)
+        for (const s of [-1, 1]) plum(g, s * 4.7, -12.4, 0.85, paleB)
+      } else {
+        // 蓝地上的金卷草
+        g.strokeStyle = gold
+        g.lineWidth = 0.17
+        for (const s of [-1, 1]) {
+          through(g, [[0, -9.4], [s * 1.6, -10.4], [s * 3.4, -10.2], [s * 5, -11.8], [s * 5.4, -13.2]])
+          g.stroke()
+          for (const [x, y, r, a0] of [[1.9, -11.7, 0.75, 1.4], [3.9, -12.3, 0.8, 1.2], [3.1, -13.5, 0.5, 0.4]] as const) {
+            g.beginPath()
+            g.arc(s * x, y, r, s > 0 ? a0 : PI - a0, s > 0 ? a0 + 4.6 : PI - a0 - 4.6, s < 0)
+            g.stroke()
+          }
+          leaf(g, s * 3, -10.4, s > 0 ? 0.9 : PI - 0.9, 1.1, gold, blue)
+        }
+        kiku(g, 0, -11.8, 1.45, { petal: ground, deep: red, line: gold, core: gold }, 12)
       }
+      g.restore()
     }
-    g.strokeStyle = gold
-    g.lineWidth = r * 0.025
-    g.beginPath()
-    g.arc(cx, cy, r * 0.54, 0, PI * 2)
-    g.stroke()
-    g.fillStyle = blue
-    g.beginPath()
-    g.arc(cx, cy, r * 0.42, 0, PI * 2)
-    g.fill()
-    g.fillStyle = ground
-    g.beginPath()
-    g.arc(cx, cy, r * 0.37, 0, PI * 2)
-    g.fill()
-    g.fillStyle = red
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * PI * 2 - PI / 2
+    // 盘心
+    for (const [r, w, c] of [[7.5, 0.3, blue], [7, 0.12, gold]] as const) {
       g.beginPath()
-      g.arc(cx + Math.cos(a) * r * 0.16, cy + Math.sin(a) * r * 0.16, r * 0.12, 0, PI * 2)
-      g.fill()
+      g.arc(0, 0, r, 0, PI * 2)
+      g.strokeStyle = c
+      g.lineWidth = w
+      g.stroke()
     }
-    g.fillStyle = gold
-    g.beginPath()
-    g.arc(cx, cy, r * 0.08, 0, PI * 2)
-    g.fill()
-    g.restore()
-  }
+    bough(g, [[-3.6, 6], [-2.2, 3], [0.4, 1], [2.8, -2.4], [3.6, -5.4]], 0.6, 0.2, blue)
+    for (const [x, y, a, l] of [[-2.2, 3, 2.9, 3.2], [-2.4, 3.4, 0.7, 3.4], [0.4, 1, 0.5, 4.2], [0.6, 1.2, 1.2, 3.6], [2.6, -2, 0.1, 2.8], [3, -3.4, -2.7, 3], [-1.5, 1.6, -2.7, 4]] as const) leaf(g, x, y, a, l, leafC[0], leafC[1])
+    peony(g, -1.2, -1.4, 3.1, redB)
+    peony(g, 3.4, 2.7, 1.9, paleB, 0.3)
+    plum(g, 3.5, -5, 1, redB)
+    plum(g, -4.6, 3.6, 0.9, paleB)
+  })
 }
 
 /** 伊万里风赏盘：立在木盘架上，半径 Rp */
@@ -525,8 +558,9 @@ function imariPlate(Rp: number) {
     ]
     plate.add(latheRaw(pts.map(([r, y]) => [r * s, y * s] as RY), ground, 48))
     plate.add(noOutline(torus(14.85 * s, 0.22 * s, GOLD, { y: 3.4 * s, rx: PI / 2 })))
-    const D = 20.8 * s
-    plate.add(cutout(paintTop(D, D, `col-imari-${ground}-${blue}-${red}`, drawImari(ground, blue, red, GOLD), 0, 1.9 * s + 0.3, 0)))
+    // 画面铺满整个盘面，一直到描金的口沿
+    const face: V2[] = [[14.7, 3.62], [13.6, 3.06], [10.5, 1.96], [0.01, 1.86]]
+    plate.add(paintPlate(face.map(([r, y]): V2 => [r * s, y * s]), `col-imari-${ground}-${blue}-${red}`, drawImari(ground, blue, red, GOLD), 48))
     const a = PI / 2 - 0.26
     const yBot = 1 * s * Math.cos(a) - Rp * Math.sin(a)
     const zFront = 1 * s * Math.sin(a) + Rp * Math.cos(a)
@@ -584,91 +618,103 @@ function chawanSet(p: string[]) {
   return g
 }
 
-/** 九谷烧风豆皿的五种纹样 */
-const KUTANI: Draw[] = [
-  (g, W, H) => {
-    g.fillStyle = '#2e7d4f'
-    g.fillRect(0, 0, W, H)
-    g.fillStyle = '#e2b53a'
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) g.fillRect(((i + 0.3 + (j % 2) * 0.5) * W) / 6, ((j + 0.3) * H) / 6, W * 0.07, H * 0.07)
-  },
-  (g, W, H) => {
-    g.fillStyle = '#e2b53a'
-    g.fillRect(0, 0, W, H)
-    g.strokeStyle = '#6b4a8a'
-    g.lineWidth = W * 0.05
-    for (let k = 0; k < 5; k++) {
-      g.beginPath()
-      for (let x = 0; x <= W; x += W / 24) g.lineTo(x, ((k + 0.5) * H) / 5 + Math.sin((x / W) * PI * 4) * H * 0.04)
-      g.stroke()
-    }
-  },
-  (g, W, H) => {
-    g.fillStyle = '#f6f0e1'
-    g.fillRect(0, 0, W, H)
-    g.strokeStyle = '#b8443a'
-    g.lineWidth = W * 0.08
-    g.beginPath()
-    g.arc(W / 2, H / 2, W * 0.42, 0, PI * 2)
-    g.stroke()
-    g.fillStyle = '#b8443a'
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * PI * 2
-      g.beginPath()
-      g.arc(W / 2 + Math.cos(a) * W * 0.13, H / 2 + Math.sin(a) * H * 0.13, W * 0.1, 0, PI * 2)
-      g.fill()
-    }
-    g.fillStyle = '#e3b549'
-    g.beginPath()
-    g.arc(W / 2, H / 2, W * 0.07, 0, PI * 2)
-    g.fill()
-  },
-  (g, W, H) => {
-    g.fillStyle = '#2f4d8a'
-    g.fillRect(0, 0, W, H)
-    g.fillStyle = '#f6f0e1'
-    for (const [x, y] of [
-      [0.3, 0.35],
-      [0.65, 0.3],
-      [0.5, 0.68],
-    ]) {
-      for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * PI * 2
-        g.beginPath()
-        g.arc(W * x + Math.cos(a) * W * 0.06, H * y + Math.sin(a) * H * 0.06, W * 0.05, 0, PI * 2)
-        g.fill()
-      }
-    }
-  },
-  (g, W, H) => {
-    g.fillStyle = '#6b4a8a'
-    g.fillRect(0, 0, W, H)
-    g.fillStyle = '#2e7d4f'
-    for (let i = 0; i < 4; i++)
-      for (let j = 0; j < 4; j++) {
-        const x = ((i + 0.5 + (j % 2) * 0.5) * W) / 4
-        const y = ((j + 0.5) * H) / 4
-        g.beginPath()
-        g.moveTo(x, y - H * 0.1)
-        g.lineTo(x + W * 0.08, y)
-        g.lineTo(x, y + H * 0.1)
-        g.lineTo(x - W * 0.08, y)
-        g.closePath()
-        g.fill()
-      }
-  },
-]
-
-function circleClip(draw: Draw): Draw {
-  return (g, W, H) => {
-    g.save()
-    g.beginPath()
-    g.arc(W / 2, H / 2, Math.min(W, H) / 2, 0, PI * 2)
-    g.clip()
-    draw(g, W, H)
-    g.restore()
+/** 九谷烧风豆皿的五种画面（九谷五彩：绿、黄、紫、绀青、赤；黑线勾勒，色块满涂） */
+const KUTANI: ((g: Ctx) => void)[] = (() => {
+  const [green, yellow, purple, navy, red, ink, cream] = ['#2e7d4f', '#e2b53a', '#6b4a8a', '#2f5590', '#b8443a', '#25231f', '#f6f0e1']
+  const fill = (g: Ctx, c: string) => {
+    g.fillStyle = c
+    g.fillRect(-5, -5, 10, 10)
   }
-}
+  /** 地纹：细密的小涡 */
+  const ground = (g: Ctx, c: string, step = 0.62) => {
+    g.strokeStyle = c
+    g.lineWidth = 0.06
+    for (let i = -8; i <= 8; i++)
+      for (let j = -8; j <= 8; j++) {
+        g.beginPath()
+        g.arc((i + (j % 2 ? 0.5 : 0)) * step, j * step, step * 0.26, 0, PI * 1.5)
+        g.stroke()
+      }
+  }
+  return [
+    // 青手：绿地黑涡，黄牡丹紫叶
+    (g) => {
+      fill(g, green)
+      ground(g, '#1d5a38')
+      bough(g, [[-3.6, 3], [-1.6, 1.6], [0.2, 0.2]], 0.35, 0.2, ink)
+      for (const [x, y, a, l] of [[-2, 1.8, 2.9, 1.9], [-1.6, 1.7, 1.2, 2.2], [0, 0, 0.5, 3.2], [0, 0, -2.4, 3.2], [0, 0, 1.4, 3], [0, 0, -0.6, 3.2]] as const) leaf(g, x, y, a, l, purple, ink)
+      peony(g, 0, -0.2, 2, { petal: yellow, deep: '#c98f2c', line: ink, core: red })
+    },
+    // 黄地竹叶
+    (g) => {
+      fill(g, yellow)
+      ground(g, '#c4952a')
+      for (const [x, k] of [[-1.7, 1], [1.2, 0.85]] as const) {
+        bough(g, [[x, 4.8], [x + 0.25, 0], [x + 0.1, -4.8]], 0.42, 0.34, green)
+        for (const y of [2.6, 0.4, -1.8]) {
+          dotAt(g, x + 0.2, y, 0.27, ink)
+          for (const [a, l] of [[0.35, 2.4], [0.95, 2.1], [PI - 0.3, 2.3], [PI - 0.95, 1.9]] as const) leaf(g, x + 0.2, y, a, l * k, y > 0 ? green : '#3f8f5e', ink, 0.2)
+        }
+      }
+    },
+    // 赤绘：白地细密的赤色边饰，中间一朵金菊
+    (g) => {
+      fill(g, cream)
+      g.strokeStyle = red
+      g.lineWidth = 0.14
+      for (const r of [4.2, 3, 2.8]) {
+        g.beginPath()
+        g.arc(0, 0, r, 0, PI * 2)
+        g.stroke()
+      }
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * PI * 2
+        plum(g, Math.cos(a) * 3.6, Math.sin(a) * 3.6, 0.5, { petal: k % 2 ? red : '#d9a43a', deep: cream, line: red, core: cream }, a)
+      }
+      for (let k = 0; k < 8; k++) leaf(g, 0, 0, (k / 8) * PI * 2, 2.6, red, cream, 0.22)
+      kiku(g, 0, 0, 1.7, { petal: '#e3b549', deep: cream, line: red, core: red }, 14)
+    },
+    // 山水：绀青远山、绿岸松树、水面一叶舟
+    (g) => {
+      fill(g, cream)
+      dotAt(g, 2, -2.4, 0.7, red)
+      const hill = (pts: V2[], c: string) => {
+        through(g, pts)
+        g.lineTo(pts[pts.length - 1][0], 5)
+        g.lineTo(pts[0][0], 5)
+        g.closePath()
+        g.fillStyle = c
+        g.fill()
+        g.strokeStyle = ink
+        g.lineWidth = 0.09
+        g.stroke()
+      }
+      hill([[-5, 0], [-3.2, -1.4], [-1.8, -3], [-0.6, -1.4], [0.8, -1.9], [2.4, -0.4], [5, 0.2]], navy)
+      hill([[-5, 1], [-3, -0.2], [-1, 0.5], [1, 0.9], [5, 1]], purple)
+      g.fillStyle = '#cfe0e4'
+      g.fillRect(-5, 1, 10, 5)
+      hill([[-5, 1.4], [-3, 1.2], [-1, 2.2], [0.2, 3.6], [0.6, 5]], green)
+      bough(g, [[-2.4, 2.4], [-2.2, 0.8], [-2.7, -0.6]], 0.3, 0.16, ink)
+      for (const [x, y, r] of [[-3.1, -0.3, 0.95], [-1.6, 0.4, 0.8], [-2.6, -1.1, 0.7]] as const) pinePad(g, x, y, r, '#1f5a38', yellow)
+      g.beginPath()
+      g.moveTo(1, 2.2)
+      g.quadraticCurveTo(2, 2.8, 3.2, 2.1)
+      g.lineWidth = 0.3
+      g.strokeStyle = ink
+      g.stroke()
+    },
+    // 紫地散菊
+    (g) => {
+      fill(g, purple)
+      ground(g, '#50356b')
+      for (const [x, y, a, l] of [[-1.6, -1, 2.6, 2], [-1.4, -1, 0.6, 2.4], [1.9, 1, -0.7, 2], [1.9, 1.2, 2.4, 2.4], [-1.6, 2.4, 0.3, 1.8], [1.6, -2.6, 2.9, 1.8]] as const) leaf(g, x, y, a, l, green, ink)
+      kiku(g, -1.4, -0.9, 1.65, { petal: yellow, deep: '#cf9a30', line: ink, core: red })
+      kiku(g, 1.8, 1.1, 1.35, { petal: cream, deep: yellow, line: ink, core: red }, 14)
+      plum(g, 1.7, -2.5, 0.85, { petal: red, deep: ink, line: ink, core: yellow })
+      plum(g, -1.7, 2.6, 0.85, { petal: cream, deep: red, line: ink, core: yellow })
+    },
+  ]
+})()
 
 /** 九谷烧风小碟组：漆托盘里五只豆皿 */
 function kutaniSet(p: string[]) {
@@ -697,7 +743,11 @@ function kutaniSet(p: string[]) {
   ]
   spots.forEach(([x, z], i) => {
     const d = G(latheRaw(dish, body, 32))
-    d.add(cutout(paintTop(7.2, 7.2, `col-kutani-${i}`, circleClip(KUTANI[i]), 0, 1.05, 0)))
+    const art = inCm(9.4, (c) => {
+      c.translate(4.7, 4.7)
+      KUTANI[i](c)
+    })
+    d.add(paintPlate([[4.68, 1.61], [4.3, 1.16], [3.4, 0.86], [0.01, 0.81]], `col-kutani-${i}`, art))
     g.add(P(d, x, 1, z, 0, i * 0.5))
   })
   return g

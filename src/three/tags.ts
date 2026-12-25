@@ -166,6 +166,7 @@ export const HYGIENE_TAGS = [
   'perfume',
   'makeup-mirror',
   'shampoo',
+  'conditioner', // 护发素
   'body-soap',
   'toilet-paper',
   'toilet-brush',
@@ -266,6 +267,7 @@ export const COARSE_TAGS = [
 export const ATTR_TAGS = [
   'for-kids', // 儿童用
   'for-baby', // 婴儿专用（围栏、学步车、推车、床铃…）：家里有婴儿才摆
+  'for-guests', // 待客用（客床垫、充气床垫、行李架）：摆在没人住的客房、书房
   'diatomite', // 硅藻土 / 石材（地垫）
   'fixture', // 设备（只在 3D 里代替平面图设备）
   'leafy', // 带枝叶（插花、盆景、圣诞树、花环、发芽的菜苗…）：派生风格配色时叶绿保持原样（绿植 plant 本来就算）
@@ -306,6 +308,54 @@ export const PLACEMENT_TAGS = [
   'spot-shelf', // 客厅、书房、卧室的台面和层板（小摆件）
   'spot-counter', // 厨房台面（真空封口机、气泡水机）
   'spot-table', // 餐桌正中的成组菜（铜锅、海鲜饭、塔吉锅、茶炊）：全屋最多一件
+  // 布置规则按它挑素材的细分用途（挂哪、和谁配套、给谁用）
+  'under-stair-ok', // 放得进楼梯下敞开的储物角（矮柜、收纳箱、立着的行李箱）
+  'closet-ok', // 放在挂衣杆下、枕棚上的收纳箱 / 抽屉柜
+  'closet-pipe', // 收纳间里带枕棚的挂衣杆
+  'open-shoe-rack', // 开放的矮鞋架，每层会摆上常穿的鞋
+  'mens-shoe', // 男款鞋
+  'womens-shoe', // 女款鞋
+  'kids-shoe', // 儿童鞋
+  'outerwear', // 出门穿的：挂在衣帽架、挂钩排上
+  'kimono', // 和服（挂在衣桁上）
+  'lingerie-chest', // 窄高的内衣柜
+  'over-bar', // 对折搭在横杆上的毛巾（晾衣架、毛巾杆）；挂在挂钩上的不算
+  'towel-hook', // 壁挂的毛巾挂钩、毛巾环
+  'tub-lid', // 浴缸盖：盖着的（form closed）按浴缸尺寸换规格
+  'grocery-bag', // 超市 / 便利店的袋子，攒着挂在厨房
+  'watering-can', // 浇水壶
+  'patio-chair', // 阳台上放得下的小椅子
+  'toy-storage', // 玩具架、玩具箱
+  'book-sling', // 封面朝外的绘本架
+  'carton', // 摞着的纸箱
+  'big-desk', // 书房优先挑的大书桌
+  'for-designer', // 设计 / 摄影偏好的显示器（大屏、铝合金）
+  'for-coder', // 程序员偏好的显示器（窄边框、升降、支臂）
+  'gaming-gear', // 电竞款的主机、显示器、键盘、鼠标、耳机架
+  'mini-pc', // 放在桌上的迷你主机（算台式主机）
+  'sticky-note', // 贴在屏幕边、墙上的便签
+  'desk-note', // 放在桌上的便签本 / 便签盒
+  'camera-case', // 只放相机和镜头的展示柜、防潮柜
+  'camera-body', // 能摆进相机柜的机身
+  'game-table', // 落地的牌桌、棋桌、台球桌：按用途摆，不和别的桌子互换造型
+  'mahjong-table', // 自动麻将桌（牌做在模型里）
+  'mahjong-table-bare', // 手积 / 折叠麻将桌：牌另摆
+  'mahjong-tiles', // 不带垫的牌墙、牌局（放绒面桌）
+  'mahjong-mat', // 带垫的牌局（放普通桌）
+  'go-board', // 围棋盘
+  'xiangqi', // 中国象棋
+  'chess', // 国际象棋
+  'cn-board', // 军旗、五子棋、斗兽棋、跳棋
+  'cn-poker', // 斗地主、掼蛋的牌局
+  'west-board', // 西洋跳棋、双陆棋
+  'game-in-play', // 摊开在桌上、正玩到一半的一局
+  'medal', // 奖牌、奖牌架
+  'award-cert', // 奖状（壁挂）
+  'diploma', // 毕业证书：壁挂的，和收在夹 / 筒 / 盒里的
+  'trophy-case', // 摆奖杯的落地展示柜
+  'walking-pet', // 会走动的宠物本体
+  'doorbell', // 装在大门外的门铃
+  'wall-decor', // 代替画挂在空墙上的饰架（多宝格、盘子架、壁炉饰架）
   'set-piece', // 成套摆放专用的部件（双人桌、棋罐、相机柜），通用查询不返回
   'retired', // 停用的旧素材：只为读旧存档保留（摆着的照常显示、能编辑），素材库不列；同时带 set-piece，一键布置不用
 ] as const
@@ -344,6 +394,11 @@ export function hasAllTags(d: Pick<AssetMeta, 'tags'> | undefined | null, ...ts:
 }
 
 // ---------- 用途判断（各处共用，别在调用方另写一套标签清单） ----------
+
+/** 台式主机：机箱、迷你主机 */
+export function isTower(d: Pick<AssetMeta, 'tags' | 'type'> | undefined | null): boolean {
+  return !!d && (d.type === 'pc' || hasTag(d, 'mini-pc'))
+}
 
 /**
  * 现在就能睡的床：床、地铺，收起来 / 合起来的形态（折叠床收起、沙发床合着）不算。

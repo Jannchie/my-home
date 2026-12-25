@@ -4,22 +4,14 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, puck, rbox, shade, torus, tray } from '../toon'
 import { C, drawerBox, drawerLevel, holePanel, innards, movable, rectPoly, type AssetDef } from '../kit'
-import { G, PI, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, glassPane, lathe, rod3, sideSlab, taperRod3, type V2 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, G, glassPane, lathe, range, rod3, sideSlab, taperRod3, type V2 } from '../geo'
 import { doorPanel, swingDoor } from '../cabinetKit'
 import { CL, CN, F, I, J, M, N, PROP, R, define, fronted, type Pal } from '../packkit'
 
 const STEEL = '#c3c7cc'
 const INK = '#2e3036'
 const RAD = PI / 180
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 
 // ---------- 厨房学习塔：两片开洞的侧板夹着踏板和站台，四周围栏，孩子站上去够得着台面 ----------
 

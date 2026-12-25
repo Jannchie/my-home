@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, markMirror, puck, rbox, shade, toon, torus } from '../toon'
 import { C, drawerBox, drawerLevel, glow, holePanel, movable, rectPoly, slab, type AssetDef, type Poly, type SurfaceDef } from '../kit'
-import { P, PI, bakeMeshes, cappedTube, cylX, cylZ, cylZFrom, fitBuild, glassPane, lathe, lit, mesh, noOutline, rod3, taperRod3, type V3 } from '../geo'
+import { PI, bakeMeshes, cappedTube, cylX, cylZ, cylZFrom, fitBuild, glassPane, lathe, lit, mesh, noOutline, P, range, rod3, taperRod3, type V3 } from '../geo'
 import { swingDoor } from '../cabinetKit'
 import { CL, F, I, J, M, N, PROP, R, define, fronted, type Pal } from '../packkit'
 
@@ -13,7 +13,6 @@ const STEEL = '#c3c7cc'
 const LINER = '#dfe3e7'
 const INK = '#2e3036'
 const RAD = PI / 180
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** 方钢丝编的篮筐：上下两圈边框 + 竖丝 + 底丝，烘成一个网格；(y) 为底，w × h × d 为外尺寸 */
 function wireBasket(w: number, h: number, d: number, color: string, step = 5, t = 0.5) {

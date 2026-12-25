@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { rearPanel } from '../../rear'
 import { ball, box, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../../toon'
 import { paintPanel } from '../../kit'
-import { G, P, PI, bentPipe, cylX, cylZ, fitGroup, litOutlined, noOutline, rod3, taperRod3, type V2, type V3 } from '../../geo'
+import { G, P, PI, bentPipe, cylX, cylZ, fitGroup, lathe, litOutlined, noOutline, rod3, smooth, taperRod3, type V2, type V3 } from '../../geo'
 import { N } from '../../packkit'
 import { DARK, GOLD, IVORY, METAL, PAPER, RUBBER, chip, drawFretboard, drawKeys, drawScore, flat, paintTop, sym, taperPath } from './common'
 
@@ -205,32 +205,49 @@ export function eDrum(p: string[]) {
   return g
 }
 
-/** 提琴类轮廓 */
-function bowedOutline(L: number, lower: number, upper: number, waist: number): V2[] {
-  const a = lower / 2
-  const b = upper / 2
-  const c = waist / 2
-  return sym([[0, 0], [a * 0.72, L * 0.02], [a * 0.98, L * 0.15], [a, L * 0.27], [a * 0.84, L * 0.41], [c, L * 0.5], [c * 1.04, L * 0.57], [b * 0.9, L * 0.68], [b, L * 0.78], [b * 0.8, L * 0.93], [0, L]])
-}
+/** 提琴的轮廓（35.5 高、下宽 20.5、上宽 16.5）：下弧、收进去的 C 形腰、上弧三段各自圆滑，交界是翘出来的琴角 */
+const BOWED: V2[] = sym(
+  (
+    [
+      [[0, 0], [5, 0.35], [8.7, 2.7], [10.25, 7.4], [9.5, 11.8], [8.3, 13.6], [8.9, 14.7]],
+      [[8.9, 14.7], [6.9, 15.7], [5.7, 18], [5.6, 20.4], [6.4, 22.4], [7.9, 23.5]],
+      [[7.9, 23.5], [7.3, 24.6], [8.1, 27], [8.2, 29.6], [6.7, 32.9], [3.6, 34.8], [0, 35.5]],
+    ] as V2[][]
+  ).flatMap((seg, i) => smooth(seg, 14).slice(i ? 1 : 0)),
+)
 
 /** 小提琴：沿 y 立着（底部 y = 0），正面 +z，背面 z = -1.6。[木色, 黑件]；chinrest：带腮托（放大当大提琴用时不带） */
 function violin(wood: string, dark: string, chinrest = true) {
   const g = new THREE.Group()
-  const ol = bowedOutline(35.5, 20.5, 16.5, 11)
-  g.add(flat(ol, 3.2, shade(wood, -0.08), true, 0.6))
-  g.add(P(flat(ol.map(([x, y]): V2 => [x * 0.9, y * 0.94 + 1]), 1.2, wood, true, 0.5), 0, 0, 1.6))
-  g.add(rbox(2.4, 13, 2.8, shade(wood, -0.05), { y: 35, z: 0.8 }, 0.6))
-  g.add(rbox(2.2, 8, 2.4, shade(wood, -0.05), { y: 48, z: 0.4 }, 0.6))
-  g.add(ball(1.6, shade(wood, -0.05), { y: 57, z: 0.4 }, [0.8, 1, 1.1]))
-  for (const y of [50, 53]) g.add(cylX(0.35, 6, dark, 0, y, 0.4, 8))
+  // 琴箱：背板、面板比侧板宽出一圈边，面板上再压一条镶边线
+  const inset = (k: number): V2[] => BOWED.map(([x, y]) => [x * k, 17.75 + (y - 17.75) * (1 - (1 - k) * 0.58)])
+  g.add(P(flat(BOWED, 0.8, shade(wood, -0.04), false, 0.25), 0, 0, -1.2))
+  g.add(P(flat(inset(0.95), 2.6, shade(wood, -0.16), false, 0.1), 0, 0, 0.1))
+  g.add(P(flat(BOWED, 1, wood, false, 0.35), 0, 0, 1.7))
+  // 琴颈、往后仰的弦轴箱和卷起来的琴头
+  const neck = shade(wood, -0.07)
+  g.add(rbox(2.4, 13, 2.4, neck, { y: 34.8, z: 1 }, 0.8))
+  g.add(P(G(rbox(2.2, 8.4, 2.2, neck, {}, 0.5)), 0, 47.2, 1, -0.12))
+  g.add(cylX(1.75, 1.7, neck, 0, 56.5, -0.3, 18), cylX(1.15, 2.7, shade(neck, -0.12), 0, 56.6, -0.2, 14), cylX(0.55, 3.4, neck, 0, 56.6, -0.2, 10))
+  // 四只弦轴左右错开，外头是扁扁的扳手
+  for (const [i, y] of [49.2, 50.7, 52.2, 53.7].entries()) {
+    const s = i % 2 ? 1 : -1
+    const z = 0.75 - (y - 47.4) * 0.12
+    g.add(cylX(0.3, 3.4, dark, s * 1.7, y, z, 8), ball(0.8, dark, { x: s * 3.5, y, z }, [0.9, 1, 0.45], [10, 6]))
+  }
   // 指板背面压进琴颈（琴颈前面 z = 2.2）；拉弦板加厚到落在面板上（面板 z = 2.2）、弦尾埋在里面；指板上端加弦枕接住弦头。
   // 以前指板离琴颈 0.05、拉弦板悬在面板上 0.15，四根弦两头都够不着东西
   g.add(rbox(2.6, 27, 0.8, dark, { y: 22, z: 2.55 }, 0.3))
-  g.add(rbox(3.2, 10, 1.2, dark, { y: 2.5, z: 2.7 }, 0.3))
+  g.add(P(flat([[-1, 0], [1, 0], [1.9, 9], [1.5, 10], [-1.5, 10], [-1.9, 9]], 1.2, dark, false, 0.3), 0, 2.5, 2.7))
   g.add(box(2.4, 0.8, 0.4, dark, { y: 48.1, z: 3 }))
   g.add(rbox(4.2, 0.5, 2, '#f0d9b0', { y: 13.2, z: 3.2 }, 0.2))
   for (const x of [-1.2, -0.4, 0.4, 1.2]) g.add(noOutline(taperRod3([x * 1.2, 12, 3.2], [x * 0.6, 48.5, 3.05], 0.05, 0.05, '#e8e8e8', 4)))
-  for (const s of [-1, 1]) g.add(noOutline(P(rbox(0.5, 5, 0.3, '#3a2a20', {}, 0.15), s * 4.2, 11.5, 2.2, 0, 0, s * 0.15)))
+  // f 孔：斜着的细缝，上下各一个圆眼，朝相反方向
+  for (const s of [-1, 1]) {
+    const f = G(rbox(0.55, 5, 0.3, '#3a2a20', { y: -2.5 }, 0.15), cylZ(0.62, 0.3, '#3a2a20', s * -0.45, 2.7, 0, 12), cylZ(0.72, 0.3, '#3a2a20', s * 0.5, -2.7, 0, 12))
+    for (const m of f.children) noOutline(m as THREE.Mesh)
+    g.add(P(f, s * 4.1, 14.2, 2.15, 0, 0, s * 0.16))
+  }
   // 腮托：平贴在面板左下角（盘面和面板平行，背面压进面板 0.1）。以前圆盘的轴顺着琴身，整个竖在面板上，像琴底伸出来的一块搁板
   if (chinrest) g.add(P(puck(2.6, 1, dark), -4.6, 4.4, 2.6, PI / 2))
   return g
@@ -423,16 +440,26 @@ export function trumpet(p: string[]) {
   const y1 = 5
   const y2 = 9.5
   g.add(taperPath([[-17, y2, 0], [-6, y2, 0]], 0.55, 0.65, brass))
-  g.add(taperPath([[-6, y1, 0], [10, y1, 0], [16, y1, 0]], 0.65, 1.2, brass))
+  g.add(taperPath([[-6, y1, 0], [10, y1, 0], [16.4, y1, 0]], 0.65, 0.95, brass))
   g.add(taperPath([[-6, y2, 0], [-10, y2 - 0.2, 0], [-12.5, (y1 + y2) / 2, 0], [-10, y1 + 0.2, 0], [-6, y1, 0]], 0.65, 0.65, brass))
   g.add(taperPath([[4, y2, 0], [12, y2, 0], [15, (y1 + y2) / 2, 0], [12, y1 + 0.2, 0]], 0.6, 0.6, brass))
-  g.add(cup(6, 1.2, 14, 0.3, brass, { x: 16, y: y1, rz: -PI / 2 }))
+  // 喇叭口：前半截几乎是直管，最后一段才猛地张开，口上卷一道边
+  const bell: V2[] = Array.from({ length: 17 }, (_, i): V2 => {
+    const t = i / 16
+    return [0.95 + 0.9 * t + 4.1 * t ** 5, t * 14]
+  })
+  const horn = lathe([...bell, ...bell.slice(2).reverse().map(([r, y]): V2 => [r - 0.25, y])], brass, 32)
+  g.add(P(G(horn, torus(5.9, 0.28, brass, { y: 13.95, rx: PI / 2 }, PI * 2, [8, 32])), 16, y1, 0, 0, 0, -PI / 2))
   for (let i = 0; i < 3; i++) {
     const x = -3 + i * 2.6
-    g.add(cyl(1.2, 1.2, 9, brass, { x, y: 2.5 }, 14))
+    g.add(cyl(1.2, 1.2, 9, brass, { x, y: 2.5 }, 16))
+    for (const y of [2.2, 11]) g.add(cyl(1.36, 1.36, 0.7, shade(brass, -0.1), { x, y }, 16))
     g.add(cyl(0.4, 0.4, 2, METAL, { x, y: 11.5 }, 8), puck(1, 0.8, key, { x, y: 13.4 }))
   }
-  g.add(cylX(0.9, 3, mouth, -18.5, y2, 0, 12))
+  // 吹嘴：细杆 + 杯口；喇叭管上的小指钩、调音管两头的箍
+  g.add(P(lathe([[0, 0], [0.62, 0], [0.7, 1.6], [1.15, 2.6], [1.3, 3], [1.05, 3.1], [0.4, 2.4], [0, 2.4]], mouth, 16), -16.9, y2, 0, 0, 0, PI / 2))
+  g.add(torus(0.75, 0.18, brass, { x: 7.4, y: y2 + 1.1 }, PI * 1.5, [6, 14]))
+  for (const y of [y1 + 0.15, y2]) g.add(cylX(0.82, 0.9, shade(brass, -0.1), 11.4, y, 0, 12))
   return fitGroup(g)
 }
 

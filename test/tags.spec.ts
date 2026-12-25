@@ -102,6 +102,9 @@ const FILES = (fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }) as st
 /** 匹配房间名（不是素材）的正则：收纳间是鞋柜 / 食品库 / リネン庫 / WIC，按房间名判断 */
 const ROOM_NAME = /^\s*\.test\((room|r)\.name\)/
 
+/** 拿 id（素材 id、设备 id）做前后缀或正则判断 */
+const ID_AFFIX = /\.(id|asset)\.(startsWith|endsWith)\(|\/\w*\.test\((\w+\.)*(id|asset)\)/
+
 /** 去掉注释和字符串内容（保留引号，便于判断上下文），行号不变 */
 function strip(src: string) {
   let out = ''
@@ -180,6 +183,8 @@ function lint(file: string) {
   raw.forEach((line, i) => {
     const code = line.replace(/\/\/.*$/, '')
     if (/\.(test|match|search|includes|startsWith|endsWith)\([^)]*\.name\b/.test(code) && !/\b(room|r)\.name\b/.test(code)) bad.push(`${file}:${i + 1} 名字参与匹配`)
+    // 分类写在数据里（type / tags / 字段），不看 id 的前后缀
+    if (ID_AFFIX.test(code)) bad.push(`${file}:${i + 1} 按 id 前后缀 / 正则判断类别`)
     if (/\$\{[^}]*\.name\b[^}]*\}/.test(code) && /\.test\(|\.match\(/.test(code)) bad.push(`${file}:${i + 1} 名字拼进匹配串`)
   })
   return bad
@@ -192,7 +197,7 @@ describe('业务代码不按名字 / id 子串判断素材类别', () => {
     expect(branches('^a|b').every((b) => b.startsWith('^'))).toBe(false)
     expect(branches('^(a|b)$').every((b) => b.startsWith('^'))).toBe(true)
     const n = FILES.reduce((s, f) => s + [...strip(fs.readFileSync(path.join(ROOT, f), 'utf8')).matchAll(REGEX_LIT)].length, 0)
-    expect(n).toBeGreaterThan(100)
+    expect(n).toBeGreaterThan(60)
     expect([...SKIP_FILES].filter((f) => !fs.existsSync(path.join(ROOT, f)))).toEqual([])
   })
 

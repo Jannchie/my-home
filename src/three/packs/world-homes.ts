@@ -6,21 +6,13 @@ import { ball, box, cup, cyl, rbox, shade, torus } from '../toon'
 import { C, carcass, drawerBox, drawerLevel, hangingPipe, hingedDoor, pipeHook, rectPoly, slab, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { duvet, pillowMesh } from '../bedding'
 import { slideDoor, swingDoor } from '../cabinetKit'
-import { PI, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, mesh, noOutline, rod3, sideSlab, strutBox, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, mesh, noOutline, range, rod3, sideSlab, strutBox, type V2, type V3 } from '../geo'
 import { CL, CN, F, I, J, M, N, R, define, fronted, type Pal } from '../packkit'
 
 const CHROME = '#ccd1d6'
 const BRASS = '#c9a25a'
 const INK = '#2e3036'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 
 // ---------- 放样 ----------
 

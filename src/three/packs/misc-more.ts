@@ -348,6 +348,9 @@ const SHOE_SIZES = [
 ]
 
 /** 一款鞋按尺码展开成一个系列：base 是成人男款一双的实测 [宽, 深, 高] */
+/** 尺码对应的穿着人标签（一键布置按住户挑鞋） */
+const WEARER: Record<string, 'mens-shoe' | 'womens-shoe' | 'kids-shoe'> = { m: 'mens-shoe', f: 'womens-shoe', k: 'kids-shoe' }
+
 function shoeSeries(id: string, name: string, base: [number, number, number], pals: Pal[], one: (p: string[]) => THREE.Group, gapX: number, extra: Partial<AssetDef>): AssetDef[] {
   return SHOE_SIZES.map((s) => {
     const dims = base.map((v) => Math.round(v * s.k * 10) / 10) as [number, number, number]
@@ -355,7 +358,7 @@ function shoeSeries(id: string, name: string, base: [number, number, number], pa
       const pr = shoePair(() => one(p), gapX)
       pr.scale.multiplyScalar(s.k)
       return fitGroup(pr)
-    }, { series: id, sizeLabel: s.label, prop: true, ...extra })
+    }, { series: id, sizeLabel: s.label, prop: true, ...extra, tags: [...(extra.tags ?? []), WEARER[s.key]] })
   })
 }
 
@@ -894,7 +897,7 @@ export const MISC_MORE: AssetDef[] = [
   define('mm-kettlebell-rack', '壶铃杠铃片架', 'fitness', [100, 44, 56.6], KB_PALS, kettlebellRack, { type: 'strength', tags: ['sports-gear', 'weights'], mats: ['metal', 'metal', 'plastic'] }),
   define('mm-poker-table', '八角德州扑克桌', 'hobby', [120, 120, PK.top], POKER_PALS, pokerTable, {
     type: 'table',
-    tags: ['hobby:boardgames'],
+    tags: ['hobby:boardgames', 'game-table'],
     mats: ['fabric', 'leather', 'wood'],
     surface: PK.felt,
     surfaceShape: [PK_IN.map(([x, z]): [number, number] => [x * 0.95, z * 0.95])],

@@ -321,6 +321,9 @@ export type BuiltinType = 'shoe' | 'closet' | 'pantry'
 export const BUILTIN_TYPES: Record<BuiltinType, string> = { shoe: '鞋柜位', closet: '衣柜位', pantry: '食品柜位' }
 export const TOILET_TYPES: Record<ToiletType, string> = { basic: '普通（水箱）', washlet: '温水洗净', tankless: '无水箱一体（高级）' }
 
+/** 占位用的伪设备：stair-clear 楼梯口 / 出梯口和通道的留空区；void-rail 挑空栏杆里侧；stair-hole 下层楼梯在这一层的洞口 */
+export type GhostKind = 'stair-clear' | 'void-rail' | 'stair-hole'
+
 export interface Fixture {
   id: string
   kind: FixtureKind
@@ -373,6 +376,8 @@ export interface Fixture {
   under?: 'open'
   /** 所在楼层（Plan.floors 的 id）；不填 = 最底下那层 */
   floor?: string
+  /** 不是实物，只在按层布置的子户型里占位（stairs.ts withStairKeepout），不写回户型。见 GhostKind */
+  ghost?: GhostKind
   x: number
   y: number
   /** 沿墙长度 */

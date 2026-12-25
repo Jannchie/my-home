@@ -5,7 +5,7 @@ import { decorate, decorateHouse, isOpenShelf } from '/src/decorate'
 import { allocateRooms, generateHousehold, type Household } from '/src/household'
 import { generatePlan } from '/src/generate-region'
 import { baseFloorId, floorOf } from '/src/floors'
-import { hasTag } from '/src/three/tags'
+import { hasTag, type Tag } from '/src/three/tags'
 import { edgesOf, fixtureBox, onBoundary, openingsOn, pointInPolygon, type Furniture, type Plan } from '/src/model'
 import { supportOf, toLocal } from '/src/surface'
 import { cabinetsOn, spotOf } from '/src/cabinet'
@@ -138,12 +138,10 @@ describe('一键布置 seed 1..40', () => {
   })
 
   test('有浴室的户都有洗发水和沐浴露', () => {
-    // 同一组瓶子（洗发水 / 护发素 / 沐浴露同属 bath-bottle 一组）都算
-    const fam = (id: string) => ASSET_MAP.get(id)?.limitGroup
-    const has = (f: Furniture[], id: string) => f.some((x) => x.asset === id || (!!fam(id) && fam(x.asset) === fam(id)))
+    const has = (f: Furniture[], tag: Tag) => f.some((x) => hasTag(def(x), tag))
     const bad = all(({ plan, f }) =>
       plan.rooms.some((r) => r.kind === 'bath')
-        ? [!has(f, 'wet-shampoo') && '没有洗发水', !has(f, 'wet-body-soap') && '没有沐浴露'].filter((x): x is string => !!x)
+        ? [!has(f, 'shampoo') && '没有洗发水', !has(f, 'body-soap') && '没有沐浴露'].filter((x): x is string => !!x)
         : [],
     )
     expect(bad).toEqual([])
@@ -180,7 +178,7 @@ describe('一键布置 seed 1..40', () => {
               return { x: center.x + e.out.x * 30 * into, y: center.y + e.out.y * 30 * into }
             })
           if (keys.length < 2) return []
-          const fixtures = plan.fixtures.filter((x) => !x.id.startsWith('stair-clear-') && !x.id.startsWith('void-rail-') && !x.id.endsWith('~hole'))
+          const fixtures = plan.fixtures.filter((x) => !x.ghost)
           const blocked = (furniture: Furniture[]) => {
             const g = new NavGrid({ ...plan, fixtures, furniture })
             const at = keys.map((k) => g.nearest('pet', k, 30, 40))

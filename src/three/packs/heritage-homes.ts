@@ -7,19 +7,12 @@ import { ball, box, cyl, markMirror, rbox, shade, torus } from '../toon'
 import { C, ellipsePoly, gridHoles, holePanel, paintPanel, rectPoly, type AssetDef, type Hole, type Poly, type SurfaceDef } from '../kit'
 import { duvet, pillowMesh } from '../bedding'
 import { drawerLv, drawerOf, hollow, slideDoor, swingDoor } from '../cabinetKit'
-import { PI, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, lathe, mesh, noOutline, sideSlab, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, lathe, mesh, noOutline, range, sideSlab, smooth, type V2, type V3 } from '../geo'
+import { qinghua } from '../porcelain'
 import { tagMat } from '../mats'
 import { CL, CN, F, J, M, N, define, fronted, hookRing, type Pal } from '../packkit'
 
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 
 /** 正面轮廓 [x, y] 挤出的板：厚 t，厚度中心在 z，可以带洞；倒角往里收 */
 function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = [], bevel = Math.min(0.4, t * 0.2)) {
@@ -33,11 +26,6 @@ function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = []
 const oval = (rx: number, ry: number, cx: number, cy: number, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
 /** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
 const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
-/** 过控制点的平滑曲线 */
-function smooth(pts: V2[], n = 24): V2[] {
-  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
-  return c.getPoints(n).map((q): V2 => [q.x, q.y])
-}
 /** 镜面：薄片（开反射时换成真实倒影） */
 const looking = (pts: V2[], z: number) => markMirror(noOutline(faceSlab(pts, 0.3, C.glass, z, [], 0.05)))
 
@@ -349,27 +337,14 @@ function qinghuaJar(p: string[]) {
   const y0 = 7.8
   const prof: V2[] = [[0.001, 0], [9.6, 0], [10.2, 1], [11.6, 8], [12.3, 20], [12.3, 32], [11.8, 40], [12.6, 44], [13, 45.6], [12.6, 46.6], [11.4, 46.4], [10.8, 44], [10.6, 40], [11.1, 32], [11.1, 20], [10.4, 8], [9, 2], [0.001, 1.6]]
   g.add(lathe(prof, glaze, 40).translateY(y0))
-  // 青花：贴着瓷胎外皮放出 0.15 的色带；腹部四朵团花、下面一圈莲瓣
-  const R = (y: number) => {
-    const i = prof.findIndex((q, k) => k > 0 && q[1] >= y && k < 9)
-    const [a, b] = [prof[i - 1], prof[i]]
-    return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1)
-  }
-  const band = (a: number, b: number) => noOutline(lathe([[R(a) - 0.3, a], [R(a) + 0.12, a], [R(b) + 0.12, b], [R(b) - 0.3, b]], blue, 40).translateY(y0))
-  g.add(band(1.4, 2.4), band(12, 12.7), band(34.6, 35.3), band(38, 39.6), band(42.6, 43.4))
-  const patch = (a: number, y: number, m: THREE.Object3D) => at(Math.sin(a) * (R(y) - 0.02), y0 + y, Math.cos(a) * (R(y) - 0.02), m).rotateY(a)
-  const petals = range(16).map((i) => patch((i / 16) * PI * 2, 7.2, at(0, 0, 0, ball(1.7, blue, {}, [0.8, 2.2, 0.16], [8, 6])).rotateX(-0.16)))
-  const flower = range(4).flatMap((i) => {
-    const a = (i / 4) * PI * 2
-    const l = (dx: number, dy: number, k: number, rz: number, c = blue) => patch(a + dx / 12.3, 23.6 + dy, at(0, 0, 0, ball(1, c, {}, [k, k * 0.55, 0.2], [8, 6])).rotateZ(rz))
-    return [
-      ...range(7).map((j) => l(Math.cos((j / 7) * PI * 2) * 3.4, Math.sin((j / 7) * PI * 2) * 3.4, 2, (j / 7) * PI * 2)),
-      patch(a, 23.6, ball(1.4, blue, {}, [1, 1, 0.24], [10, 6])),
-      ...[-1, 1].flatMap((s) => [l(s * 6.6, 3, 1.7, s * 0.9), l(s * 7.6, -1, 1.7, -s * 0.4), l(s * 6, -4.6, 1.5, -s * 1), l(s * 4, 7, 1.4, s * 0.3)]),
-    ]
-  })
-  const dots = range(12).map((i) => patch(((i + 0.5) / 12) * PI * 2, 36.8, ball(0.8, blue, {}, [1.3, 0.8, 0.24], [8, 6])))
-  for (const q of [...petals, ...flower, ...dots]) g.add(noOutline(q))
+  // 青花：外皮是轮廓的第 2～8 点（折线，和缸身的折面对齐）
+  g.add(qinghua(prof.slice(1, 9), [1.2, 44.6], glaze, blue, [
+    { kind: 'petals', y0: 1.6, y1: 8.6, n: 14 },
+    { kind: 'curl', y0: 9.2, y1: 12, n: 10 },
+    { kind: 'lotus', y0: 12.6, y1: 33.4, n: 4 },
+    { kind: 'ruyi', y0: 34, y1: 39.6, n: 10 },
+    { kind: 'fret', y0: 40.6, y1: 43.6, n: 20 },
+  ], 40).translateY(y0))
   // 油纸伞：伞头朝下，一道道伞骨撑起的褶，竹柄朝上
   const lean = (from: V3, to: V3, ...parts: THREE.Object3D[]) => {
     const m = at(from[0], from[1], from[2], ...parts)

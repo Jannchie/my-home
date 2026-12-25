@@ -4,41 +4,14 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, puck, rbox, shade, torus } from '../toon'
 import { C, type AssetDef } from '../kit'
-import { PI, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, rod3, strutBox, tube, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, outlineSlab, range, rod3, cornerRing, smooth, strutBox, tube, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const INK = '#3a3c42'
 const CHROME = '#c3c7cc'
 
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
-/** 过控制点的平滑曲线 */
-function smooth(pts: V2[], n = 24): V2[] {
-  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
-  return c.getPoints(n).map((q): V2 => [q.x, q.y])
-}
 const turned = (pts: V2[], color: string, seg = 28, n = pts.length * 3) => lathe(smooth(pts, n).map(([r, y]): V2 => [Math.max(0.001, r), y]), color, seg)
-/** 圆角矩形轮廓，n 为每个角的点数 */
-const roundRect = (w: number, h: number, r: number, cx = 0, cy = 0, n = 6): V2[] =>
-  ([[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]] as const).flatMap(([sx, sy, q]) => range(n).map((i): V2 => { const a = (q + i / (n - 1)) * (PI / 2); return [cx + sx * (w / 2 - r) + Math.cos(a) * r, cy + sy * (h / 2 - r) + Math.sin(a) * r] }))
-/** 轮廓挤出成板：厚 t，可带洞，边缘圆角 bevel；axis z 立着（中心在 at），axis y 平放（底面在 at） */
-function slab(pts: V2[], t: number, color: string, o: { at?: number; holes?: V2[][]; bevel?: number; seg?: number; axis?: 'y' | 'z' } = {}) {
-  const bevel = o.bevel ?? Math.min(0.4, t * 0.2)
-  const sgn = o.axis === 'y' ? -1 : 1
-  const v = (q: V2[]) => q.map(([x, y]) => new THREE.Vector2(x, y * sgn))
-  const s = new THREE.Shape(v(pts))
-  for (const h of o.holes ?? []) s.holes.push(new THREE.Path(v(h)))
-  const geo = new THREE.ExtrudeGeometry(s, { depth: t - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: o.seg ?? 1 })
-  if (o.axis === 'y') geo.rotateX(-PI / 2).translate(0, (o.at ?? 0) + bevel, 0)
-  else geo.translate(0, 0, (o.at ?? 0) - t / 2 + bevel)
-  return mesh(geo, color)
-}
 /** 按外框的长宽往中心缩 k */
 function shrink(poly: V2[], k: number): V2[] {
   const [xs, ys] = [poly.map((q) => q[0]), poly.map((q) => q[1])]
@@ -78,7 +51,7 @@ function bodyWash(p: string[]) {
   b.scale.z = 0.86
   g.add(b)
   // 标签：一枚椭圆小牌，中间三道水波
-  g.add(at(0, 6, 3.05, slab(range(28).map((i): V2 => { const a = (i / 28) * PI * 2; return [Math.cos(a) * 2.1, Math.sin(a) * 2.9] }), 0.7, label, { bevel: 0.1 }), ...[-0.9, 0, 0.9].map((y) => tube(range(7).map((i): V3 => [-1.2 + i * 0.4, y + Math.sin(i * 1.05 * 2) * 0.16, 0.36]), 0.1, shade(label, -0.24), { seg: 14, radial: 5 }))))
+  g.add(at(0, 6, 3.05, outlineSlab(range(28).map((i): V2 => { const a = (i / 28) * PI * 2; return [Math.cos(a) * 2.1, Math.sin(a) * 2.9] }), 0.7, label, { bevel: 0.1 }), ...[-0.9, 0, 0.9].map((y) => tube(range(7).map((i): V3 => [-1.2 + i * 0.4, y + Math.sin(i * 1.05 * 2) * 0.16, 0.36]), 0.1, shade(label, -0.24), { seg: 14, radial: 5 }))))
   // 泵：粗领、圆头、前面一个短嘴
   g.add(cyl(2.3, 2.3, 1.7, head, { y: 13.2 }, 24), ...range(12).map((i) => { const a = (i / 12) * PI * 2; return box(0.3, 1.3, 0.3, shade(head, -0.08), { x: Math.sin(a) * 2.25, y: 13.4, z: Math.cos(a) * 2.25, ry: a }) }))
   g.add(cyl(0.9, 0.9, 1.6, shade(head, -0.08), { y: 14.6 }, 14), turned([[0.001, 0], [2, 0], [2.3, 0.7], [2, 1.9], [1, 2.6], [0.001, 2.8]], head, 24).translateY(15.9), cylZ(0.65, 2.6, head, 0, 16.9, 2.7, 14), cylZ(0.4, 0.3, INK, 0, 16.9, 4, 10))
@@ -90,8 +63,8 @@ function bodyWash(p: string[]) {
 function skincareSet(p: string[]) {
   const [glass, lid, dish] = p
   const g = new THREE.Group()
-  const o = roundRect(13, 8.6, 4.2, 0, 0, 8)
-  g.add(tagMat(slab(o, 0.6, dish, { axis: 'y', bevel: 0.15 }), 'ceramic'), tagMat(slab(o, 0.8, dish, { axis: 'y', at: 0.4, bevel: 0.15, holes: [shrink(o, 0.6)] }), 'ceramic'))
+  const o = cornerRing(13, 8.6, 4.2, 0, 0, 8)
+  g.add(tagMat(outlineSlab(o, 0.6, dish, { axis: 'y', bevel: 0.15 }), 'ceramic'), tagMat(outlineSlab(o, 0.8, dish, { axis: 'y', at: 0.4, bevel: 0.15, holes: [shrink(o, 0.6)] }), 'ceramic'))
   // 滴管瓶
   g.add(at(-3.4, 0.6, -0.8, tagMat(lathe([[0.001, 0], [1.8, 0], [2, 0.3], [2, 5.6], [1.7, 6.3], [0.9, 6.8], [0.9, 7.4], [0.001, 7.4]], glass, 26), 'glass'), cyl(1.15, 1.15, 1.5, lid, { y: 7.2 }, 20), turned([[0.001, 0], [0.75, 0], [0.7, 1], [0.62, 2.6], [0.3, 3.3], [0.001, 3.4]], INK, 14).translateY(8.6), lathe([[1.95, 0], [2.08, 0], [2.08, 3], [1.95, 3], [1.95, 0]], dish, 26, [-0.8, 1.6]).translateY(1.5)))
   // 面霜罐
@@ -108,11 +81,11 @@ function softenerJug(p: string[]) {
   const g = new THREE.Group()
   const out = [...smooth([[-5.4, 0], [5.4, 0]], 2), ...smooth([[5.9, 0.6], [6, 6], [5.8, 13], [5.6, 18.4], [4, 20.6], [1.6, 21], [-1, 20.8], [-1.6, 21.8]], 20), ...smooth([[-4.8, 21.8], [-5.4, 18], [-5.9, 11], [-6, 5], [-5.9, 0.6]], 12)] as V2[]
   const hole = smooth([[1.6, 11], [2.8, 11.7], [3.2, 14], [3, 16.6], [2, 17.9], [0.5, 17.6], [0, 15.6], [0.5, 12.6], [1.6, 11]], 20).slice(0, -1)
-  g.add(slab(out, 8, main, { bevel: 1, seg: 3, holes: [hole] }))
+  g.add(outlineSlab(out, 8, main, { bevel: 1, seg: 3, holes: [hole] }))
   // 瓶口 + 量杯盖（一圈防滑竖纹）
   g.add(cyl(1.7, 1.7, 1.8, main, { x: -3.2, y: 21.4 }, 20), cyl(2.12, 2.12, 0.7, cap, { x: -3.2, y: 22.9 }, 20), cup(2.2, 2.4, 3.6, 0.3, cap, { x: -3.2, y: 26 }, 24).rotateX(PI), bakeMeshes(range(16).map((i) => { const a = (i / 16) * PI * 2; return box(0.24, 2.2, 0.24, cap, { x: -3.2 + Math.sin(a) * 2.32, y: 22.7, z: Math.cos(a) * 2.32, ry: a }) }), shade(cap, -0.08)))
   // 标签：正面圆角牌 + 五瓣花；背面小字牌
-  g.add(slab(roundRect(7.6, 7.6, 1.8, -0.6, 5.4), 0.5, label, { at: 4, bevel: 0.1 }), slab(roundRect(6.4, 6, 1, 0, 5.4), 0.4, label, { at: -4, bevel: 0.08 }))
+  g.add(outlineSlab(cornerRing(7.6, 7.6, 1.8, -0.6, 5.4), 0.5, label, { at: 4, bevel: 0.1 }), outlineSlab(cornerRing(6.4, 6, 1, 0, 5.4), 0.4, label, { at: -4, bevel: 0.08 }))
   g.add(bakeMeshes(range(5).map((i) => { const a = (i / 5) * PI * 2; const m = ball(1, cap, { x: -0.6 + Math.sin(a) * 1.35, y: 6 + Math.cos(a) * 1.35, z: 4.25 }, [0.72, 1.05, 0.22], [10, 6]); m.rotation.z = -a; return m }), cap), cylZ(0.6, 0.4, '#f3cf6a', -0.6, 6, 4.4, 14), box(4.4, 0.45, 0.3, shade(label, -0.2), { x: -0.6, y: 2.6, z: 4.2 }))
   g.add(...[6.9, 5.7, 4.5, 3.3].map((y, i) => box(4.6 - (i % 2) * 1.2, 0.35, 0.3, shade(label, -0.2), { y, z: -4.15 })))
   return g
@@ -142,8 +115,8 @@ function retroMicrowave(p: string[]) {
   g.add(rbox(46, 25, 33.4, body, { y: 3, z: -0.8 }, 4.4), ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => cyl(1.3, 0.8, 3.6, INK, { x: sx * 17, z: sz * 11 - 0.8 }, 14))))
   // 正面：一圈铬框，左边门、右边旋钮板
   const z = 15.9
-  g.add(slab(roundRect(42, 21, 3.4, 0, 15.5), 1, CHROME, { at: z, bevel: 0.3 }), slab(roundRect(30, 19.4, 2.8, -5.2, 15.5), 1.4, body, { at: z + 0.6, bevel: 0.4 }), slab(roundRect(10, 19.4, 2.4, 15.2, 15.5), 1.2, panel, { at: z + 0.5, bevel: 0.3 }))
-  g.add(slab(roundRect(24.4, 10.8, 2.6, -5.2, 14), 0.5, '#39424d', { at: z + 1.35, bevel: 0.1 }), slab(roundRect(25.8, 12.2, 3.2, -5.2, 14), 0.9, CHROME, { at: z + 1.3, bevel: 0.2, holes: [roundRect(23.8, 10.2, 2.4, -5.2, 14)] }))
+  g.add(outlineSlab(cornerRing(42, 21, 3.4, 0, 15.5), 1, CHROME, { at: z, bevel: 0.3 }), outlineSlab(cornerRing(30, 19.4, 2.8, -5.2, 15.5), 1.4, body, { at: z + 0.6, bevel: 0.4 }), outlineSlab(cornerRing(10, 19.4, 2.4, 15.2, 15.5), 1.2, panel, { at: z + 0.5, bevel: 0.3 }))
+  g.add(outlineSlab(cornerRing(24.4, 10.8, 2.6, -5.2, 14), 0.5, '#39424d', { at: z + 1.35, bevel: 0.1 }), outlineSlab(cornerRing(25.8, 12.2, 3.2, -5.2, 14), 0.9, CHROME, { at: z + 1.3, bevel: 0.2, holes: [cornerRing(23.8, 10.2, 2.4, -5.2, 14)] }))
   g.add(bakeMeshes(range(3).map((i) => { const m = box(0.7, 5.6 - i * 1.2, 0.2, '#8d9aa8', { x: -11 + i * 1.9, y: 11.6, z: z + 1.66 }); m.rotation.z = -0.5; return m }), '#8d9aa8'))
   // 横把手
   g.add(cylX(0.75, 20, CHROME, -5.2, 22.4, z + 2.8, 14), ...[-1, 1].flatMap((s) => [ball(0.75, CHROME, { x: -5.2 + s * 10, y: 22.4, z: z + 2.8 }), cylZ(0.6, 2, CHROME, -5.2 + s * 8, 22.4, z + 1.9, 10)]))
@@ -163,7 +136,7 @@ function flatMicrowave(p: string[]) {
   const g = new THREE.Group()
   g.add(rbox(47, 25.6, 32, body, { y: 1.4, z: -1.6 }, 1), ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => cyl(1.4, 1.4, 1.6, INK, { x: sx * 19, z: sz * 11 - 1.6 }, 14))))
   const z = 14.8
-  g.add(rbox(46.4, 19.4, 1.8, glass, { y: 7.2, z }, 0.5), slab(roundRect(37, 12, 1.4, 0, 15.6), 0.5, shade(glass, 0.12), { at: z + 0.85, bevel: 0.08 }))
+  g.add(rbox(46.4, 19.4, 1.8, glass, { y: 7.2, z }, 0.5), outlineSlab(cornerRing(37, 12, 1.4, 0, 15.6), 0.5, shade(glass, 0.12), { at: z + 0.85, bevel: 0.08 }))
   g.add(rbox(46.4, 5.2, 1.8, metal, { y: 1.7, z }, 0.5), cylX(0.8, 40, metal, 0, 24.4, z + 2.7, 14), ...[-1, 1].flatMap((s) => [ball(0.8, metal, { x: s * 20, y: 24.4, z: z + 2.7 }), cylZ(0.65, 2, metal, s * 17, 24.4, z + 1.8, 10)]))
   // 窗里透出来的转盘和炉灯，画成浅色反光
   g.add(bakeMeshes(range(2).map((i) => { const m = box(1.1, 8.4 - i * 2, 0.2, body, { x: -13 + i * 3, y: 11.4, z: z + 1.15 }); m.rotation.z = -0.42; return m }), shade(glass, 0.28)))
@@ -191,8 +164,8 @@ function meshGaming(p: string[]) {
   g.add(cyl(4.4, 5, 4.4, frame, { y: 8 }, 24), cyl(2.7, 2.7, 16, INK, { y: 12 }, 20), cyl(1.7, 1.7, 14, CHROME, { y: 27 }, 16))
   // 底盘 + 调节杆 + 坐垫
   g.add(rbox(24, 4, 26, INK, { y: 38.6, z: -2 }, 1.2), cylX(0.6, 15, INK, 17, 40.4, 2, 10), rbox(4, 1.2, 2.6, accent, { x: 25, y: 39.8, z: 2 }, 0.5))
-  g.add(slab(roundRect(50, 46, 9, 0, 2, 8), 3, frame, { axis: 'y', at: 42, bevel: 0.8 }), tagMat(slab(roundRect(52, 49, 10, 0, 2.6, 8), 7.4, knit, { axis: 'y', at: 44.4, bevel: 2.8, seg: 3 }), 'fabric'))
-  g.add(tagMat(tube(shrink(roundRect(52, 49, 10, 0, 2.6, 8), 2.4).map(([x, z]): V3 => [x, 51.1, z]), 0.4, accent, { seg: 56, radial: 5, closed: true }), 'fabric'))
+  g.add(outlineSlab(cornerRing(50, 46, 9, 0, 2, 8), 3, frame, { axis: 'y', at: 42, bevel: 0.8 }), tagMat(outlineSlab(cornerRing(52, 49, 10, 0, 2.6, 8), 7.4, knit, { axis: 'y', at: 44.4, bevel: 2.8, seg: 3 }), 'fabric'))
+  g.add(tagMat(tube(shrink(cornerRing(52, 49, 10, 0, 2.6, 8), 2.4).map(([x, z]): V3 => [x, 51.1, z]), 0.4, accent, { seg: 56, radial: 5, closed: true }), 'fabric'))
   // 靠背
   const back = at(0, 53, -20)
   back.rotation.x = -0.15
@@ -252,12 +225,12 @@ function beadJar(p: string[]) {
 function longToaster(p: string[]) {
   const [body, trim, lever] = p
   const g = new THREE.Group()
-  const o = roundRect(31, 14.4, 5.4, 0, 0, 8)
-  g.add(slab(o, 15.4, body, { axis: 'y', at: 2.4, bevel: 2, seg: 4, holes: [roundRect(25.4, 3.2, 1.2, 0, 0)] }), slab(shrink(o, 0.5), 2, trim, { axis: 'y', at: 1, bevel: 0.4 }), ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => cyl(1, 1, 1.2, INK, { x: sx * 10.6, z: sz * 4.2 }, 12))))
+  const o = cornerRing(31, 14.4, 5.4, 0, 0, 8)
+  g.add(outlineSlab(o, 15.4, body, { axis: 'y', at: 2.4, bevel: 2, seg: 4, holes: [cornerRing(25.4, 3.2, 1.2, 0, 0)] }), outlineSlab(shrink(o, 0.5), 2, trim, { axis: 'y', at: 1, bevel: 0.4 }), ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => cyl(1, 1, 1.2, INK, { x: sx * 10.6, z: sz * 4.2 }, 12))))
   // 槽口一圈铬边 + 槽底
-  g.add(slab(roundRect(29, 7.6, 2.6, 0, 0), 0.7, trim, { axis: 'y', at: 17.3, bevel: 0.2, holes: [roundRect(26.4, 4.4, 1.4, 0, 0)] }), box(27, 0.6, 5, '#3b3634', { y: 6 }))
+  g.add(outlineSlab(cornerRing(29, 7.6, 2.6, 0, 0), 0.7, trim, { axis: 'y', at: 17.3, bevel: 0.2, holes: [cornerRing(26.4, 4.4, 1.4, 0, 0)] }), box(27, 0.6, 5, '#3b3634', { y: 6 }))
   // 吐司：蘑菇边
-  const toast = (x: number) => at(x, 6.4, 0, slab([[-5, 0], [5, 0], [5, 8.4], ...smooth([[5.7, 9.4], [5.8, 11.4], [4.6, 13], [0, 13.6], [-4.6, 13], [-5.8, 11.4], [-5.7, 9.4]], 16), [-5, 8.4]], 1.5, '#c98b4a', { bevel: 0.3 }), ...[-1, 1].map((s) => slab([[-4.3, 0.6], [4.3, 0.6], [4.3, 8.6], ...smooth([[4.9, 9.6], [4.9, 11.2], [4, 12.3], [0, 12.8], [-4, 12.3], [-4.9, 11.2], [-4.9, 9.6]], 14), [-4.3, 8.6]], 0.3, '#f0d3a0', { at: s * 0.72, bevel: 0.05 })))
+  const toast = (x: number) => at(x, 6.4, 0, outlineSlab([[-5, 0], [5, 0], [5, 8.4], ...smooth([[5.7, 9.4], [5.8, 11.4], [4.6, 13], [0, 13.6], [-4.6, 13], [-5.8, 11.4], [-5.7, 9.4]], 16), [-5, 8.4]], 1.5, '#c98b4a', { bevel: 0.3 }), ...[-1, 1].map((s) => outlineSlab([[-4.3, 0.6], [4.3, 0.6], [4.3, 8.6], ...smooth([[4.9, 9.6], [4.9, 11.2], [4, 12.3], [0, 12.8], [-4, 12.3], [-4.9, 11.2], [-4.9, 9.6]], 14), [-4.3, 8.6]], 0.3, '#f0d3a0', { at: s * 0.72, bevel: 0.05 })))
   g.add(toast(-6.3), toast(6.3))
   // 右端：导槽 + 压杆；正面：火力旋钮和三只小灯
   g.add(rbox(0.5, 9, 1.4, INK, { x: 15.4, y: 5.4 }, 0.2), rbox(2.4, 1.4, 4.6, lever, { x: 16.6, y: 11.6 }, 0.5))

@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { ball, cup, cyl, markWater, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, G, glow, holePanel, rng, shell, type AssetDef } from '../kit'
 import { P, PI, cappedTube, centerXZInPlace, fitBuild, litDeep, noOutlineDeep, rod3, type TubeOpts, type V3 } from '../geo'
+import { boxWire, pathWire, rimGlass } from '../clearEdge'
 import { I, J, M, N, R, definer, type Build, type Dims, type Pal } from '../packkit'
 
 /** 分类在调用处写 pets；除挂起形态外 build 之后按包围盒居中、贴地 */
@@ -208,7 +209,9 @@ function domeDoor(rr: number, t: number, s: number, ya: number, yb: number, colo
 
 /** 透明盒：底 + 四壁，外尺寸 w × h × d，at y0 */
 function clearBox(w: number, h: number, d: number, t: number, y0 = 0, a = 0.22, color = C.glass) {
-  return clear(tray(w, h, d, t, color, { y: y0 }, 0.2), color, a)
+  const g = new THREE.Group()
+  g.add(clear(tray(w, h, d, t, color, { y: y0 }, 0.2), color, a), boxWire(w, h, d, color, { y: y0 }))
+  return g
 }
 
 /** 竖直三角板（xy 平面，底边 w、高 h，沿 z 厚 t） */
@@ -259,7 +262,7 @@ function wheel(rr: number, depth: number, color: string, standColor: string, sta
 /** 吊挂水瓶：瓶身竖直，底部的吸管斜着伸向 -x；原点在瓶底中心 */
 function bottle(rr: number, h: number, cap: string, nozzle = -1) {
   const g = new THREE.Group()
-  g.add(clear(cyl(rr, rr, h, C.glass, {}, 16), C.glass, 0.35))
+  g.add(rimGlass(cyl(rr, rr, h, C.glass, {}, 16), C.glass, 0.35))
   g.add(clear(cyl(rr - 0.3, rr - 0.3, h * 0.7, WATER, { y: 0.2 }, 16), WATER, 0.45))
   g.add(cyl(rr + 0.15, rr + 0.15, 1.6, cap, { y: -1.2 }, 16))
   g.add(rod3([0, -1.2, 0], [nozzle * 1.5, -4.2, 0], 0.25, STEEL, 8))
@@ -561,7 +564,7 @@ function hamsterCastle(p: string[]) {
   const tx = -19
   const ty = 30.6
   g.add(cyl(7.6, 7.6, 2.2, acc, { x: tx, y: ty }, 28))
-  g.add(clear(cyl(7, 7, 12, C.glass, { x: tx, y: ty + 2.2 }, 28), C.glass, 0.3))
+  g.add(rimGlass(cyl(7, 7, 12, C.glass, { x: tx, y: ty + 2.2 }, 28), C.glass, 0.3))
   g.add(cyl(7.6, 7.6, 1.6, acc, { x: tx, y: ty + 14.2 }, 28))
   const dome = ball(7, acc, { x: tx, y: ty + 15.8 }, [1, 0.55, 1])
   g.add(dome)
@@ -572,8 +575,7 @@ function hamsterCastle(p: string[]) {
   g.add(cyl(7, 7, 0.4, CHIP, { x: px, y: 1 }, 24))
   const half = new THREE.Mesh(new THREE.SphereGeometry(8, 28, 12, 0, PI * 2, 0, PI / 2), toon(C.glass, { transparent: 0.28 }))
   half.position.set(px, 6, 0)
-  half.userData.noOutline = true
-  g.add(half)
+  g.add(rimGlass(half, C.glass, 0.28))
   g.add(torus(8, 0.5, shade(acc, -0.1), { x: px, y: 6, rx: PI / 2 }))
   g.add(P(hamster('#a8a0a0', true), px, 1.4, 1, 0, 0.8))
   // 管道：主笼右壁 → 瞭望舱；二楼塔 → 主笼屋顶
@@ -583,14 +585,14 @@ function hamsterCastle(p: string[]) {
     [px - 10.5, 9, 3],
     [px - 7.6, 6, 2],
   ]
-  g.add(clear(cappedTube(tubeA, 2.6, C.glass, { ...TUBE, seg: 40, caps: false }), C.glass, 0.3))
+  g.add(rimGlass(cappedTube(tubeA, 2.6, C.glass, { ...TUBE, seg: 40, caps: false }), C.glass, 0.3))
   const tubeB: V3[] = [
     [tx + 7, ty + 9, 0],
     [tx + 13, ty + 12, 0],
     [4, ty + 9, -4],
     [6, ty + 0.4, -6],
   ]
-  g.add(clear(cappedTube(tubeB, 2.6, C.glass, { ...TUBE, seg: 40, caps: false }), C.glass, 0.3))
+  g.add(rimGlass(cappedTube(tubeB, 2.6, C.glass, { ...TUBE, seg: 40, caps: false }), C.glass, 0.3))
   for (const [x, y, z, rx, rz] of [
     [cx + W / 2 + 0.6, 17, 4, 0, PI / 2],
     [px - 7.9, 6.2, 2, 0, PI / 2 + 0.6],
@@ -606,7 +608,7 @@ function hamsterOrb(p: string[]) {
   const [tint, band] = p
   const g = new THREE.Group()
   const r = 9
-  g.add(clear(ball(r, tint, { y: r }), tint, 0.32))
+  g.add(rimGlass(ball(r, tint, { y: r }), tint, 0.32))
   g.add(torus(r - 0.25, 0.45, band, { y: r }))
   g.add(P(cyl(3.6, 3.6, 0.7, band, {}, 24), r - 0.75, r, 0, 0, 0, PI / 2))
   g.add(P(cyl(1.2, 1.2, 0.9, shade(band, -0.15), {}, 16), r - 0.2, r, 0, 0, 0, PI / 2))
@@ -630,7 +632,7 @@ function hamsterCarrier(p: string[]) {
   g.add(tray(W, 7, D, 0.9, base, {}, 0.4))
   g.add(rbox(W - 1.8, 2.5, D - 1.8, CHIP, { y: 0.9 }, 0.4))
   // 透明上罩：四壁
-  g.add(clear(G(rbox(W, 7, 0.4, C.glass, { y: 7, z: D / 2 - 0.2 }, 0.15), rbox(W, 7, 0.4, C.glass, { y: 7, z: -D / 2 + 0.2 }, 0.15), rbox(0.4, 7, D - 0.8, C.glass, { x: W / 2 - 0.2, y: 7 }, 0.15), rbox(0.4, 7, D - 0.8, C.glass, { x: -W / 2 + 0.2, y: 7 }, 0.15)), C.glass, 0.28))
+  g.add(clear(G(rbox(W, 7, 0.4, C.glass, { y: 7, z: D / 2 - 0.2 }, 0.15), rbox(W, 7, 0.4, C.glass, { y: 7, z: -D / 2 + 0.2 }, 0.15), rbox(0.4, 7, D - 0.8, C.glass, { x: W / 2 - 0.2, y: 7 }, 0.15), rbox(0.4, 7, D - 0.8, C.glass, { x: -W / 2 + 0.2, y: 7 }, 0.15)), C.glass, 0.28), boxWire(W, 7.2, D, C.glass, { y: 7 }))
   // 顶盖：透气孔板
   const holes = [] as { kind: 'circle'; x: number; y: number; r: number }[]
   for (let i = 0; i < 6; i++) for (const yy of [3.3, 6.3, 9.3]) holes.push({ kind: 'circle', x: -6.5 + i * 2.6, y: yy + 0.6, r: 0.6 })
@@ -1146,12 +1148,23 @@ function goldfishBowl(p: string[]) {
     pos.setXYZ(i, x * (1 + 0.05 * k), y + 0.9 * k, z * (1 + 0.05 * k))
   }
   geo.computeVertexNormals()
-  const mat = toon(C.glass, { transparent: 0.24 }).clone()
-  mat.side = THREE.DoubleSide
-  const glass = new THREE.Mesh(geo, mat)
-  glass.position.y = base
-  glass.userData.noOutline = true
-  g.add(glass)
+  // 单层的回转面：外面一层朝外，里面再衬一层翻面的，从波浪口往里看也有玻璃
+  const back = geo.clone()
+  back.setIndex([...geo.index!.array].reverse())
+  back.scale(0.985, 1, 0.985)
+  back.computeVertexNormals()
+  for (const x of [geo, back]) {
+    const glass = rimGlass(new THREE.Mesh(x, toon(C.glass)), C.glass, x === geo ? 0.24 : 0.12)
+    glass.position.y = base
+    g.add(glass)
+  }
+  // 波浪口沿：沿最上面一圈顶点走一道细线
+  const lip: V3[] = []
+  for (let i = 0; i <= 64; i++) {
+    const k = i * prof.length + prof.length - 1
+    lip.push([pos.getX(k), pos.getY(k) + base, pos.getZ(k)])
+  }
+  g.add(pathWire(lip, C.glass, 0.12))
   // 水、砂
   const inner = (y: number) => {
     let r = 0
@@ -1317,7 +1330,7 @@ function petFountain(p: string[]) {
   const [body, accent, light] = p
   const g = new THREE.Group()
   g.add(cup(10, 9, 6.5, 0.8, body))
-  g.add(clear(cyl(8.6, 8.6, 6.8, C.glass, { y: 6.2 }, 32), C.glass, 0.3))
+  g.add(rimGlass(cyl(8.6, 8.6, 6.8, C.glass, { y: 6.2 }, 32), C.glass, 0.3))
   g.add(clear(cyl(8.1, 8.1, 5.8, WATER, { y: 6.5 }, 32), WATER, 0.4))
   g.add(cup(10.2, 8.8, 3, 0.7, accent, { y: 12.6 }))
   g.add(markWater(clear(cyl(9.3, 9.3, 0.3, WATER, { y: 14.6 }, 32), WATER, 0.5)))

@@ -6,7 +6,7 @@
 
 import { fnv1a } from './hash'
 import { boxOverlaps, dist, edgesOf, fixtureBox, openingsOn, pointInPolygon, uid, type Box, type Furniture, type Plan, type Room, type Vec } from './model'
-import { ASSET_MAP, type AssetMeta } from './three/assetIndex'
+import { ASSET_MAP, assetMemo, type AssetMeta } from './three/assetIndex'
 import { screenPoint, type ScreenPanel } from './three/assetMeta'
 import { fitsOnSurface, snapToClip, toLocal, toWorld } from './surface'
 import { furnitureBox } from './snap'
@@ -14,7 +14,7 @@ import { boxInsideWalls } from './place'
 import { levelOf, type Household, type Member } from './household'
 import { wallThicknessAt } from './walls'
 import { isMainAppliance } from './appliance'
-import { hasTag, type Sel } from './three/tags'
+import { hasTag, type Sel, isTower } from './three/tags'
 import { hasScreen } from './three/screenContent'
 import { flatFront, modelsMeet, panelFront } from './three/meshclip'
 import { HARD_ZONES, type Occupancy, type PlaceOpts } from './occupancy'
@@ -49,10 +49,8 @@ const isOfficeChair = (f: Furniture) => hasTag(def(f), 'office-chair', 'gaming-c
 const isSeat = (f: Furniture) => hasTag(def(f), 'seat')
 const isLaptop = (f: Furniture) => hasTag(def(f), 'laptop')
 const isKeyboard = (f: Furniture) => hasTag(def(f), 'keyboard')
-/** 台式主机：机箱、迷你主机 */
-export const isTower = (d?: AssetMeta) => !!d && (d.type === 'pc' || d.id === 'of-mini-pc')
 /** 显示器（有屏幕面板、不是电视 / 一体机） */
-export const isMonitor = (d?: AssetMeta) => !!d?.screens?.length && d.type !== 'tv' && d.id !== 'of-aio'
+export const isMonitor = (d?: AssetMeta) => !!d?.screens?.length && d.type !== 'tv' && d.type !== 'aio-pc'
 /** 能放电脑的书桌 / 工作台（desk 标签不含园艺台、焊接台） */
 const isDeskDef = (d?: AssetMeta) => !!d && !!d.surface && !d.prop && !d.mount && hasTag(d, 'desk')
 /** 屏幕顶边能夹东西的（显示器、电视、一体机） */
@@ -64,15 +62,28 @@ const round1 = (v: number) => Math.round(v * 10) / 10
  * 一件素材里装多块屏的旧素材（prop-monitor-dual、mon-triple-22、mon-combo-hv）已停用，这里不用
  */
 type Rig = 'single' | 'dual' | 'triple' | 'portrait' | 'combo' | 'ultrawide'
-/** 横放的单屏（多屏组合也从这里挑） */
-const LANDSCAPE = ['prop-monitor', 'prop-monitor-27', 'mon-slim-22', 'mon-slim-24', 'mon-slim-27', 'mon-pivot-27', 'mon-uhd-32', 'mon-alu-27', 'mon-arm-27', 'mon-round-24']
-const PORTRAIT = ['mon-portrait-24', 'mon-pivot-27-v']
-const ULTRAWIDE = ['mon-uw-34', 'mon-uw-49']
-/** 设计 / 摄影偏好的大屏、铝合金，程序员偏好的窄边框、升降、支臂 */
-const FOR_DESIGN = new Set(['mon-alu-27', 'mon-uhd-32', 'mon-pivot-27'])
-const FOR_CODE = new Set(['mon-slim-22', 'mon-slim-24', 'mon-slim-27', 'mon-pivot-27', 'mon-arm-27'])
-/** 笔记本旁边接的外接屏 */
-const LAPTOP_EXT = ['prop-monitor', 'mon-slim-22', 'mon-slim-24', 'mon-portable-16', 'mon-arm-27']
+/**
+ * 单屏显示器按屏幕尺寸分：竖屏（高 > 宽）、带鱼 / 超宽（宽 ≥ 76 且宽高比过 2）、便携（宽 < 45）、其余是横屏（多屏组合也从这里挑）。
+ * 电竞款另配给玩家；占桌面太深的（夹在桌沿的长支臂）不用
+ */
+type ScreenShape = 'landscape' | 'portrait' | 'ultrawide' | 'portable'
+function screenShape(a: AssetMeta): ScreenShape | null {
+  if (a.type !== 'monitor' || !a.prop || a.screens?.length !== 1 || a.d > 32 || hasTag(a, 'gaming-gear', 'set-piece')) return null
+  const { w, h } = a.screens[0]
+  return h > w ? 'portrait' : w >= 76 && w > h * 2 ? 'ultrawide' : w < 45 ? 'portable' : 'landscape'
+}
+const shapeIds = assetMemo<string, string[]>()
+function monitorsOf(...shapes: ScreenShape[]): string[] {
+  const key = shapes.join('|')
+  let ids = shapeIds.get(key)
+  if (!ids) {
+    const ok = [...ASSET_MAP.values()].filter((a) => shapes.includes(screenShape(a)!))
+    shapeIds.set(key, (ids = ok.sort((a, b) => a.w - b.w).map((a) => a.id)))
+  }
+  return ids
+}
+/** 笔记本旁边接的外接屏：小于 25 寸的横屏、便携屏 */
+const laptopExt = () => monitorsOf('landscape', 'portable').filter((id) => ASSET_MAP.get(id)!.w <= 55)
 /** 两侧屏往里转的角度（度） */
 const SIDE_DEG: Record<'dual' | 'triple' | 'combo', number> = { dual: 14, triple: 28, combo: 22 }
 /** 并排的两台屏幕边框之间留的缝 */
@@ -211,8 +222,8 @@ export function workstations(c: DeskCtx) {
   for (const s of seats) {
     if (!s.chair || !hasTag(def(s.chair), 'gaming-chair') || !canHave(s)) continue
     const game = s.owner ? levelOf(s.owner, 'gaming') : 1
-    const ids = game >= 3 ? ['of-pc-mid', 'of-pc-full'] : ['of-pc-mid-plain', 'of-pc-itx', 'of-pc-mid']
-    give(s, d.pick(ids.filter((id) => ASSET_MAP.has(id))))
+    // 重度玩家配电竞机箱，其余配素面的
+    give(s, d.pick(d.find('pc', (a) => hasTag(a, 'gaming-gear') === game >= 3)).id)
   }
 
   // 5. 摆：主机（桌下 / 桌上）+ 显示器组合 + 键盘
@@ -226,7 +237,7 @@ export function workstations(c: DeskCtx) {
     if (!laptops.length) continue
     const heavy = !!s.owner && ['programmer', 'designer', 'engineer', 'researcher', 'streamer'].includes(s.owner.job)
     const ext = heavy && rand() < 0.45
-    if (ext) placeOnDesk(c, s, d.pick(LAPTOP_EXT.filter((id) => ASSET_MAP.has(id))), 0, 'back')
+    if (ext) placeOnDesk(c, s, d.pick(laptopExt()), 0, 'back')
     placeOnDesk(c, s, d.pick(laptops).id, ext ? 1 : 0, ext ? 'front' : 'mid')
   }
   SEATS.set(d, seats)
@@ -418,7 +429,7 @@ function pairMice(c: DeskCtx) {
     if (!parent || !def(parent)?.surface) continue
     const near = d.out.some((m) => m !== k && d.parentOf.get(m.id) === parent.id && hasTag(def(m), 'mouse') && Math.hypot(m.x - k.x, m.y - k.y) < 50)
     if (near) continue
-    const mouse = /^of-kb-.*-rgb$/.test(k.asset) ? 'of-mouse-rgb' : 'of-mouse'
+    const mouse = hasTag(kd, 'gaming-gear') ? 'of-mouse-rgb' : 'of-mouse'
     const md = ASSET_MAP.get(mouse)
     if (!md) continue
     const lk = toLocal(parent, k)
@@ -559,7 +570,7 @@ function setupDesktop(c: DeskCtx, s: Seat, weighted: <T>(items: [T, number][]) =
   for (const o of onSeat(c, s)) if (isMonitor(def(o))) d.out = d.out.filter((x) => x !== o && d.parentOf.get(x.id) !== o.id)
   const asset = s.desktop!
   const tw = ASSET_MAP.get(asset)!
-  const mini = asset === 'of-mini-pc'
+  const mini = hasTag(tw, 'mini-pc')
   // 双人桌：主机放各自外侧；单人桌随机一侧
   const side = s.x ? Math.sign(s.x) : rand() < 0.5 ? -1 : 1
   let tower: Furniture | null = null
@@ -613,7 +624,7 @@ function setupDesktop(c: DeskCtx, s: Seat, weighted: <T>(items: [T, number][]) =
   if (mini) placeOnDesk(c, s, asset, 0, 'back', side > 0 ? hi + 9 : lo - 9)
   // 键盘：座位上还没有就补一把，放在显示器正前方
   if (!onSeat(c, s).some(isKeyboard)) {
-    const kb = d.find(gamer ? /^of-kb-.*-rgb$/ : /^(of-kb-(tkl|full|60)|prop-keyboard-mouse)$/, (a) => !!a.prop && a.w <= s.zone * 0.7)
+    const kb = d.find('keyboard', (a) => !!a.prop && a.type === 'keyboard' && hasTag(a, 'gaming-gear') === gamer && a.w <= s.zone * 0.7)
     if (kb.length) placeOnDesk(c, s, d.pick(kb).id, 0, 'front', mid)
   }
   return true
@@ -630,18 +641,19 @@ interface RigUnits {
 function pickLandscape(c: DeskCtx, s: Seat, maxW: number, gamer: boolean, single: boolean) {
   const dd = def(s.desk)!
   const job = s.owner?.job
+  const landscape = monitorsOf('landscape')
   const ok = (id: string) => {
     const a = ASSET_MAP.get(id)
     return !!a && a.w <= maxW && a.d <= dd.d * 0.6
   }
-  const pool: [string, number][] = LANDSCAPE.filter(ok).map((id) => {
+  const pool: [string, number][] = landscape.filter(ok).map((id) => {
     let w = 1
-    if ((job === 'designer' || job === 'photographer') && FOR_DESIGN.has(id)) w = 4
-    if (job === 'programmer' && FOR_CODE.has(id)) w = 2.5
+    if ((job === 'designer' || job === 'photographer') && hasTag(ASSET_MAP.get(id), 'for-designer')) w = 4
+    if (job === 'programmer' && hasTag(ASSET_MAP.get(id), 'for-coder')) w = 2.5
     if (s.owner && s.owner.age < 16 && id === 'mon-round-24') w = 3
     return [id, w]
   })
-  if (single && gamer && ok('of-monitor-gaming')) pool.push(['of-monitor-gaming', LANDSCAPE.length * 0.6])
+  if (single && gamer && ok('of-monitor-gaming')) pool.push(['of-monitor-gaming', landscape.length * 0.6])
   if (!pool.length) return null
   let r = c.rand() * pool.reduce((t, [, w]) => t + w, 0)
   for (const [id, w] of pool) if ((r -= w) <= 0) return id
@@ -658,7 +670,7 @@ function rigUnits(c: DeskCtx, s: Seat, rig: Rig, avail: number, gamer: boolean):
     return id ? { main: id, sides: [], deg: 0 } : null
   }
   if (rig === 'portrait' || rig === 'ultrawide') {
-    const ids = fit(rig === 'portrait' ? PORTRAIT : ULTRAWIDE)
+    const ids = fit(monitorsOf(rig === 'portrait' ? 'portrait' : 'ultrawide'))
     if (!ids.length) return null
     // 49 寸超宽多半是重度玩家、主播的
     const big = rig === 'ultrawide' && ids.length > 1 && (gamer || s.owner?.job === 'streamer') && c.rand() < 0.4
@@ -673,7 +685,7 @@ function rigUnits(c: DeskCtx, s: Seat, rig: Rig, avail: number, gamer: boolean):
     return id ? { main: id, sides: [[-1, id], [1, id]], deg: SIDE_DEG.triple } : null
   }
   // combo：竖屏放在一侧（多半是右边），横屏居中
-  const pv = fit(PORTRAIT)
+  const pv = fit(monitorsOf('portrait'))
   if (!pv.length) return null
   const p = c.d.pick(pv)
   const pw = ASSET_MAP.get(p)!.w * cos(SIDE_DEG.combo)
@@ -795,8 +807,8 @@ function screenCams(c: DeskCtx, extras = true) {
 }
 
 /** 贴的便签（不含一大组的 sn-trio）和桌面便签 */
-const stickNotes = () => [...ASSET_MAP.values()].filter((a) => a.id.startsWith('sn-') && a.stick && a.w <= 10.5 && a.h <= 11)
-const deskNotes = () => [...ASSET_MAP.values()].filter((a) => a.id.startsWith('sn-desk'))
+const stickNotes = () => [...ASSET_MAP.values()].filter((a) => hasTag(a, 'sticky-note') && a.stick && a.w <= 10.5 && a.h <= 11)
+const deskNotes = () => [...ASSET_MAP.values()].filter((a) => hasTag(a, 'desk-note'))
 
 /** 贴附物在墙面上的竖直范围 vs 其他东西的竖直范围 */
 function zRange(f: Furniture): [number, number] {
@@ -835,6 +847,8 @@ function bezelNotes(c: DeskCtx, mon: Furniture, n: number) {
   const xs = screens.map((s) => s.x)
   const edges: { s: ScreenPanel; side: number }[] = screens.length === 1 ? [-1, 1].map((side) => ({ s: screens[0], side })) : [{ s: screens[xs.indexOf(Math.min(...xs))], side: -1 }, { s: screens[xs.indexOf(Math.max(...xs))], side: 1 }]
   const used: { e: number; y0: number; y1: number }[] = []
+  // 紧挨着显示器的台灯这类：伸出屏幕外的半张便签会贴进它里面
+  const near = c.d.out.filter((o) => o !== mon && c.d.parentOf.get(o.id) === c.d.parentOf.get(mon.id) && !def(o)?.stick)
   let done = 0
   for (let t = 0; t < n * 4 && done < n; t++) {
     const ei = Math.floor(c.rand() * edges.length)
@@ -847,6 +861,9 @@ function bezelNotes(c: DeskCtx, mon: Furniture, n: number) {
     const [u0, u1] = [Math.max(u - a.w / 2, -s.w / 2), Math.min(u + a.w / 2, s.w / 2)]
     const [lx, lz] = screenPoint(s, u, panelFront(mon.asset, screens.indexOf(s), u0, u1, y - a.h / 2, y + a.h / 2) + 0.06)
     const p = toWorld(mon, lx, lz)
+    const nb = furnitureBox(a.id, p.x, p.y, mon.rot)
+    const nz = (mon.z ?? 0) + y
+    if (near.some((o) => boxOverlaps(nb, furnitureBox(o.asset, o.x, o.y, o.rot)) && nz - a.h / 2 < zRange(o)[1] && nz + a.h / 2 > zRange(o)[0])) continue
     stickNote(c, a.id, p.x, p.y, mon.rot - ((s.ry ?? 0) * 180) / Math.PI, (mon.z ?? 0) + y, mon)
     used.push({ e: ei, y0: y - a.h / 2, y1: y + a.h / 2 })
     done++
@@ -924,7 +941,8 @@ export function fridgeSpot(fr: Furniture, a: AssetMeta, stuck: Furniture[], rand
       return Math.abs(toLocal(fr, o).x - lx) < (od.w + a.w) / 2 + 1 && Math.abs((o.z ?? 0) - z) < (od.h + a.h) / 2 + 1
     })
     if (clash) continue
-    const face = flatFront(fd.id, lx - a.w / 2 - 0.5, lx + a.w / 2 + 0.5, z - a.h / 2 - 0.5, z + a.h / 2 + 0.5)
+    // 四周留 2：便签随手贴歪（tiltStuck）时边角不碰到旁边的把手
+    const face = flatFront(fd.id, lx - a.w / 2 - 2, lx + a.w / 2 + 2, z - a.h / 2 - 2, z + a.h / 2 + 2)
     if (face === null) continue
     const p = toWorld(fr, lx, face + 0.3)
     return { x: round1(p.x), y: round1(p.y), z: round1(z) }

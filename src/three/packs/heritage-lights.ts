@@ -4,22 +4,14 @@
 import * as THREE from 'three'
 import { ball, box, cyl, markMirror, puck, rbox, shade, torus } from '../toon'
 import { C, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
-import { PI, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, fitWall, lathe, litOutlined, mesh, noOutline, rod3, sideSlab, tube, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, fitWall, lathe, litOutlined, mesh, noOutline, range, rod3, sideSlab, smooth, tube, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { CL, CN, F, define, type Build, type Pal } from '../packkit'
 
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const FLAME = '#ffe0a0'
 const CRYSTAL = '#bcd9f0'
 const GLASS = '#b9d6dc'
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 /** 壁挂件：背面贴到 -d/2，最低点落在 mount */
 const wall = (build: (p: string[]) => THREE.Object3D, mount: number, d: number): Build => (p) => fitWall(build(p), mount, d)
 
@@ -35,11 +27,6 @@ function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = []
 const oval = (rx: number, ry: number, cx: number, cy: number, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
 /** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
 const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
-/** 过控制点的平滑曲线 */
-function smooth(pts: V2[], n = 24): V2[] {
-  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
-  return c.getPoints(n).map((q): V2 => [q.x, q.y])
-}
 /** 一片叶子：从 (x, y) 往角度 a（弧度，0 朝上、顺时针）伸出长 l */
 const leaf = (x: number, y: number, z: number, a: number, l: number, w: number, color: string) =>
   at(x, y, z, ball(1, color, { y: l * 0.5 }, [w, l * 0.56, 0.9], [8, 6]), box(w * 0.3, l * 0.7, 0.4, shade(color, -0.1), { y: l * 0.14, z: 0.75 })).rotateZ(-a)
@@ -599,10 +586,10 @@ export const HERITAGE_LIGHTS: AssetDef[] = [
   define('hl-cn-mirror', '海棠窗镜', 'deco', [61.9, 3.4, 61.9], MIRROR_CN, wall(begoniaMirror, 124, 3.4), { type: 'mirror', tags: ['mirror', 'decor'], mats: ['wood', 'metal', 'wood'], mount: 124 }),
   define('hl-cl-mirror', '鎏金花冠镜', 'deco', [53, 5, 81], MIRROR_CL, wall(crownMirror, 112, 5), { type: 'mirror', tags: ['mirror', 'decor'], mats: ['metal', 'paint'], mount: 112 }),
   define('hl-fh-mirror', '拱窗镜', 'deco', [66, 6.6, 86], MIRROR_FH, wall(archMirror, 108, 6.6), { type: 'mirror', tags: ['mirror', 'decor'], mats: ['paint', 'wood', 'metal'], mount: 108 }),
-  define('hl-cn-moon-shelf', '月洞多宝格', 'storage', [72, MD.d, 72], MOON_PALS, wall(moonShelf, MD.mount, MD.d), { type: 'shelving', tags: ['cabinet', 'decor', 'open-shelf'], mats: ['wood', 'paint', 'metal'], mount: MD.mount, surfaces: MD_SURFS }),
-  define('hl-fh-plate-rack', '木格盘子架', 'storage', [PR.w, PR.d, PR.h], RACK_PALS, wall(plateRack, PR.mount, PR.d), { type: 'shelving', tags: ['cabinet', 'decor'], mats: ['paint', 'wood', 'ceramic', 'ceramic'], mount: PR.mount, surface: PR.mount + PR.h, surfaceShape: [rectPoly(-38, -7.4, 38, 7.4)] }),
+  define('hl-cn-moon-shelf', '月洞多宝格', 'storage', [72, MD.d, 72], MOON_PALS, wall(moonShelf, MD.mount, MD.d), { type: 'shelving', tags: ['cabinet', 'decor', 'open-shelf', 'wall-decor'], mats: ['wood', 'paint', 'metal'], mount: MD.mount, surfaces: MD_SURFS }),
+  define('hl-fh-plate-rack', '木格盘子架', 'storage', [PR.w, PR.d, PR.h], RACK_PALS, wall(plateRack, PR.mount, PR.d), { type: 'shelving', tags: ['cabinet', 'decor', 'wall-decor'], mats: ['paint', 'wood', 'ceramic', 'ceramic'], mount: PR.mount, surface: PR.mount + PR.h, surfaceShape: [rectPoly(-38, -7.4, 38, 7.4)] }),
   define('hl-cn-tri-screen', '窗棂条屏', 'deco', [78, 2.3, 78.6], SCREEN_PALS, wall(triScreen, 106, 2.3), { type: 'wall-art', tags: ['decor'], mats: ['wood', 'paint', 'paint', 'paint'], mount: 106 }),
   define('hl-cl-plate-wall', '描金瓷盘挂组', 'deco', [67.2, 3.1, 62.2], PLATE_PALS, wall(plateWall, 118, 3.1), { type: 'wall-art', tags: ['decor'], mats: ['ceramic', 'ceramic', 'metal'], mount: 118 }),
   define('hl-fh-star-quilt', '锯齿星拼布挂毯', 'deco', [83, 3.9, 73.1], QUILT_PALS, wall(starQuilt, 110, 3.9), { type: 'wall-art', tags: ['decor'], mats: ['fabric', 'fabric', 'fabric', 'wood'], mount: 110 }),
-  define('hl-cl-mantel', '壁炉饰架', 'deco', [116, 20, 48.7], MANTEL_PALS, wall(mantel, 98, 20), { type: 'decor', tags: ['decor'], mats: ['paint', 'metal', 'ceramic', 'leather'], mount: 98 }),
+  define('hl-cl-mantel', '壁炉饰架', 'deco', [116, 20, 48.7], MANTEL_PALS, wall(mantel, 98, 20), { type: 'decor', tags: ['decor', 'wall-decor'], mats: ['paint', 'metal', 'ceramic', 'leather'], mount: 98 }),
 ]

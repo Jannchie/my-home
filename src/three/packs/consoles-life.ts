@@ -364,6 +364,8 @@ function ps4(p: string[]) {
   g.add(sideExtrude([[-13.8, 0], [14.2, 0], [15.0, 2.5], [-13.0, 2.5]], 27.5, body, 0, 0.3))
   g.add(sideExtrude([[-12.6, 2.4], [14.4, 2.4], [14.6, 2.9], [-12.4, 2.9]], 26.6, BLACK, 0, 0.1))
   g.add(sideExtrude([[-12.6, 2.8], [15.0, 2.8], [16.0, 5.3], [-11.6, 5.3]], 27.5, body, 0, 0.3))
+  // 背面是斜切面（侧面轮廓 [-12.6, 2.8]–[-11.6, 5.3]）：接口板顺着斜面贴
+  g.add(P(G(rearPanel(26.4, 2.1, 'console', body, 0, 0)), 0, 3, -12.55, Math.atan2(1, 2.5)))
   g.add(rbox(13.2, 0.3, 26.4, top, { x: -6.6, y: 5.15, z: 2.2 }, 0.12))
   g.add(lit(rbox(0.45, 0.3, 26, light, { x: 3.2, y: 5.2, z: 2.2 }, 0.1), light, 0.85))
   g.add(lit(rbox(25.5, 0.25, 0.3, light, { y: 2.55, z: 14.4 }, 0.1), light))
@@ -685,6 +687,7 @@ function sfc(p: string[]) {
   const g = new THREE.Group()
   g.add(rbox(20, 4.5, 24, body, {}, 2.0))
   g.add(rbox(17, 2.4, 20, body, { y: 4.0, z: -1 }, 1.6))
+  g.add(rearPanel(15.5, 1.3, 'console', body, -12, 1.6))
   g.add(rbox(11, 0.5, 3, BLACK, { y: 6.2, z: -4 }, 0.2))
   g.add(rbox(10.4, 5.6, 2.0, cart, { y: 6.4, z: -4 }, 0.4))
   g.add(rbox(8.4, 3.2, 0.3, '#ffd6e0', { y: 8.0, z: -2.95 }, 0.1))

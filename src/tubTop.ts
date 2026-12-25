@@ -14,8 +14,9 @@
 import { fixtureDepth, type Fixture, type Vec } from './model'
 import type { Guide } from './snap'
 import { fitsOnFixture, fixtureTop, toLocal, toWorld } from './surface'
-import { ASSET_MAP } from './three/assetIndex'
+import { ASSET_MAP, ASSETS } from './three/assetIndex'
 import { lidSizeFor } from './three/bathLids'
+import { hasTag } from './three/tags'
 
 /** 离浴缸一端多近（cm）就吸到那一端 */
 export const TUB_END_SNAP = 12
@@ -36,10 +37,11 @@ export interface TubPose {
 
 /** 盖着的盖子换成和浴缸配套的规格；不是分规格的盖子、或没有配套规格时原样返回 */
 export function lidFor(tub: Fixture, asset: string) {
-  const m = /^bx-lid-(roll|panel)-\d+x\d+$/.exec(asset)
-  const s = m && lidSizeFor(tub.w, fixtureDepth(tub))
-  const id = s ? `bx-lid-${m![1]}-${s.w}x${s.d}` : asset
-  return ASSET_MAP.has(id) ? id : asset
+  const lid = ASSET_MAP.get(asset)
+  if (!hasTag(lid, 'tub-lid') || lid?.form !== 'closed') return asset
+  const s = lidSizeFor(tub.w, fixtureDepth(tub))
+  // 组合板比标称窄 0.5，差 1 以内就算这个规格
+  return (s && ASSETS.find((a) => a.series === lid.series && a.form === 'closed' && Math.abs(a.w - s.w) <= 1 && Math.abs(a.d - s.d) <= 1)?.id) || asset
 }
 
 /** 能摆东西的浴缸（淋浴房的矮底盘没有边沿） */

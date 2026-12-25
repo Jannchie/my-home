@@ -5,7 +5,8 @@
 import * as THREE from 'three'
 import { ball, box, cached, cup, cyl, rbox, shade, torus, tray, type At } from '../toon'
 import { C, holePanel, rng, slab, type AssetDef, type Fx } from '../kit'
-import { G, P, PI, cylX, fitGroup, ghost, lathe, latheAt, lit, mesh, noOutline, rod3, taperRod3, tube, type V2, type V3 } from '../geo'
+import { G, P, PI, cylX, fitGroup, lathe, latheAt, lit, mesh, noOutline, rod3, taperRod3, tube, type V2, type V3 } from '../geo'
+import { rimGlass } from '../clearEdge'
 import { CL, CN, F, I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
 // ---------- 固定色 ----------
@@ -353,7 +354,7 @@ function bubbleTea(p: string[]) {
       const d = rIn(y) - 0.42
       o.add(noOutline(bead(0.5, PEARL, { x: Math.cos(a) * d, y, z: Math.sin(a) * d }, undefined, GRAIN)))
     }
-    o.add(ghost(latheAt([[0, 0], [2.9, 0], [3.8, 13], [3.55, 13], [2.68, 0.3], [0, 0.3]], GLASS, {}, 24), GLASS, 0.3))
+    o.add(rimGlass(latheAt([[0, 0], [2.9, 0], [3.8, 13], [3.55, 13], [2.68, 0.3], [0, 0.3]], GLASS, {}, 24), GLASS, 0.3))
     // 封膜 + 贴纸 + 粗吸管（斜插）
     o.add(pad(3.85, 0.35, film, { y: 12.85 }))
     o.add(noOutline(bead(1.5, sticker, { y: 7.4, z: rOut(7.4) }, [1, 1, 0.1])))
@@ -627,7 +628,7 @@ function breakfastPlate(p: string[]) {
   const gz = -1.5
   g.add(pad(4.1, 0.5, coaster, { x: gx, z: gz }))
   g.add(noOutline(cyl(2.92, 2.48, 7.4, JUICE, { x: gx, y: 0.95, z: gz }, 20)))
-  g.add(ghost(latheAt([[0, 0], [2.7, 0], [3.3, 10.5], [3.1, 10.5], [2.55, 0.4], [0, 0.4]], GLASS, { x: gx, y: 0.5, z: gz }, 24), GLASS, 0.3))
+  g.add(rimGlass(latheAt([[0, 0], [2.7, 0], [3.3, 10.5], [3.1, 10.5], [2.55, 0.4], [0, 0.4]], GLASS, { x: gx, y: 0.5, z: gz }, 24), GLASS, 0.3))
   return fitGroup(g)
 }
 
@@ -777,7 +778,7 @@ function shavedIce(p: string[]) {
   c.add(ball(0.9, '#d6263a', { y: 16.3 }))
   c.add(rod3([0, 17, 0], [0.5, 18.2, 0.2], 0.1, '#6e4f37', 5))
   // 高脚玻璃碗
-  c.add(ghost(latheAt([[0, 0], [3.2, 0], [3.2, 0.5], [0.9, 1], [0.9, 2.6], [3, 3.4], [5.6, 5.2], [6.6, 8.2], [6.3, 8.2], [5.4, 5.5], [2.8, 3.8], [0, 3.6]], glassC), glassC, 0.35))
+  c.add(rimGlass(latheAt([[0, 0], [3.2, 0], [3.2, 0.5], [0.9, 1], [0.9, 2.6], [3, 3.4], [5.6, 5.2], [6.6, 8.2], [6.3, 8.2], [5.4, 5.5], [2.8, 3.8], [0, 3.6]], glassC), glassC, 0.35))
   // 小勺：勺头埋在冰里，柄斜伸出来
   c.add(taperRod3([3, 10.2, 2.2], [5.9, 15.8, 4.3], 0.32, 0.4, spoon, 8))
   c.add(bead(0.5, spoon, { x: 5.9, y: 15.8, z: 4.3 }))
@@ -992,10 +993,10 @@ function charcuterie(p: string[]) {
 function ramuneBottle(label: string, cap: string) {
   const o = new THREE.Group()
   // 瓶身、汽水、标签都是 20 段
-  o.add(ghost(latheAt([[0, 0.4], [2.6, 0.4], [2.6, 9.4], [2.2, 10.9], [1.2, 12], [0, 12]], '#c8f0ec', {}, 20), '#c8f0ec', 0.55))
+  o.add(rimGlass(latheAt([[0, 0.4], [2.6, 0.4], [2.6, 9.4], [2.2, 10.9], [1.2, 12], [0, 12]], '#c8f0ec', {}, 20), '#c8f0ec', 0.55))
   // 玻璃弹珠：没开封时被气压顶在瓶口，贴着瓶盖下沿
   o.add(bead(0.8, '#f2ffff', { y: 17.8 }))
-  o.add(ghost(latheAt([[0, 0], [2.6, 0], [2.9, 0.4], [2.9, 9.5], [2.5, 11], [1.5, 12.2], [1.25, 12.9], [1.9, 13.8], [1.9, 15.2], [1.35, 16.2], [1.35, 18.6], [1.7, 18.8], [1.7, 19.5], [0, 19.5]], '#8fd8d0', {}, 20), '#8fd8d0', 0.38))
+  o.add(rimGlass(latheAt([[0, 0], [2.6, 0], [2.9, 0.4], [2.9, 9.5], [2.5, 11], [1.5, 12.2], [1.25, 12.9], [1.9, 13.8], [1.9, 15.2], [1.35, 16.2], [1.35, 18.6], [1.7, 18.8], [1.7, 19.5], [0, 19.5]], '#8fd8d0', {}, 20), '#8fd8d0', 0.38))
   o.add(wallBand(2.9, 3, 2.9, 8, label, {}, 20))
   o.add(noOutline(bead(1.1, cap, { y: 5.5, z: 3 }, [1, 1, 0.12])))
   o.add(cyl(1.85, 1.85, 1.2, cap, { y: 18.5 }, 16))
@@ -1189,7 +1190,7 @@ function healthKettle(p: string[]) {
     const d = 6.22 - rr * 0.8
     g.add(noOutline(bead(rr, big ? JUJUBE : GOJI, { x: Math.cos(a) * d, y: Y + 3 + r() * 4.6, z: Math.sin(a) * d, ry: -a }, [0.8, 1.3, 1], big ? undefined : GRAIN)))
   }
-  g.add(ghost(latheAt([[0, 0], [6, 0], [6.5, 2], [6.5, 9], [6, 12.5], [5.6, 13.6], [5.3, 13.6], [5.7, 12.4], [6.2, 9], [6.2, 2], [5.75, 0.3], [0, 0.3]], GLASS, { y: Y }, SEG), GLASS, 0.3))
+  g.add(rimGlass(latheAt([[0, 0], [6, 0], [6.5, 2], [6.5, 9], [6, 12.5], [5.6, 13.6], [5.3, 13.6], [5.7, 12.4], [6.2, 9], [6.2, 2], [5.75, 0.3], [0, 0.3]], GLASS, { y: Y }, SEG), GLASS, 0.3))
   g.add(noOutline(latheAt([[6.12, 12.5], [5.72, 13.65]], STEEL, { y: Y }, SEG)))
   // 壶嘴（左）和把手（右）：上下两条横臂的里端收在玻璃壁里，不伸进壶内
   g.add(rbox(1.9, 1, 2.2, STEEL, { x: -6.2, y: Y + 12.9, rz: 0.5 }, 0.4))
@@ -1254,7 +1255,7 @@ function kakigoriMachine(p: string[]) {
   g.add(pad(6.4, 2, body, { y: 13.5, z: 1 }))
   // 冰仓：透明筒里一块方冰，上面压着带螺杆的压盘
   g.add(rbox(7, 5.4, 7, '#dff3fb', { y: 15.6, z: 1 }, 1.2))
-  g.add(ghost(latheAt([[5.3, 0], [5.3, 8.5], [5, 8.5], [5, 0]], GLASS, { y: 15.5, z: 1 }), GLASS, 0.32))
+  g.add(rimGlass(latheAt([[5.3, 0], [5.3, 8.5], [5, 8.5], [5, 0]], GLASS, { y: 15.5, z: 1 }), GLASS, 0.32))
   g.add(cyl(4.5, 4.5, 0.9, STEEL, { y: 21, z: 1 }, 20))
   g.add(cyl(0.75, 0.75, 11.5, STEEL, { y: 21.9, z: 1 }, 10))
   g.add(cyl(1.6, 1.9, 1, shade(body, -0.08), { y: 30, z: 1 }, 12))

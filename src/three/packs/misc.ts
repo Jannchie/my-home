@@ -7,6 +7,7 @@ import { artFace, artOverride } from '../artwork'
 import { C, G, S, ellipsePoly, glow, holePanel, legs, rectPoly, rng, shell, type AssetDef, type Fx, type StyleTag, paintPanel, paintLandscape, paintFlower, paintAbstract } from '../kit'
 import { drawerLv, drawerOf, hollow, slideDoor, swingDoor } from '../cabinetKit'
 import { PI, clearMat, lit, mesh, noOutline, rod3, type V3 } from '../geo'
+import { bough, crane, dotAt, haze, inCm, mixHex, pinePad, through } from '../brush'
 
 const { nordic: N, modern: M, japanese: J, industrial: I, retro: R } = S
 
@@ -122,6 +123,64 @@ function chaTansu(p: string[]) {
   return g
 }
 
+/** 六曲一隻的金地松鹤图：每扇画自己那一段，展开是连着的一幅 */
+function byobuArt(paper: string, gold: string, part: number, parts: number) {
+  return inCm(26, (g, w, h) => {
+    const leafGold = mixHex(gold, paper, 0.35)
+    g.fillStyle = leafGold
+    g.fillRect(0, 0, w, h)
+    // 金箔一张张贴出来的接缝
+    g.strokeStyle = mixHex(gold, paper, 0.62)
+    g.lineWidth = 0.18
+    for (let y = 11.5; y < h; y += 11.5) {
+      g.beginPath()
+      g.moveTo(0, y)
+      g.lineTo(w, y)
+      g.stroke()
+    }
+    for (const x of [8.7, 17.4]) {
+      g.beginPath()
+      g.moveTo(x, 0)
+      g.lineTo(x, h)
+      g.stroke()
+    }
+    g.translate(-part * w, 0)
+    const VW = w * parts
+    dotAt(g, 124, 25, 8.5, J.shu)
+    // 水面和岸
+    g.fillStyle = '#3f6a8c'
+    g.beginPath()
+    g.moveTo(58, h)
+    g.bezierCurveTo(74, 116, 96, 126, 112, 116)
+    g.bezierCurveTo(126, 108, 144, 114, VW, 106)
+    g.lineTo(VW, h)
+    g.fill()
+    g.strokeStyle = '#dfe9ea'
+    g.lineWidth = 0.5
+    for (let k = 0; k < 6; k++) {
+      through(g, [[72 + k * 3, 122 + k * 3], [92, 125 + k * 2.6], [110, 121 + k * 3], [130, 118 + k * 3.4], [VW, 113 + k * 4]])
+      g.stroke()
+    }
+    g.fillStyle = '#5f7a4a'
+    g.beginPath()
+    g.moveTo(0, 116)
+    g.bezierCurveTo(24, 108, 46, 116, 66, h)
+    g.lineTo(0, h)
+    g.fill()
+    haze(g, 34, 14, 60, 7, mixHex(gold, '#ffffff', 0.35))
+    haze(g, 118, 96, 56, 6, mixHex(gold, '#ffffff', 0.35))
+    // 老松：主干从左下斜着拧上去，横枝探到右边
+    const bark = '#5a4030'
+    bough(g, [[18, 128], [26, 100], [16, 78], [34, 58], [30, 36], [44, 22]], 9, 3, bark)
+    bough(g, [[24, 74], [44, 72], [62, 62], [84, 64], [104, 54]], 5, 1.4, bark)
+    bough(g, [[33, 52], [52, 42], [68, 40]], 3.4, 1.2, bark)
+    for (const [x, y, r] of [[12, 60, 11], [46, 20, 13], [28, 32, 12], [70, 38, 12], [54, 48, 10], [62, 64, 11], [84, 60, 12], [105, 52, 11], [42, 78, 10], [6, 88, 9]] as const) pinePad(g, x, y, r, '#2f5f45', '#86a878')
+    crane(g, 100, 28, 11, -1)
+    crane(g, 137, 62, 10, -1)
+    crane(g, 84, 100, 9, 1)
+  })
+}
+
 function byobu(p: string[]) {
   const [frame, paper, acc] = p
   const g = new THREE.Group()
@@ -134,13 +193,7 @@ function byobu(p: string[]) {
   for (let i = 0; i < n; i++) {
     // 框底着地（以前整扇屏风离地 2cm 悬空）
     const pg = G(rbox(seg, 148, 2, frame, {}, 0.8), rbox(seg - 4, 138, 2.8, paper, { y: 5 }, 0.4))
-    // 金云
-    // 金云、朱日：加厚往里嵌进纸面（纸面在 z = 1.4，以前浮在 0.2 外），正面位置不变
-    pg.add(noOutline(rbox(seg - 4, 9, 1, acc, { y: 104 + (i % 3) * 7, z: 1.7 }, 0.3)))
-    pg.add(noOutline(rbox(seg - 4, 6, 1, acc, { y: 30 + ((i + 1) % 2) * 6, z: 1.7 }, 0.3)))
-    if (i === 4) pg.add(disc(7, J.shu, 0, 128, 1.7, 0.8))
-    if (i < 3)
-      for (let k = 0; k < 3; k++) pg.add(noOutline(ball(1.4, C.sakura, { x: -8 + k * 7, y: 70 + ((k * 13 + i * 7) % 24), z: 1.6 }, [1, 1, 0.3])))
+    pg.add(paintPanel(seg - 4, 138, `jp-byobu-${paper}-${acc}-${i}`, byobuArt(paper, acc, i, n), { y: 5, z: 1.45 }, 0, 1024))
     pg.position.set((xs[i] + xs[i + 1]) / 2, 0, (zs[i] + zs[i + 1]) / 2)
     pg.rotation.y = Math.atan2(-(zs[i + 1] - zs[i]), dx)
     g.add(pg)

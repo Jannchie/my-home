@@ -4,26 +4,13 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, rbox, shade, toon, torus } from '../toon'
 import { C, type AssetDef, type Fx } from '../kit'
-import { PI, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, ghost, lathe, lit, mesh, noOutline, rod3, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, ghost, lathe, lit, mesh, noOutline, range, rod3, turn, type V2, type V3 } from '../geo'
 import { CL, CN, F, I, M, N, PROP, R, define, type Pal } from '../packkit'
 
 const COPPER = '#c27a4e'
 const IRON = '#3f4044'
 const STEEL = '#c3c7cc'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
-/** 整组转一下 */
-function turn<T extends THREE.Object3D>(o: T, rx: number, ry = 0, rz = 0): T {
-  o.rotation.set(rx, ry, rz)
-  return o
-}
 /** 绕竖轴一圈摆 n 个 */
 const around = (n: number, r: number, f: (i: number, a: number) => THREE.Object3D, a0 = 0) => range(n).map((i) => {
   const a = a0 + (i / n) * PI * 2

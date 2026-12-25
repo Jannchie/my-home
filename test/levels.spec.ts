@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { decorate } from '/src/decorate'
 import { generatePlan } from '/src/generate-region'
-import { matchSel } from '/src/three/tags'
+import { hasTag, matchSel } from '/src/three/tags'
 import { INTEREST_TIERS, generateHousehold, levelCap, levelOf, type Household, type InterestId, type Lv } from '/src/household'
 import { ASSET_MAP } from '/src/three/assets'
 import { JP_OPTS, genJp, penetration, range, rectCorners } from './helpers'
@@ -146,7 +146,7 @@ describe('地区特色物件', () => {
     for (const seed of range(1, 6)) {
       const plan = gen(seed, 'jp', 3)
       const f = decorate(plan, seed, 'auto', withLevel(generateHousehold(plan, seed), 'photo', 4))
-      for (const c of f.filter((x) => /^of-(camera-showcase|dry-)/.test(x.asset))) {
+      for (const c of f.filter((x) => hasTag(ASSET_MAP.get(x.asset), 'camera-case'))) {
         const d = ASSET_MAP.get(c.asset)!
         // 在柜子占地范围内、高度落在柜内某一层上的东西
         const a = (c.rot * Math.PI) / 180
@@ -156,7 +156,7 @@ describe('地区特色物件', () => {
         const levels = new Set(inside.map((x) => Math.round(x.z!)))
         const shelfCount = (d.surfaces ?? []).filter((l) => l.kind !== 'hook').length
         if (levels.size < shelfCount) bad.push(`seed ${seed} ${c.asset} 只有 ${levels.size}/${shelfCount} 层有东西`)
-        const odd = inside.filter((x) => !/^of-(camera|lens|action-cam)/.test(x.asset))
+        const odd = inside.filter((x) => !['camera', 'lens'].includes(ASSET_MAP.get(x.asset)!.type!))
         if (odd.length) bad.push(`seed ${seed} ${c.asset} 里有无关摆件 ${odd.map((x) => x.asset).join(',')}`)
       }
     }

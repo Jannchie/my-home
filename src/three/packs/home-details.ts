@@ -907,7 +907,7 @@ export const HOME_DETAILS: AssetDef[] = [
   }),
   define('hd-trophy-cabinet', '奖杯陈列柜', 'living', [TC.w, TC.d, TC.h], TC_PALS, trophyCabinet, {
     type: 'display-cabinet',
-    tags: ['collection-shelf'],
+    tags: ['collection-shelf', 'trophy-case'],
     mats: ['wood', 'wood', 'metal'],
     surface: TC.h,
     surfaces: lv.ys.map((y) => ({ y, h: lv.clear - 1.2, inside: true, glass: true, shape: [rectPoly(-TC.w / 2 + TC.t + 1, TC_Z - (TC.d - TC_DOOR) / 2 + TC.t + 1, TC.w / 2 - TC.t - 1, TC_Z + (TC.d - TC_DOOR) / 2 - 1)] })),

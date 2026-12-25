@@ -201,7 +201,7 @@ export function yardBlocked(plan: Plan, me: Box, c: Vec) {
 
 /** 楼梯下敞开的储物角里放得下的东西（整块在储物角里、不高于它）不算撞到楼梯 */
 function underStairs(plan: Plan, f: Fixture, me: Box, h: number) {
-  if (f.kind !== 'stairs' || f.under !== 'open' || f.id.endsWith('~hole')) return false
+  if (f.kind !== 'stairs' || f.under !== 'open' || f.ghost === 'stair-hole') return false
   const z = stairUnderZone(f, riseOf(plan, floorOf(plan, f)))
   if (!z || h > z.clear) return false
   const b = bbox(underZonePoly(f, z))

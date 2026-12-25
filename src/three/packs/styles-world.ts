@@ -6,8 +6,9 @@
 import * as THREE from 'three'
 import { ball, cup, cyl, markMirror, puck, rbox, toon, torus, tray } from '../toon'
 import { artFace } from '../artwork'
+import { bough, dotAt, mixHex, pinePad, plum, through, type Bloom } from '../brush'
 import { C, ellipsePoly, gridHoles, hangingPipe, holePanel, paintPanel, pipeHook, rectPoly, type AssetDef, type Poly, type SurfaceDef } from '../kit'
-import { batten, cappedTube, centerGroup, cylX, cylZ, glassPane, latheAt, lit, mesh, noOutlineDeep, rod3, type V3 } from '../geo'
+import { batten, cappedTube, centerGroup, cylX, cylZ, glassPane, latheAt, lit, mesh, noOutlineDeep, rod3, type V2, type V3 } from '../geo'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
 import { drawerLv, drawerOf, hollow, slideDoor, swingDoor } from '../cabinetKit'
 import { BRASS, CHN, CLS, EU, FA, FH, IRON, TUBE, ZH, brassPlate, cabriole, carving, lowerSeat, paintPatchwork, prism, sidePrism, slabY, strip, tone, turnedLeg, waistBase, weizi, type P2 } from './styles-world/common'
@@ -21,131 +22,153 @@ const r = rectPoly
 // 画面
 // =====================================================================
 
-/** 用正弦叠加出一条起伏的山脊线 */
-function ridge(t: number, f: number[], ph: number) {
-  let v = 0
-  for (let i = 0; i < f.length; i++) v += Math.sin(t * f[i] + ph * (i + 1)) / (i + 1)
-  return v
-}
-
 /**
  * 水墨山水长卷：parts 幅拼成一整幅，part 是第几幅（屏风每扇画一段，合起来是连续的画面）。
  */
-function paintShanshui(ground: string, ink: string, accent: string, part = 0, parts = 1) {
+function paintShanshui(ground: string, accent: string, part = 0, parts = 1) {
   return (g: CanvasRenderingContext2D, W: number, H: number) => {
     const VW = W * parts
     const X = (t: number) => t * VW - part * W
+    const ink = '#2f3a3c'
+    g.lineCap = 'round'
+    g.lineJoin = 'round'
     g.fillStyle = ground
     g.fillRect(0, 0, W, H)
-    // 红日
-    g.fillStyle = accent
-    g.beginPath()
-    g.arc(X(0.78), H * 0.2, Math.min(W, H) * (parts > 1 ? 0.1 : 0.07), 0, Math.PI * 2)
-    g.fill()
-    const layer = (base: number, amp: number, f: number[], ph: number, color: string) => {
-      g.fillStyle = color
+    dotAt(g, X(parts > 1 ? 0.86 : 0.78), H * 0.16, H * 0.045, accent)
+    /** 一重山：峰是 [位置, 高度, 半宽]，上青下绿渐淡到云里，山体上几笔皴 */
+    const range = (base: number, peaks: [number, number, number][], top: string, foot: string) => {
+      const y = (t: number) => base - Math.max(0.012, ...peaks.map(([c, h, w]) => h * Math.max(0, 1 - (Math.abs(t - c) / w) ** 1.35))) - 0.007 * Math.sin(t * 90) - 0.004 * Math.sin(t * 211)
+      const grad = g.createLinearGradient(0, H * (base - Math.max(...peaks.map((q) => q[1]))), 0, H * base)
+      grad.addColorStop(0, top)
+      grad.addColorStop(0.55, foot)
+      grad.addColorStop(1, ground)
       g.beginPath()
-      g.moveTo(X(0), H)
-      for (let i = 0; i <= 80; i++) {
-        const t = i / 80
-        g.lineTo(X(t), H * (base - amp * (0.55 + 0.45 * ridge(t * 6, f, ph))))
-      }
-      g.lineTo(X(1), H)
+      g.moveTo(X(-0.02), H * base)
+      for (let i = 0; i <= 160; i++) g.lineTo(X(-0.02 + (i / 160) * 1.04), H * y(-0.02 + (i / 160) * 1.04))
+      g.lineTo(X(1.02), H * base)
       g.closePath()
+      g.fillStyle = grad
       g.fill()
-    }
-    layer(0.55, 0.28, [1.3, 3.1, 7.7], 0.4, tone(ink, 0.5))
-    // 云雾带
-    g.fillStyle = ground
-    g.fillRect(0, H * 0.56, W, H * 0.04)
-    layer(0.78, 0.3, [2.1, 4.3, 9.1], 1.7, tone(ink, 0.25))
-    g.fillStyle = ground
-    g.fillRect(0, H * 0.79, W, H * 0.03)
-    layer(0.98, 0.16, [3.3, 5.9, 11.3], 2.9, ink)
-    // 松树（只画在第二段）
-    const pine = (cx: number, by: number, s: number) => {
-      g.strokeStyle = ink
-      g.lineWidth = Math.max(2, s * 0.06)
+      g.strokeStyle = mixHex(top, ink, 0.45)
+      g.lineWidth = H * 0.0028
       g.beginPath()
-      g.moveTo(cx, by)
-      g.quadraticCurveTo(cx + s * 0.15, by - s * 0.5, cx - s * 0.05, by - s)
-      g.stroke()
-      g.fillStyle = tone(ink, 0.08)
-      for (let k = 0; k < 4; k++) {
-        g.beginPath()
-        g.ellipse(cx + (k % 2 ? s * 0.18 : -s * 0.16), by - s * (0.45 + k * 0.17), s * 0.28, s * 0.07, 0, 0, Math.PI * 2)
-        g.fill()
+      for (let i = 0; i <= 160; i++) {
+        const t = -0.02 + (i / 160) * 1.04
+        if (i) g.lineTo(X(t), H * y(t))
+        else g.moveTo(X(t), H * y(t))
       }
+      g.stroke()
+      g.lineWidth = H * 0.002
+      for (const [c, h, w] of peaks)
+        for (const k of [-0.5, -0.26, -0.06, 0.16, 0.36, 0.56]) {
+          const t = c + k * w
+          const y0 = y(t) + 0.012
+          through(g, [[X(t), H * y0], [X(t + k * w * 0.1), H * (y0 + h * 0.14)], [X(t + k * w * 0.32), H * (y0 + h * 0.26)]])
+          g.stroke()
+        }
     }
-    pine(X(0.32), H * 0.86, H * 0.22)
-    pine(X(0.36), H * 0.88, H * 0.16)
-    // 小舟
-    g.fillStyle = ink
+    range(0.52, [[0.1, 0.18, 0.13], [0.3, 0.28, 0.1], [0.42, 0.2, 0.1], [0.66, 0.24, 0.12], [0.92, 0.16, 0.14]], '#a9bcc0', mixHex('#c9d4d0', ground, 0.4))
+    range(0.68, [[0.02, 0.2, 0.16], [0.2, 0.3, 0.11], [0.52, 0.17, 0.11], [0.78, 0.33, 0.11], [0.9, 0.22, 0.12]], '#4f7f8c', '#8fb09a')
+    // 飞瀑
+    g.strokeStyle = '#f4f6f2'
+    g.lineWidth = H * 0.009
+    through(g, [[X(0.735), H * 0.5], [X(0.73), H * 0.56], [X(0.738), H * 0.66]])
+    g.stroke()
+    range(0.86, [[0.06, 0.2, 0.17], [0.33, 0.12, 0.13], [0.97, 0.17, 0.18]], '#3f7868', '#86a678')
+    // 江面几道水纹
+    g.strokeStyle = mixHex(ink, ground, 0.62)
+    g.lineWidth = H * 0.002
+    for (let k = 0; k < 9; k++) {
+      const t = 0.42 + ((k * 0.17) % 0.42)
+      through(g, [[X(t), H * (0.77 + k * 0.022)], [X(t + 0.04), H * (0.765 + k * 0.022)], [X(t + 0.09), H * (0.77 + k * 0.022)]])
+      g.stroke()
+    }
+    // 近岸和老松
+    g.fillStyle = '#4c5a48'
     g.beginPath()
-    g.ellipse(X(0.6), H * 0.68, H * 0.035, H * 0.008, 0, 0, Math.PI * 2)
+    g.moveTo(X(-0.02), H)
+    g.lineTo(X(-0.02), H * 0.88)
+    g.bezierCurveTo(X(0.12), H * 0.84, X(0.3), H * 0.88, X(0.46), H)
     g.fill()
+    const s = H * 0.3
+    const [tx, ty] = [X(0.24), H * 0.9]
+    bough(g, [[tx, ty], [tx + s * 0.12, ty - s * 0.4], [tx - s * 0.06, ty - s * 0.75], [tx + s * 0.1, ty - s * 1.1]], s * 0.075, s * 0.025, '#4a3a2e')
+    bough(g, [[tx + s * 0.08, ty - s * 0.48], [tx + s * 0.4, ty - s * 0.6]], s * 0.035, s * 0.015, '#4a3a2e')
+    for (const [dx, dy, r] of [[-0.24, -0.62, 0.2], [0.46, -0.58, 0.2], [0.24, -0.8, 0.17], [-0.12, -0.96, 0.19], [0.14, -1.12, 0.18]] as const) pinePad(g, tx + dx * s, ty + dy * s, r * s, '#2c4f40', '#7f9f80')
+    // 小舟、一行飞鸟
+    g.strokeStyle = ink
+    g.lineWidth = H * 0.008
+    through(g, [[X(0.57), H * 0.822], [X(0.6), H * 0.834], [X(0.635), H * 0.82]])
+    g.stroke()
+    g.lineWidth = H * 0.004
+    through(g, [[X(0.592), H * 0.822], [X(0.603), H * 0.798], [X(0.614), H * 0.822]])
+    g.stroke()
+    for (let k = 0; k < 5; k++) {
+      const [bx, by] = [X(0.5 + k * 0.026), H * (0.13 + k * 0.012)]
+      through(g, [[bx - H * 0.011, by - H * 0.006], [bx - H * 0.004, by - H * 0.007], [bx, by], [bx + H * 0.004, by - H * 0.007], [bx + H * 0.011, by - H * 0.006]])
+      g.lineWidth = H * 0.0026
+      g.stroke()
+    }
     // 题字（几笔竖排的墨点）+ 朱印
-    for (let k = 0; k < 6; k++) g.fillRect(X(0.12), H * (0.1 + k * 0.045), Math.max(2, H * 0.016), Math.max(2, H * 0.03))
+    for (let c = 0; c < 2; c++) for (let k = 0; k < 6 - c * 2; k++) dash(g, X(0.055) - c * H * 0.03, H * (0.08 + k * 0.03), H * 0.017, ink, k + c)
     g.fillStyle = accent
-    g.fillRect(X(0.12) - H * 0.005, H * 0.39, H * 0.03, H * 0.03)
+    g.fillRect(X(0.055) - H * 0.04, H * 0.215, H * 0.022, H * 0.022)
   }
+}
+
+/** 一个看不清的小楷字：横竖几笔 */
+function dash(g: CanvasRenderingContext2D, x: number, y: number, s: number, color: string, k: number) {
+  g.strokeStyle = color
+  g.lineWidth = s * 0.14
+  g.beginPath()
+  for (const v of [0.15, 0.5, 0.85]) {
+    if ((k + v * 10) % 3 < 1) continue
+    g.moveTo(x - s * 0.45, y + v * s)
+    g.lineTo(x + s * 0.45, y + v * s * 0.94)
+  }
+  g.moveTo(x + ((k % 3) - 1) * s * 0.15, y)
+  g.lineTo(x + ((k % 3) - 1) * s * 0.1, y + s)
+  g.stroke()
 }
 
 /** 黑漆描金梅花喜鹊：parts 幅连续 */
 function paintPlum(ground: string, branch: string, blossom: string, part = 0, parts = 1) {
   return (g: CanvasRenderingContext2D, W: number, H: number) => {
-    const VW = W * parts
-    const X = (t: number) => t * VW - part * W
     g.fillStyle = ground
     g.fillRect(0, 0, W, H)
-    g.strokeStyle = branch
+    g.save()
+    // 整幅高 100，宽按扇数铺开
+    g.scale(H / 100, H / 100)
+    const VW = (W * parts * 100) / H
+    g.translate((-part * W * 100) / H, 0)
     g.lineCap = 'round'
-    const br = (pts: P2[], lw: number) => {
-      g.lineWidth = Math.max(2, H * lw)
-      g.beginPath()
-      g.moveTo(X(pts[0][0]), H * pts[0][1])
-      for (let i = 1; i < pts.length; i++) g.lineTo(X(pts[i][0]), H * pts[i][1])
-      g.stroke()
-    }
-    br([[0.02, 0.95], [0.18, 0.7], [0.3, 0.62], [0.5, 0.42], [0.72, 0.36], [0.95, 0.2]], 0.02)
-    br([[0.3, 0.62], [0.38, 0.8], [0.46, 0.84]], 0.012)
-    br([[0.5, 0.42], [0.55, 0.22], [0.62, 0.15]], 0.012)
-    br([[0.72, 0.36], [0.8, 0.5], [0.9, 0.55]], 0.01)
-    const flower = (t: number, y: number, s: number) => {
-      g.fillStyle = blossom
-      for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * Math.PI * 2
-        g.beginPath()
-        g.arc(X(t) + Math.cos(a) * s, H * y + Math.sin(a) * s, s * 0.8, 0, Math.PI * 2)
-        g.fill()
-      }
-      g.fillStyle = branch
-      g.beginPath()
-      g.arc(X(t), H * y, s * 0.45, 0, Math.PI * 2)
-      g.fill()
-    }
-    const s = H * 0.018
-    for (const [t, y] of [[0.16, 0.72], [0.24, 0.65], [0.36, 0.78], [0.45, 0.83], [0.52, 0.38], [0.56, 0.24], [0.61, 0.16], [0.68, 0.37], [0.79, 0.48], [0.88, 0.54], [0.84, 0.29], [0.93, 0.22]] as P2[]) flower(t, y, s)
-    // 喜鹊
-    const bx = X(0.42)
-    const by = H * 0.5
-    g.fillStyle = branch
-    g.beginPath()
-    g.ellipse(bx, by, H * 0.05, H * 0.025, -0.3, 0, Math.PI * 2)
-    g.fill()
-    g.beginPath()
-    g.arc(bx + H * 0.045, by - H * 0.025, H * 0.017, 0, Math.PI * 2)
-    g.fill()
-    g.beginPath()
-    g.moveTo(bx - H * 0.04, by + H * 0.01)
-    g.lineTo(bx - H * 0.12, by + H * 0.05)
-    g.lineTo(bx - H * 0.11, by + H * 0.025)
-    g.closePath()
-    g.fill()
-    g.fillStyle = blossom
-    g.beginPath()
-    g.ellipse(bx + H * 0.005, by + H * 0.006, H * 0.025, H * 0.01, -0.3, 0, Math.PI * 2)
-    g.fill()
+    const X = (t: number) => t * VW
+    dotAt(g, X(0.8), 20, 9, mixHex(branch, ground, 0.45))
+    const gold: Bloom = { petal: branch, deep: mixHex(branch, ground, 0.4), line: mixHex(branch, ground, 0.55), core: blossom }
+    const ivory: Bloom = { petal: blossom, deep: branch, line: branch, core: branch }
+    const limbs: [V2[], number, number][] = [
+      [[[X(-0.02), 97], [X(0.1), 78], [X(0.2), 73], [X(0.3), 55], [X(0.45), 50], [X(0.6), 36], [X(0.78), 38], [X(0.98), 20]], 4, 0.8],
+      [[[X(0.2), 73], [X(0.32), 78], [X(0.44), 74], [X(0.58), 82]], 2, 0.5],
+      [[[X(0.3), 55], [X(0.27), 36], [X(0.34), 22], [X(0.32), 8]], 2.2, 0.5],
+      [[[X(0.6), 36], [X(0.63), 20], [X(0.57), 9]], 1.6, 0.4],
+      [[[X(0.68), 37], [X(0.78), 54], [X(0.92), 58]], 1.7, 0.4],
+      [[[X(0.1), 78], [X(0.06), 58], [X(0.1), 44]], 1.6, 0.4],
+    ]
+    for (const [pts, a, b] of limbs) bough(g, pts, a, b, mixHex(branch, ground, 0.25))
+    // 花沿枝疏密相间：开的、半开的、花蕾
+    limbs.forEach(([pts], l) =>
+      pts.slice(1).forEach(([x, y], i) => {
+        const [px, py] = pts[i]
+        for (const [k, t] of [0.3, 0.62, 0.95].entries()) {
+          const n = l * 7 + i * 3 + k
+          const bx = px + (x - px) * t + ((n * 37) % 7) - 3
+          const by = py + (y - py) * t + ((n * 53) % 9) - 5.5
+          if (n % 4 === 3) dotAt(g, bx, by, 1, branch)
+          else plum(g, bx, by, n % 3 ? 3 : 3.9, n % 2 ? gold : ivory, n)
+        }
+      }),
+    )
+    g.restore()
   }
 }
 
@@ -494,7 +517,7 @@ function screen4(p: string[]) {
     panel.add(holePanel(PW - 5.8, 34, 1.2, frame, gridHoles(PW - 5.8, 34, 3, 3, 1.8, 1.8), { y: 6.6 }))
     panel.add(rbox(PW - 5.8, 107, 0.8, tone(ground, -0.05), { y: 43 }, 0.2))
     const key = `sw-screen-${darkGround ? 'plum' : 'ink'}-${ground}-${accent}-${i}`
-    panel.add(paintPanel(PW - 6, 106.6, key, darkGround ? paintPlum(ground, accent, '#f3e2c8', i, 4) : paintShanshui(ground, frame, accent, i, 4), { y: 43.2, z: 0.45 }))
+    panel.add(paintPanel(PW - 6, 106.6, key, darkGround ? paintPlum(ground, accent, '#f3e2c8', i, 4) : paintShanshui(ground, accent, i, 4), { y: 43.2, z: 0.45 }, 0, 1024))
     panel.add(holePanel(PW - 5.8, 20, 1.2, frame, gridHoles(PW - 5.8, 20, 4, 2, 1.6, 1.6), { y: 153 }))
     // 站牙小脚
     for (const s of [-1, 1]) panel.add(rbox(5, 4, 9, frame, { x: s * (PW / 2 - 2.5) }, 0.8))
@@ -735,7 +758,7 @@ function zhongtang(p: string[]) {
     g.add(rbox(w + 1, 2, 1.6, rodC, { x, y: y0 + h + 3, z: -0.4 }, 0.5))
     for (const s of [-1, 1]) g.add(rod3([x + s * w * 0.3, y0 + h + 4.6, -0.4], [x, y0 + h + 11, -0.4], 0.25, CHN.ink, 4))
   }
-  scroll(0, 62, 150, ...artFace(0, `sw-zt-c-${paper}`, paintShanshui(paper, CHN.ink, '#c0392b')))
+  scroll(0, 62, 150, ...artFace(0, `sw-zt-c-${paper}`, paintShanshui(paper, '#c0392b')))
   scroll(-52, 20, 142, `sw-zt-l-${paper}`, paintCalligraphy(paper, CHN.ink, '松竹梅岁寒'))
   scroll(52, 20, 142, `sw-zt-r-${paper}`, paintCalligraphy(paper, CHN.ink, '山水月清风'))
   return centerGroup(g)

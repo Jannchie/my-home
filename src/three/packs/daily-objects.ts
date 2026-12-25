@@ -4,20 +4,12 @@
 import * as THREE from 'three'
 import { ball, box, capsule, cup, cyl, leaf, puck, rbox, shade, torus, tray } from '../toon'
 import { C, rng, type AssetDef } from '../kit'
-import { PI, cappedTube, cylX, cylZ, fitBuild, ghostOutlined, lathe, lit, mesh, noOutline, rod3, sideSlab, taperRod3, type V2, type V3 } from '../geo'
+import { PI, at, cappedTube, cylX, cylZ, fitBuild, ghostOutlined, lathe, lit, mesh, noOutline, range, rod3, sideSlab, taperRod3, type V2, type V3 } from '../geo'
 import { CL, CN, I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
 const BRASS = '#c9a25a'
 const LAMP = '#fff2b8'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 
 // ---------- 三联翻转沙漏：两根立柱架着一只能整个翻过来的框，框里并排三只不同颜色的沙漏 ----------
 

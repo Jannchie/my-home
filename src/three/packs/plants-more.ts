@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import { ball, cached, cloneWithHooks, cup, cyl, markWater, rbox, shade, torus, tray } from '../toon'
 import { C, paintPanel, rng, type AssetDef } from '../kit'
 import { fitGroup, fitWall, G, ghost, lathe, mesh, noOutline, PI, rod3, taperRod3, tube, type V2, type V3 } from '../geo'
+import { rimGlass, rimWire } from '../clearEdge'
 import { CL, CN, F, I, J, M, N, R, PROP, define, type Pal } from '../packkit'
 
 const SOIL = '#7f5f45'
@@ -1017,7 +1018,7 @@ function pennywort(p: string[]) {
   const R = 9
   const H = 15
   const t = 0.5
-  g.add(ghost(cup(R, R - 0.5, H, t, glass, {}, POT_SEG), glass, 0.3))
+  g.add(rimGlass(cup(R, R - 0.5, H, t, glass, {}, POT_SEG), glass, 0.3), rimWire(R - t / 2, H, glass), rimWire(R - 0.6, 0.12, glass))
   // 水：缸里的水体 + 水面（开着反射时换成会动的水）
   const wy = 10.4
   g.add(ghost(cyl(R - 1.1, R - 1.5, wy - 0.8, '#9fd4ef', { y: 0.6 }, 24), '#9fd4ef', 0.22))
@@ -1094,7 +1095,7 @@ function hyacinth(p: string[]) {
   const [glass, flower] = p
   const g = new THREE.Group()
   const t = 0.35
-  g.add(ghost(hollowLathe(HY_PROF, t, glass, 24), glass, 0.42))
+  g.add(rimGlass(hollowLathe(HY_PROF, t, glass, 24), glass, 0.42), rimWire(3.8, 17.4, glass), rimWire(3.15, 0.12, glass))
   // 水：瓶肚到细颈里的水 + 颈口的水面
   const water: V2[] = [[0.1, t + 0.1]]
   for (const [r, yy] of HY_PROF) if (yy > t + 0.2 && yy <= 12.6) water.push([r - t - 0.2, yy])

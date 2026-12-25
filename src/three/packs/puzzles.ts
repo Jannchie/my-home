@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { ball, cached, cyl, rbox, shade, toon, torus } from '../toon'
 import { C, S, rng, type AssetDef } from '../kit'
 import { G, P, PI, fitGroup, mesh } from '../geo'
+import { boxWire, rimGlass, rimWire } from '../clearEdge'
 import { CN, M, N, PROP, R, definer, type PalFlat } from '../packkit'
 
 /** 本包默认是桌面摆件（prop: true） */
@@ -245,15 +246,9 @@ function mirrorCube([metal]: string[]) {
 /** 三阶魔方放在亚克力底座上展示 */
 function cubeOnStand(p: string[]) {
   const g = new THREE.Group()
-  const stand = G(cyl(4, 4.4, 1, '#eef4f8', {}, 24), cyl(1.6, 2.2, 1.6, '#eef4f8', { y: 1 }, 16))
-  stand.traverse((m) => {
-    const mesh = m as THREE.Mesh
-    if (mesh.isMesh) {
-      mesh.material = toon('#eef4f8', { transparent: 0.45 })
-      mesh.userData.noOutline = true
-    }
-  })
-  g.add(stand)
+  const glass = '#d3e6f0'
+  g.add(rimGlass(G(cyl(4, 4.4, 1, glass, {}, 24), cyl(1.6, 2.2, 1.6, glass, { y: 1 }, 16)), glass, 0.5))
+  g.add(rimWire(4.33, 0.07, glass, 0.07), rimWire(4, 0.95, glass, 0.07), rimWire(1.55, 2.55, glass, 0.07))
   const c = cube(3, 5.6, false)(p)
   c.position.y = 2.6
   c.rotation.set(0.62, 0.78, 0)
@@ -268,7 +263,7 @@ function cubeShelf([frame, core, ...cols]: string[]) {
     const step = rbox(34, 1, 8, frame, { y: t * 8, z: -t * 4 + 4 }, 0.3)
     step.material = toon(frame, { transparent: 0.35 })
     step.userData.noOutline = true
-    g.add(step)
+    g.add(step, boxWire(34, 1, 8, frame, { y: t * 8, z: -t * 4 + 4 }))
     if (t) g.add(rbox(34, t * 8, 0.8, shade(frame, -0.05), { z: -t * 4 + 8 }, 0.2))
   }
   // 架上九个魔方有 400 多张贴纸，每张才 1cm 上下：用直角方片，整件从 4.6 万面降到 1 万以内

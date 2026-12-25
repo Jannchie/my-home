@@ -218,16 +218,17 @@ export function shell(
   d: number,
   t: number,
   color: THREE.ColorRepresentation,
-  opts: { front?: Hole[]; back?: Hole[]; left?: Hole[]; right?: Hole[]; top?: boolean; bottom?: boolean } = {},
+  opts: { front?: Hole[]; back?: Hole[]; left?: Hole[]; right?: Hole[]; top?: boolean; bottom?: boolean; /** 洞的圆角段数 */ seg?: number } = {},
 ) {
   const g = new THREE.Group()
+  const o = { seg: opts.seg }
   const y0 = opts.bottom === false ? 0 : t
   const ih = h - y0 - (opts.top === false ? 0 : t)
   // 前后板盖住全宽，左右板夹在中间
-  g.add(holePanel(w, ih, t, color, (opts.front ?? []).map((o) => moveHole(o, 1, -y0)), { y: y0, z: d / 2 - t / 2 }))
-  g.add(holePanel(w, ih, t, color, (opts.back ?? []).map((o) => moveHole(o, -1, -y0)), { y: y0, z: -d / 2 + t / 2, ry: Math.PI }))
-  g.add(holePanel(d - t * 2, ih, t, color, (opts.right ?? []).map((o) => moveHole(o, 1, -y0)), { x: w / 2 - t / 2, y: y0, ry: Math.PI / 2 }))
-  g.add(holePanel(d - t * 2, ih, t, color, (opts.left ?? []).map((o) => moveHole(o, 1, -y0)), { x: -w / 2 + t / 2, y: y0, ry: -Math.PI / 2 }))
+  g.add(holePanel(w, ih, t, color, (opts.front ?? []).map((o) => moveHole(o, 1, -y0)), { y: y0, z: d / 2 - t / 2 }, undefined, o))
+  g.add(holePanel(w, ih, t, color, (opts.back ?? []).map((o) => moveHole(o, -1, -y0)), { y: y0, z: -d / 2 + t / 2, ry: Math.PI }, undefined, o))
+  g.add(holePanel(d - t * 2, ih, t, color, (opts.right ?? []).map((o) => moveHole(o, 1, -y0)), { x: w / 2 - t / 2, y: y0, ry: Math.PI / 2 }, undefined, o))
+  g.add(holePanel(d - t * 2, ih, t, color, (opts.left ?? []).map((o) => moveHole(o, 1, -y0)), { x: -w / 2 + t / 2, y: y0, ry: -Math.PI / 2 }, undefined, o))
   if (opts.bottom !== false) g.add(rbox(w, t, d, color, {}, Math.min(t * 0.4, 1)))
   if (opts.top !== false) g.add(rbox(w, t, d, color, { y: h - t }, Math.min(t * 0.4, 1)))
   return g
@@ -251,8 +252,10 @@ export function paintPanel(
   draw: (g: CanvasRenderingContext2D, W: number, H: number) => void,
   at: { x?: number; y?: number; z?: number; rx?: number; ry?: number } = {},
   emissive = 0,
+  /** 画布长边的像素上限：满幅的大画（屏风）给 1024 */
+  maxPx = 512,
 ) {
-  const pxPerCm = Math.min(12, 512 / Math.max(w, h))
+  const pxPerCm = Math.min(maxPx > 512 ? 24 : 12, maxPx / Math.max(w, h))
   const W = Math.max(16, Math.round(w * pxPerCm))
   const H = Math.max(16, Math.round(h * pxPerCm))
   const k = `${key}|${W}x${H}`
@@ -284,6 +287,27 @@ export function paintPanel(
   m.rotation.set(at.rx ?? 0, at.ry ?? 0, 0)
   m.userData.noOutline = true
   m.receiveShadow = true
+  return m
+}
+
+/** 圆形的画面（团扇、圆盘）：半径 r，朝 +z，圆心在 (0, 0)；画的时候当成 2r × 2r 的方画布 */
+export function paintRound(r: number, key: string, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, seg = 40) {
+  const m = paintPanel(r * 2, r * 2, key, draw, {}, 0, 1024)
+  m.geometry = cached(`pd${r},${seg}`, () => new THREE.CircleGeometry(r, seg)) as THREE.BufferGeometry as THREE.PlaneGeometry
+  return m
+}
+
+/** 盘面的画：沿盘子内面的轮廓 [半径, 高]（从口沿到圆心）铺一层，从正上方投影，画布顶边朝后（-z） */
+export function paintPlate(profile: [number, number][], key: string, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, seg = 32) {
+  const R = profile[0][0]
+  const m = paintPanel(R * 2, R * 2, key, draw, {}, 0, 768)
+  m.geometry = cached(`ppl${JSON.stringify(profile)},${seg}`, () => {
+    const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg)
+    const p = g.getAttribute('position')
+    const uv = g.getAttribute('uv')
+    for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (2 * R), 0.5 - p.getZ(i) / (2 * R))
+    return g
+  }) as THREE.BufferGeometry as THREE.PlaneGeometry
   return m
 }
 

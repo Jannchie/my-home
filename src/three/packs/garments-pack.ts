@@ -375,7 +375,7 @@ const PIPE_PAL: Pal[] = [
   ['japanese', [J.hinoki, J.dark]],
   ['industrial', [I.walnut, I.iron]],
 ]
-export const PIPE_WIDTHS = [60, 90, 120, 150, 180, 240]
+const PIPE_WIDTHS = [60, 90, 120, 150, 180, 240]
 const PIPES: AssetDef[] = PIPE_WIDTHS.map((w) =>
   define(`gm-closet-pipe-${w}`, '衣柜挂杆（枕棚）', 'storage', [w, PIPE.d, PIPE.shelfY + PIPE.shelfT - PIPE.mount], PIPE_PAL, closetPipe(w), {
     sizeLabel: `${w}`,

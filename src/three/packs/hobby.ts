@@ -8,6 +8,7 @@ import { artOverride } from '../artwork'
 import { hollow, swingDoor } from '../cabinetKit'
 import { P, PI, batten, centerGroup, cylX, cylZ, ghostOutlined, litOutlined, mesh, noOutline, rod3, type V3 } from '../geo'
 import { I, J, M, N, PROP, R, define, type PalFlat } from '../packkit'
+import { qinghua } from '../porcelain'
 
 const MIR = '#cfdfe9'
 const SCREEN = '#bfe3ff'
@@ -966,11 +967,8 @@ function teacupSaucer(p: string[]) {
   const y0 = 0.95
   g.add(cup(4.6, 2.6, 5.2, 0.35, porc, { y: y0 }))
   g.add(torus(rAt(4.6, 2.6, 5.2, 4.7) + 0.05, 0.12, rim, { y: y0 + 4.7, rx: PI / 2 }))
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2 + 0.5
-    const rr = rAt(4.6, 2.6, 5.2, 2.8)
-    g.add(noOutline(ball(0.4, dot, { x: Math.cos(a) * rr, y: y0 + 2.8, z: Math.sin(a) * rr }, [1, 1, 1])))
-  }
+  // 杯身一圈玫瑰花环
+  g.add(qinghua([[2.6, 0.2], [4.6, 5.02]], [0.5, 4.5], porc, dot, [{ kind: 'rose', y0: 1.2, y1: 4.1, n: 5 }], 32).translateY(y0))
   g.add(cyl(rAt(4.6, 2.6, 5.2, 4.3) - 0.42, rAt(4.6, 2.6, 5.2, 4.3) - 0.42, 0.3, BLACK_TEA, { y: y0 + 4.0 }, 28))
   g.add(torus(1.4, 0.35, porc, { x: rAt(4.6, 2.6, 5.2, 3.4) + 0.95, y: y0 + 3.3 }))
   return g
@@ -995,10 +993,15 @@ function gaiwan(p: string[]) {
   g.add(torus(5.25, 0.12, pat, { y: 0.95, rx: PI / 2 }))
   g.add(cyl(2.0, 2.2, 0.55, porc, { y: 0.3 }, 24))
   g.add(cup(4.8, 2.3, 4.2, 0.3, porc, { y: 0.8 }))
-  g.add(torus(rAt(4.8, 2.3, 4.2, 2.4) + 0.05, 0.14, pat, { y: 3.2, rx: PI / 2 }))
+  g.add(
+    qinghua([[2.3, 0.18], [4.8, 4.05]], [0.3, 3.95], porc, pat, [
+      { kind: 'petals', y0: 0.4, y1: 1.2, n: 14 },
+      { kind: 'lotus', y0: 1.4, y1: 3.8, n: 8 },
+    ], 32).translateY(0.8),
+  )
   // 盖
   g.add(cyl(3.6, 4.65, 1.2, porc, { y: 4.6 }, 28))
-  g.add(torus(4.2, 0.12, pat, { y: 5.15, rx: PI / 2 }))
+  g.add(qinghua([[4.65, 0], [3.6, 1.2]], [0.08, 1.14], porc, pat, [{ kind: 'curl', y0: 0.15, y1: 1.08, n: 12 }], 28).translateY(4.6))
   g.add(cyl(1.0, 0.85, 0.7, porc, { y: 5.75 }, 16))
   g.add(cyl(1.1, 1.1, 0.35, acc, { y: 6.4 }, 16))
   return g

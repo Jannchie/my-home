@@ -232,6 +232,7 @@ const TYPE_GROUP: Record<FunctionTag, AssetGroup> = {
   perfume: 'bath',
   'makeup-mirror': 'bath',
   shampoo: 'bath',
+  conditioner: 'bath',
   'body-soap': 'bath',
   'toilet-paper': 'bath',
   'toilet-brush': 'bath',

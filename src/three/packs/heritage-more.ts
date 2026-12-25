@@ -5,19 +5,11 @@ import * as THREE from 'three'
 import { ball, box, cyl, puck, rbox, shade, torus } from '../toon'
 import { rectPoly, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
-import { PI, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, noOutline, rod3, sideSlab, tube, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, noOutline, range, rod3, sideSlab, smooth, tube, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { CL, CN, F, J, define, fronted, type Pal } from '../packkit'
 
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 
 /** 正面轮廓 [x, y] 挤出的板：厚 t，厚度中心在 z，可以带洞；倒角往里收 */
 function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = [], bevel = Math.min(0.4, t * 0.2)) {
@@ -31,11 +23,6 @@ function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = []
 const oval = (rx: number, ry: number, cx: number, cy: number, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
 /** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
 const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
-/** 过控制点的平滑曲线 */
-function smooth(pts: V2[], n = 24): V2[] {
-  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal')
-  return c.getPoints(n).map((q): V2 => [q.x, q.y])
-}
 /** 壸门牙板的轮廓：上沿平，下沿两头垂、中间起尖；半宽 hw，上沿 y，垂下 h */
 const kunmen = (hw: number, y: number, h: number): V2[] =>
   mirrorHalf([[0, y - h * 0.42], ...smooth([[hw * 0.08, y - h * 0.5], [hw * 0.45, y - h * 0.36], [hw * 0.72, y - h * 0.55], [hw * 0.9, y - h * 0.8], [hw, y - h]], 12), [hw, y]])

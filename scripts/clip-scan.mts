@@ -289,6 +289,7 @@ for (const region of regions)
     plan.furniture = decorate(plan, seed, 'auto', hh)
     const bed = settled(plan)
     const list = plan.furniture.map((f) => itemOf(plan, f, bed)).filter((x): x is Item => !!x)
+    const onShelf = (c: Furniture, p: Furniture) => propsOn(plan, p).some((x) => x.id === c.id)
     homes++
     items += list.length
     for (let i = 0; i < list.length; i++)
@@ -299,6 +300,9 @@ for (const region of regions)
         if (!a.box.intersectsBox(b.box)) continue
         const p = clipPoint(a, b, TOL)
         if (!p) continue
+        // 摆在层板上、头顶快挨着上一层的：往上往下挪都碰得到，先缩一圈再看
+        const child = onShelf(a.f, b.f) ? a : onShelf(b.f, a.f) ? b : null
+        if (child && !clipPoint(shrunk(child, TOL), child === a ? b : a, 0.05)) continue
         const [ra, rb] = [isRug(a.f), isRug(b.f)]
         if (ra !== rb && !(ra ? swallowed(b, a) : swallowed(a, b))) continue
         note(pairs, [a.f.asset, b.f.asset].sort().join(' × '), `${region}#${seed} (${p.x.toFixed(0)},${p.z.toFixed(0)}) 高${p.y.toFixed(1)}`)

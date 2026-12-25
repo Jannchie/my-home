@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cached, capsule, cloneWithHooks, cup, cyl, puck, rbox, shade, toon, torus, tray } from '../../toon'
 import { C, paintLandscape, paintPanel, pinwheelWalls, rng } from '../../kit'
-import { G, P, PI, cylX, cylZ, fitGroup, ghostOutlined, lathe, litOutlined, noOutline, rod3, taperRod3, type V2, type V3 } from '../../geo'
+import { G, P, PI, batten, cylX, cylZ, fitGroup, ghostOutlined, lathe, litOutlined, noOutline, rod3, softLoft, taperRod3, type LoftRing, type V2, type V3 } from '../../geo'
 import { J } from '../../packkit'
 import { DARK, GLASS, GOLD, IVORY, METAL, PAPER, RUBBER, bead, chip, flat, paintTop, sheet, sym, taperPath, type Draw } from './common'
 
@@ -1612,20 +1612,40 @@ export function raincoat(p: string[]) {
   g.add(ball(0.8, hook, { y: top - 1.6, z: 6.2 }))
   g.add(torus(1.4, 0.3, coat, { y: top - 3, z: 5.5 }))
   g.add(taperRod3([0, top - 4.2, 5.6], [0, top - 12, 7.5], 0.6, 0.6, shade(coat, -0.1), 6))
-  g.add(ball(8, shade(coat, -0.06), { y: top - 22, z: 3.5 }, [1, 1.1, 0.5]))
-  const coatBody = cyl(13, 20, 68, coat, { y: top - 84, z: 9 }, 24)
-  coatBody.scale.z = 0.45
-  g.add(coatBody)
-  g.add(ball(13.5, coat, { y: top - 17, z: 9 }, [1, 0.45, 0.45]))
-  for (const s of [-1, 1]) g.add(P(capsule(3.4, 44, shade(coat, -0.05)), s * 15.5, top - 44, 9, 0, 0, s * 0.1))
-  for (let k = 0; k < 5; k++) {
-    const y = top - 26 - k * 12
-    const rr = 13 + ((top - 16 - y) / 68) * 7
-    g.add(ball(0.9, btn, { x: 1.2, y, z: 9 + rr * 0.45 + 0.2 }, [1, 1, 0.5]))
+  // 衣身：溜肩、往下摆渐宽；底下是空的，看得见一圈深色的里子
+  const zc = 9.2
+  const rings: LoftRing[] = [[17.2, 9, 8, 2.3], [17.3, 9.05, 8.8, 2.3], [16.2, 8.6, 28, 2.3], [14.8, 7.9, 48, 2.3], [13.9, 7.1, 64, 2.4], [13.2, 6.2, 71, 2.4], [11, 5, 75.4, 2.3], [7.4, 4, 78, 2.2], [5.2, 3.6, 79.6, 2.1]]
+  g.add(P(softLoft([[16.6, 8.4, 11, 2.3], [16.8, 8.6, 8, 2.3], ...rings], coat, { top: true }), 0, 0, zc))
+  g.add(P(softLoft([[16.7, 8.5, 10.6, 2.3]], shade(coat, -0.3), { bottom: true }), 0, 0, zc))
+  /** 高 y、横 x 处衣身正面的 z 和朝向 */
+  const front = (x: number, y: number): [number, number] => {
+    const i = Math.max(1, rings.findIndex((r) => r[2] >= y))
+    const [p0, p1] = [rings[i - 1], rings[i]]
+    const k = (y - p0[2]) / (p1[2] - p0[2])
+    const [w, d, e] = [p0[0] + (p1[0] - p0[0]) * k, p0[1] + (p1[1] - p0[1]) * k, 2.3]
+    const at = (u: number) => zc + d * Math.max(0, 1 - Math.abs(u / w) ** e) ** (1 / e)
+    return [at(x), Math.atan2(at(x - 0.5) - at(x + 0.5), 1)]
   }
-  // 袋盖顺着衣身的弧面斜贴上去（这个高度衣身半径约 17.7、前后压扁到 0.45：x = ±8 处前面在 z ≈ 16.1，往两边每厘米退 0.23）。
-  // 以前平着摆在 z = 17.5，离衣身 0.6～2cm
-  for (const s of [-1, 1]) g.add(noOutline(rbox(7, 1.2, 0.4, shade(coat, -0.12), { x: s * 8, y: top - 62, z: 16.05, ry: s * 0.22 }, 0.2)))
+  // 袖子：贴着衣身垂下来，袖口一道深色收边
+  for (const s of [-1, 1]) {
+    const arm = G(softLoft([[3.7, 4.3, -46, 2.2], [3.9, 4.5, -30, 2.2], [4.2, 4.8, -14, 2.2], [4.1, 4.7, -4, 2.2], [3.2, 3.8, 0.4, 2.2], [1.6, 2.2, 2.6, 2.2]], shade(coat, -0.05), { bottom: true, top: true, seg: 20 }), softLoft([[3.85, 4.45, -45.4, 2.2], [3.9, 4.5, -42.6, 2.2]], shade(coat, -0.14), { bottom: true, top: true, seg: 20 }))
+    g.add(P(arm, s * 13.3, 71.5, zc, 0, 0, s * 0.075))
+  }
+  // 兜帽：软塌塌地堆在领口后上方，前面是帽口的深色里子；领口一圈立领
+  g.add(ball(7.6, shade(coat, -0.05), { y: 81, z: zc - 2.2 }, [1, 0.95, 0.66]))
+  g.add(ball(5.6, shade(coat, -0.3), { y: 80.4, z: zc + 1.2 }, [1, 0.92, 0.42]))
+  g.add(torus(5.7, 0.7, coat, { y: 80.6, z: zc + 1.6 }, PI * 2, [6, 28]))
+  // 门襟、扣子、袋盖都贴着衣身的弧面
+  const placket = [77, 71, 64, 48, 28, 9]
+  for (let k = 0; k + 1 < placket.length; k++) g.add(noOutline(batten([0, placket[k + 1], front(0, placket[k + 1])[0]], [0, placket[k], front(0, placket[k])[0]], 3.4, 0.5, shade(coat, -0.07), 0.1)))
+  for (let k = 0; k < 5; k++) {
+    const y = 68 - k * 12
+    g.add(ball(0.9, btn, { y, z: front(0, y)[0] + 0.3 }, [1, 1, 0.5]))
+  }
+  for (const s of [-1, 1]) {
+    const [z, ry] = front(s * 8, 34)
+    g.add(rbox(7.4, 2.6, 0.7, shade(coat, -0.1), { x: s * 8, y: 33, z, ry }, 0.3))
+  }
   return fitGroup(g, RAINCOAT_MOUNT)
 }
 

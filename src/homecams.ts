@@ -12,7 +12,7 @@ import { ASSET_MAP, type AssetMeta, type StyleTag } from './three/assetIndex'
 import { toWorld } from './surface'
 import { wallThicknessAt } from './walls'
 import type { Household, InterestId, Member } from './household'
-import { hasTag, isSleepable } from './three/tags'
+import { hasAllTags, hasTag, isSleepable } from './three/tags'
 
 /** Decorator 里这里要用到的部分（都是公开成员） */
 export interface CamHost {
@@ -40,7 +40,7 @@ export interface CamCtx {
 
 const def = (f: Furniture) => ASSET_MAP.get(f.asset)
 /** 宠物活动区：宠物分类的落地物（窝、爬架、猫砂盆、笼子、围栏、会走动的宠物），不含机器宠物和水族箱 */
-const isPetSpot = (d?: AssetMeta) => !!d && d.category === 'pets' && !d.prop && !d.mount && !d.id.startsWith('rb-') && !hasTag(d, 'aquarium')
+const isPetSpot = (d?: AssetMeta) => !!d && d.category === 'pets' && !d.prop && !d.mount && !hasTag(d, 'aquarium', 'robot')
 /** 朝向：让素材正面（+z）朝向世界方向 v 的 rot（度） */
 const rotToward = (v: Vec) => ((Math.atan2(-v.x, v.y) * 180) / Math.PI + 360) % 360
 
@@ -120,7 +120,7 @@ function petCams(c: CamCtx) {
 export function strayPetCams(out: Furniture[]): Furniture[] {
   const spots = out.filter((f) => !f.z && isPetSpot(def(f)))
   return out.filter((c) => {
-    if (!c.asset.startsWith('hc-pet-')) return false
+    if (!hasAllTags(def(c), 'home-camera', 'pet-supply')) return false
     const a = (c.rot * Math.PI) / 180
     const front = { x: -Math.sin(a), y: Math.cos(a) }
     return !spots.some((s) => {

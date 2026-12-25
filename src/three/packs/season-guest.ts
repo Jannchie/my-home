@@ -4,26 +4,13 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, rbox, shade, torus } from '../toon'
 import { C, movable, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
-import { PI, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, lathe, mesh, noOutline, rod3, tube, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, lathe, mesh, noOutline, range, rod3, tube, turn, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { CL, CN, F, I, J, M, N, PROP, R, define, fronted, type Pal } from '../packkit'
 
 const STEEL = '#c3c7cc'
 const DARK = '#3d3f44'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
-/** 整组转一下 */
-function turn<T extends THREE.Object3D>(o: T, rx: number, ry = 0, rz = 0): T {
-  o.rotation.set(rx, ry, rz)
-  return o
-}
 /** 枕头：四角收尖、中间鼓起，平放；w × d，厚 h */
 function pillow(w: number, d: number, h: number, color: string) {
   const geo = new THREE.SphereGeometry(1, 28, 16)
@@ -629,10 +616,10 @@ const MAT_PALS: Pal[] = [
 ]
 
 export const SEASON_GUEST: AssetDef[] = [
-  define('gs-trifold', '三折客床垫', 'bedroom', [97, 192.8, 22.3], TRI_PALS, fitBuild(trifold(true)), { type: 'bedding', mats: ['fabric', 'fabric', 'bedding'], series: 'gs-trifold', form: 'open', formLabel: '铺开' }),
-  define('gs-trifold-folded', '三折客床垫', 'bedroom', [97, 65.5, 32.9], TRI_PALS, fitBuild(trifold(false)), { type: 'bedding', mats: ['fabric', 'fabric', 'bedding'], series: 'gs-trifold', form: 'folded', formLabel: '收起' }),
-  define('gs-air-mattress', '充气床垫', 'bedroom', [101.7, 196.5, 55.5], AIR_PALS, fitBuild(airMattress), { type: 'bedding', mats: ['pile', 'plastic', 'bedding'] }),
-  define('gs-luggage-rack', '行李架', 'bedroom', [65.3, 45.6, 71.9], LUG_PALS, fitBuild(luggageRack), { type: 'luggage', tags: ['spot-bedroom'], mats: ['wood', 'fabric', 'plastic', 'metal'] }),
+  define('gs-trifold', '三折客床垫', 'bedroom', [97, 192.8, 22.3], TRI_PALS, fitBuild(trifold(true)), { type: 'bedding', tags: ['for-guests'], mats: ['fabric', 'fabric', 'bedding'], series: 'gs-trifold', form: 'open', formLabel: '铺开' }),
+  define('gs-trifold-folded', '三折客床垫', 'bedroom', [97, 65.5, 32.9], TRI_PALS, fitBuild(trifold(false)), { type: 'bedding', tags: ['for-guests'], mats: ['fabric', 'fabric', 'bedding'], series: 'gs-trifold', form: 'folded', formLabel: '收起' }),
+  define('gs-air-mattress', '充气床垫', 'bedroom', [101.7, 196.5, 55.5], AIR_PALS, fitBuild(airMattress), { type: 'bedding', tags: ['for-guests'], mats: ['pile', 'plastic', 'bedding'] }),
+  define('gs-luggage-rack', '行李架', 'bedroom', [65.3, 45.6, 71.9], LUG_PALS, fitBuild(luggageRack), { type: 'luggage', tags: ['for-guests'], mats: ['wood', 'fabric', 'plastic', 'metal'] }),
   define('gs-tea-trolley', '待客茶点推车', 'dining', [81.6, 42.5, 101.6], TROL_PALS, fitBuild(teaTrolley), { type: 'tea-set', tags: ['kitchenware', 'spot-dining'], mats: ['wood', 'metal', 'ceramic', 'fabric'] }),
   define('gs-chair-rack', '折叠餐椅挂架', 'dining', [CK.w, CK.d, 91], HANG_PALS, chairRack, { type: 'hook-rack', tags: ['cabinet', 'spot-utility'], mats: ['wood', 'wood', 'fabric', 'metal'], mount: CK.mount, surfaces: CK_SURFS }),
   fronted(1.7, 'gs-quilt-bench', '换季被褥收纳凳', 'bedroom', [QB.w, QB.d, 48.4], BENCH_PALS, quiltBench, { type: 'seat', tags: ['seat', 'cabinet', 'spot-bedroom'], mats: ['wood', 'fabric', 'metal', 'bedding'], surfaces: QB_SURFS, openable: true }),

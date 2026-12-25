@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, rbox, shade, torus } from '../toon'
 import { rectPoly, type AssetDef, type SurfaceDef } from '../kit'
-import { PI, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, lathe, lit, mesh, noOutline, rod3, tube, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, lathe, lit, mesh, noOutline, range, rod3, tube, turn, type V2, type V3 } from '../geo'
 import { hollow, swingDoor, trayBoxLevel, trayDrawer, type Tray } from '../cabinetKit'
 import { tagMat } from '../mats'
 import { CL, CN, F, I, J, M, N, R, define, fronted, type Pal } from '../packkit'
@@ -12,20 +12,7 @@ import { CL, CN, F, I, J, M, N, R, define, fronted, type Pal } from '../packkit'
 const STEEL = '#c3c7cc'
 const DARK = '#3d3f44'
 const PAPER = '#f6f1e4'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
-/** 整组转一下 */
-function turn<T extends THREE.Object3D>(o: T, rx: number, ry = 0, rz = 0): T {
-  o.rotation.set(rx, ry, rz)
-  return o
-}
 /** 双轮脚轮：原点在地面，顶在 h；轮子朝 a 方向 */
 function caster(x: number, z: number, h: number, metal: string, a = 0) {
   return turn(at(x, 0, z, ...[-1, 1].map((s) => cylX(2.6, 1.6, DARK, s * 1.3, 2.6, 0.6, 18)), cylX(0.7, 4.6, metal, 0, 2.6, 0.6, 10), rbox(1.2, h - 2.4, 3, metal, { y: 2, z: 0.2 }, 0.3), cyl(1.1, 1.1, 1, metal, { y: h - 0.8 }, 12)), 0, a)

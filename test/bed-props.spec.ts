@@ -33,7 +33,7 @@ beforeAll(() => {
     add(`jp ${seed}`, plan, generateHousehold(plan, seed), seed)
   }
   // 动漫 / 读书爱好者家里漫画、书多：漫画全套更常出现
-  for (const seed of range(1, 12)) {
+  for (const seed of range(1, 36)) {
     const plan = generatePlan({ seed, ...JP_OPTS, region: seed % 2 ? 'cn' : 'west', bedrooms: 3 }).plan
     add(`otaku ${seed}`, plan, withLevel(withLevel(generateHousehold(plan, seed), 'reading', 4), 'otaku', 4), seed)
   }

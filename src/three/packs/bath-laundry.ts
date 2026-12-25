@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { ball, box, cyl, puck, rbox, shade, torus } from '../toon'
 import { C, holePanel, movable, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
-import { PI, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, ghost, lathe, mesh, rod3, sideSlab, tube, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, ghost, lathe, mesh, range, rod3, sideSlab, tube, type V2, type V3 } from '../geo'
 import { cabinetModel, cabinetSurfaces, type CabSpec } from '../cabinetKit'
 import { tagMat } from '../mats'
 import { CL, CN, F, I, J, M, N, PROP, R, define, fronted, type Pal } from '../packkit'
@@ -13,15 +13,7 @@ import { CL, CN, F, I, J, M, N, PROP, R, define, fronted, type Pal } from '../pa
 const BRASS = '#c9a25a'
 const STEEL = '#c3c7cc'
 const DARK = '#3d3f44'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
 
 /** 一圈圈截面放样成封闭的实体：每圈点数相同，头尾两圈各从圈心封口（圈要是凸的） */
 function loft(rings: V3[][], color: string) {

@@ -417,7 +417,7 @@ export class ActorLayer implements CharacterLayer {
       }
       // 没人认领的窝：生成一只，花色借用同品种素材的配色
       const breed = h.a.breed ?? (h.a.kind === 'dog' ? 'shiba' : 'cat')
-      const src = ASSETS.find((d) => d.actor?.role === 'body' && d.actor.breed === breed && d.id.startsWith('act-')) ?? ASSETS.find((d) => d.actor?.role === 'body' && d.actor.breed === breed)
+      const src = ASSETS.find((d) => d.actor?.role === 'body' && d.actor.breed === breed && hasTag(d, 'walking-pet')) ?? ASSETS.find((d) => d.actor?.role === 'body' && d.actor.breed === breed)
       const pals = src?.palettes ?? [['#f4a259', '#fff4e6']]
       // 座子上自带角色模型的（陪伴机器人充电窝、人形机器人站立架）：用和静态模型一致的第一组配色
       out.push({ src: h.f.id, kind: h.a.kind, breed, pal: pals[actorPartDef(h.def) ? 0 : fnv1a(h.f.id) % pals.length], tiers: 0, role: 'home' })
@@ -1193,6 +1193,6 @@ export class ActorLayer implements CharacterLayer {
 
 /** 素材里有没有标 actorPart 的子树（基站一类：本身带着角色，不能被别的宠物认领） */
 function actorPartDef(def: AssetDef) {
-  return def.actor?.kind === 'vacuum' || def.actor?.kind === 'kachaka' || /^rb-(companion-nest|humanoid-stand)$/.test(def.id)
+  return def.actor?.kind === 'vacuum' || def.actor?.kind === 'kachaka' || (def.actor?.kind === 'robopet' && def.actor.role === 'home' && !def.actor.dock)
 }
 

@@ -10,6 +10,7 @@ import { measured } from '../measured'
 import { ball, box, cached, cup, cyl, face, puck, rbox, shade, torus } from '../toon'
 import { C, holePanel, rng, type AssetDef, type Fx } from '../kit'
 import { G, P, PI, UP, box3, cylX, cylZ, fitGroup, fitOffset, fitWall, ghost, lathe, lit, mesh, noOutline, rod3, taperRod3, tube, type V2, type V3 } from '../geo'
+import { rimGlass, rimWire } from '../clearEdge'
 import { CL, F, M, N, R, PROP, define, type Build, type Pal } from '../packkit'
 
 const WICK = '#3a302a'
@@ -572,7 +573,7 @@ function champagneTower(p: string[]) {
     const one = new THREE.LatheGeometry(COUPE.map(([r, y]) => new THREE.Vector2(r, y)), 10)
     return mergeGeometries(at.map(([x, y, z]) => one.clone().translate(x, y, z)))
   })
-  g.add(ghost(mesh(glass, '#e4f5ff'), '#e4f5ff', 0.45))
+  g.add(rimGlass(mesh(glass, '#e4f5ff'), '#e4f5ff', 0.45))
   // 香槟瓶：深绿玻璃、酒标、颈上的锡箔（软木塞已经拔掉）
   const bx = 23
   const bz = -6
@@ -1102,7 +1103,7 @@ function partyDrinks(p: string[]) {
     const a = PI / 4 + (k * PI) / 2
     g.add(rod3([dx + Math.cos(a) * 10, top + 0.45, dz + Math.sin(a) * 10], [dx + Math.cos(a) * 10, jy - 0.45, dz + Math.sin(a) * 10], 0.4, metal, 6))
   }
-  g.add(P(ghost(cup(10.5, 10.5, 22, 0.5, GLASS), GLASS, 0.25), dx, jy, dz))
+  g.add(P(G(rimGlass(cup(10.5, 10.5, 22, 0.5, GLASS), GLASS, 0.25), rimWire(10.3, 0.15, GLASS)), dx, jy, dz))
   g.add(ghost(cyl(9.85, 9.85, 15, LEMONADE, { x: dx, y: jy + 0.55, z: dz }, 32), LEMONADE, 0.5))
   ;([[-4, 6, 2, 0.5, 0.2], [3.5, 9.5, -3, -0.3, 1.2], [-1, 12.5, 4.2, 1.3, -0.2], [4, 3.6, 4, 0.2, 0.7], [-5, 13.2, -3.6, -0.9, 0.4]] as [number, number, number, number, number][]).forEach(([x, y, z, rx, rz]) =>
     g.add(lemonSlice(dx + x, jy + y, dz + z, rx, rz)),
@@ -1128,7 +1129,7 @@ function partyDrinks(p: string[]) {
   // 吸管罐：玻璃罐 + 一把散开的彩色吸管
   const sx = 23
   const sz = 6
-  g.add(P(ghost(cup(3.4, 3.2, 10, 0.35, GLASS), GLASS, 0.3), sx, top, sz))
+  g.add(P(G(rimGlass(cup(3.4, 3.2, 10, 0.35, GLASS), GLASS, 0.3), rimWire(3.25, 10, GLASS, 0.08), rimWire(3.1, 0.1, GLASS, 0.08)), sx, top, sz))
   const straws = [strawC, '#ffffff', shade(strawC, 0.15), cupC]
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * PI * 2

@@ -33,7 +33,7 @@ import {
   type Vec,
 } from './model'
 import { ASSET_MAP, type AssetMeta } from './three/assetIndex'
-import { hasTag } from './three/tags'
+import { hasTag, isTower } from './three/tags'
 import { boxInsideWalls, clearanceZones, doorSwings, innerRoom, isSashWindow } from './place'
 import { showerBox, showerId, showerSpot } from './bathroom'
 import { doorSegments, swingPose } from './doorMotion'
@@ -102,7 +102,7 @@ export const AC_CLEAR = 170
 export const solidFixture = (f: Fixture): Fixture => (f.kind === 'builtin' && f.recessed ? { ...f, w: f.w + 8, d: fixtureDepth(f) + 8 } : f.kind === 'toilet' ? { ...f, w: f.w + 6 } : f.kind === 'basin' ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 3 } : f.kind === 'bathtub' && f.shower ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 8 } : f)
 
 /** 按层布置时塞进子户型的留空区（楼梯口 / 出梯口和通道、挑空栏杆里侧，见 stairs.ts withStairKeepout） */
-const isKeepout = (f: Fixture) => f.id.startsWith('stair-clear-') || f.id.startsWith('void-rail-')
+const isKeepout = (f: Fixture) => f.ghost === 'stair-clear' || f.ghost === 'void-rail'
 
 // ---------- 占用的分层 ----------
 
@@ -223,7 +223,6 @@ export interface Conflict {
 
 const isSeat = (d: AssetMeta) => hasTag(d, 'chair', 'seat', 'stool', 'floor-cushion')
 const isTable = (d: AssetMeta) => !!d.surface && hasTag(d, 'table', 'desk', 'workbench', 'dining-table', 'low-table', 'coffee-table', 'vanity')
-const isTower = (d: AssetMeta) => d.type === 'pc' || d.id === 'of-mini-pc'
 
 /** 一件东西本体的有向矩形（按实际朝向，不取整到 90°） */
 function obb(b: Body): Vec[] {
@@ -592,7 +591,7 @@ export class Occupancy {
     for (const f of this.plan.fixtures) {
       if (isKeepout(f) || !pointInPolygon({ x: f.x, y: f.y }, room.points)) continue
       const box = fixtureBox(solidFixture(f))
-      const kind: ZoneKind = f.id.endsWith('~hole') ? 'stair-hole' : 'fixture'
+      const kind: ZoneKind = f.ghost === 'stair-hole' ? 'stair-hole' : 'fixture'
       z.push({ box, kind, id: f.id })
       const fb = frontBox(f)
       if (fb) z.push({ box: fb, kind: 'fixture-front', id: f.id })
@@ -608,14 +607,14 @@ export class Occupancy {
   }
 
   private pieceCache: { box: Box; kind: ZoneKind; id: string; room: string }[] | null = null
-  /** 留空区设备（stair-clear-* / void-rail-*）和每个房间包围盒的交集，交集中心在那个房间里的才算 */
+  /** 留空区设备（ghost 为 stair-clear / void-rail）和每个房间包围盒的交集，交集中心在那个房间里的才算 */
   keepoutPieces() {
     if (this.pieceCache) return this.pieceCache
     const out: { box: Box; kind: ZoneKind; id: string; room: string }[] = []
     for (const f of this.plan.fixtures) {
       if (!isKeepout(f)) continue
       const b = fixtureBox(f)
-      const kind: ZoneKind = f.id.startsWith('void-rail-') ? 'void-rail' : 'stair'
+      const kind: ZoneKind = f.ghost === 'void-rail' ? 'void-rail' : 'stair'
       for (const r of this.plan.rooms) {
         const rb = bbox(r.points)
         const box = { x0: Math.max(b.x0, rb.x0), y0: Math.max(b.y0, rb.y0), x1: Math.min(b.x1, rb.x1), y1: Math.min(b.y1, rb.y1) }
@@ -879,7 +878,9 @@ export class Occupancy {
     const items = this.items()
     const order = new Map(items.map((f, i) => [f.id, i]))
     const bodies = items.map(bodyOf).filter((b): b is Body => !!b && !b.thin)
-    const polys = new Map(bodies.map((b) => [b.f.id, obb(b)]))
+    // 用到才算：只查一件（only）时，绝大多数东西离得远
+    const polys = new Map<string, Vec[]>()
+    const polyOf = (b: Body) => polys.get(b.f.id) ?? polys.set(b.f.id, obb(b)).get(b.f.id)!
     const out: Conflict[] = []
     const chainCache = new Map<string, Set<string>>()
     const chain = (id: string) => chainCache.get(id) ?? chainCache.set(id, this.chainOf(this.parentOf.get(id))).get(id)!
@@ -891,7 +892,6 @@ export class Occupancy {
     const later = (a: Body, b: Body): [Body, Body] => ((order.get(a.f.id) ?? 0) >= (order.get(b.f.id) ?? 0) ? [a, b] : [b, a])
     const targets = only ? bodies.filter((b) => b.f === only) : bodies
     for (const A of targets) {
-      const pa = polys.get(A.f.id)!
       for (const B of bodies) {
         if (B === A || (!only && (order.get(B.f.id) ?? 0) < (order.get(A.f.id) ?? 0))) continue
         if (!boxesOverlap(grow(A.box, -1), grow(B.box, -1))) continue
@@ -903,7 +903,7 @@ export class Occupancy {
         const rb = root(B)
         if (A.layer === 'prop' && B.layer === 'prop' && ra === rb) continue
         if (Math.min(A.hi, B.hi) - Math.max(A.lo, B.lo) <= 2) continue
-        const pen = penetration(pa, polys.get(B.f.id)!)
+        const pen = penetration(polyOf(A), polyOf(B))
         if (pen <= 2) continue
         const RA = byId.get(ra) ?? A
         const RB = byId.get(rb) ?? B
@@ -921,20 +921,20 @@ export class Occupancy {
       if (!skip?.has(A.f.id))
         for (const [b, lo, hi, id] of this.fixtureBlocks) {
           if (c.has(id) || Math.min(A.hi, hi) - Math.max(A.lo, lo) <= 2) continue
-          if (penetration(pa, rectPoly(b)) > 2) {
+          if (penetration(polyOf(A), rectPoly(b)) > 2) {
             out.push({ a: A.f.id, b: id, reason: 'fixture' })
             break
           }
         }
       for (const [b, lo, hi] of this.curtains)
-        if (Math.min(A.hi, hi) - Math.max(A.lo, lo) > 2 && penetration(pa, rectPoly(b)) > 1) {
+        if (Math.min(A.hi, hi) - Math.max(A.lo, lo) > 2 && penetration(polyOf(A), rectPoly(b)) > 1) {
           out.push({ a: A.f.id, reason: 'curtain' })
           break
         }
       if (A.layer !== 'floor') continue
       for (const r of this.plan.rooms) {
         if (!boxesOverlap(A.box, bbox(r.points))) continue
-        const hit = this.zones(r).find((z) => (KEEP_ZONES.has(z.kind) || z.kind === 'door-swing' || z.kind === 'sash') && z.id !== A.f.id && penetration(pa, rectPoly(z.box)) > 2)
+        const hit = this.zones(r).find((z) => (KEEP_ZONES.has(z.kind) || z.kind === 'door-swing' || z.kind === 'sash') && z.id !== A.f.id && penetration(polyOf(A), rectPoly(z.box)) > 2)
         if (hit) {
           out.push({ a: A.f.id, reason: hit.kind })
           break

@@ -15,7 +15,7 @@ import { CEILING } from '/src/three/lightFixtures'
 import { checklist } from '/src/checklist'
 import { decorate } from '/src/decorate'
 import { perFloorFurniture } from '/src/floors'
-import { withStairHoles } from '/src/stairs'
+import { withStairHoles, withStairKeepout } from '/src/stairs'
 import { pointInPolygon } from '/src/model'
 import { JP_OPTS } from './helpers'
 import { twoStoryPlan } from './twoStory'
@@ -153,6 +153,13 @@ describe('楼梯', () => {
 })
 
 describe('其他模块', () => {
+  test('占位设备带 ghost 字段，不写回户型', () => {
+    const q = normalizePlan(twoStoryPlan())!
+    const v = withStairKeepout(q, floorView(q, '2f'), '2f')
+    expect(v.fixtures.some((f) => f.ghost === 'stair-hole') && v.fixtures.some((f) => f.ghost === 'stair-clear')).toBe(true)
+    expect(q.fixtures.some((f) => f.ghost)).toBe(false)
+  })
+
   test('一键布置按层分别跑：家具都打上所在楼层，2F 的家具不落在楼梯洞口里', () => {
     const p = normalizePlan(twoStoryPlan())!
     const furn = perFloorFurniture(p, (view, fl) => decorate(withStairHoles(p, view, fl.id), 11))

@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, rbox, shade, toon, torus, tray } from '../toon'
 import { C, holePanel, type AssetDef, type Poly } from '../kit'
-import { PI, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, ghost, lathe, lit, mesh, noOutline, rod3, sideSlab, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, ghost, lathe, lit, mesh, noOutline, range, rod3, sideSlab, turn, type V2, type V3 } from '../geo'
 import { pillowMesh } from '../bedding'
 import { CL, CN, F, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
@@ -12,20 +12,7 @@ const STEEL = '#c3c7cc'
 const BRASS = '#c9a25a'
 const INK = '#2e3036'
 const WATER = '#a9d8e6'
-const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** 挪到位的小组合 */
-function at(x: number, y: number, z: number, ...parts: THREE.Object3D[]) {
-  const g = new THREE.Group()
-  if (parts.length) g.add(...parts)
-  g.position.set(x, y, z)
-  return g
-}
-/** 整组转一下 */
-function turn<T extends THREE.Object3D>(o: T, rx: number, ry = 0, rz = 0): T {
-  o.rotation.set(rx, ry, rz)
-  return o
-}
 /** 玻璃车削件：半透明，接缝转到背面 */
 function glassLathe(pts: V2[], seg = 26) {
   const m = lathe(pts, C.glass, seg)

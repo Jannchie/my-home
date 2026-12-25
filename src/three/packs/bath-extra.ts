@@ -9,7 +9,7 @@
 import * as THREE from 'three'
 import { ball, cached, cyl, rbox, shade, torus } from '../toon'
 import { C, G, rectPoly, type AssetCategory, type AssetDef } from '../kit'
-import { PI, cylXLegacy, cylZLegacy, mesh } from '../geo'
+import { PI, cylXLegacy, cylZLegacy, mesh, noOutline } from '../geo'
 import { I, J, M, N, R, define, type Build, type Dims, type Pal } from '../packkit'
 import { SHOWER_PALS, showerModel } from '../shower'
 import { LID_D, LID_W } from '../bathLids'
@@ -42,6 +42,14 @@ const LID_PALS: Pal[] = [
   ['retro', [R.cream, R.teal]],
 ]
 
+/** 一根板条：顶上两条长边倒角，沿 z 挤出（几十根并排，倒角盒每根 108 面，这样 20 面） */
+const slatGeo = (w: number, d: number) =>
+  cached(`bx-slat${w.toFixed(3)},${d}`, () => {
+    const a = w / 2
+    const s = new THREE.Shape([[-a, 0], [a, 0], [a, 0.95], [a - 0.45, 1.4], [-a + 0.45, 1.4], [-a, 0.95]].map(([x, y]) => new THREE.Vector2(x, y)))
+    return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2)
+  })
+
 /** 巻きふた（盖着）：一排横跨浴缸短边的细板条，板条之间有浅缝 */
 function lidRollCover(w: number, d: number): Build {
   return (p) => {
@@ -49,7 +57,7 @@ function lidRollCover(w: number, d: number): Build {
     const g = new THREE.Group()
     const n = Math.round(w / 3.2)
     const sw = w / n
-    for (let i = 0; i < n; i++) g.add(rbox(sw - 0.35, 1.4, d, i % 2 ? shade(main, -0.04) : main, { x: -w / 2 + sw * (i + 0.5) }, 0.55))
+    for (let i = 0; i < n; i++) g.add(noOutline(mesh(slatGeo(sw - 0.35, d), i % 2 ? shade(main, -0.13) : main)).translateX(-w / 2 + sw * (i + 0.5)))
     // 两端收边条
     for (const s of [-1, 1]) g.add(rbox(1.6, 1.8, d, edge, { x: s * (w / 2 - 0.8) }, 0.5))
     return g

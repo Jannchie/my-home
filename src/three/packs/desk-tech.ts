@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { ball, box, cup, cyl, plate, puck, rbox, shade, torus, tray } from '../toon'
 import { C, clipLevels, drawerBox, drawerLevel, glow, paintPanel, rectPoly, rng, slab, type AssetDef, type ScreenPanel } from '../kit'
 import { batten, cylX, cylZ, fitGroup, G, ghost, lit, noOutline, P, PI, rod3, sideSlab, tiltFrame, tube, UP, type V2, type V3 } from '../geo'
+import { rimGlass, rimWire } from '../clearEdge'
 import { I, J, M, N, R, define, PROP, type Pal } from '../packkit'
 
 const STEEL = '#c3c7cc'
@@ -765,7 +766,7 @@ function labelMaker(p: string[]) {
   ]
   for (const [x, h, inner] of jars) {
     const z = -3
-    g.add(ghost(cup(2.3, 2.2, h, 0.25, '#dfeff5', { x, z }, 16), '#dfeff5', 0.5))
+    g.add(rimGlass(cup(2.3, 2.2, h, 0.25, '#cfe3ec', { x, z }, 16), '#cfe3ec', 0.45), rimWire(2.12, 0.1, '#cfe3ec', 0.07, { x, z }))
     g.add(puck(2.45, 1, lid, { x, y: h - 0.2, z }))
     g.add(box(3, 1.6, 0.2, '#fbfaf4', { x, y: h * 0.45, z: z + 2.3 }))
     g.add(noOutline(box(2, 0.25, 0.1, DARK, { x, y: h * 0.45 + 0.65, z: z + 2.42 })))
