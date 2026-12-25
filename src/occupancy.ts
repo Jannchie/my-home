@@ -776,7 +776,8 @@ export class Occupancy {
     // 落地的东西不压留空区：楼梯口 / 储物角开口 / 出梯口和通道、楼梯洞口、挑空栏杆里侧、床边下床的空间
     if (layer === 'floor') {
       const fp = footprint(asset, x, y, rot)
-      for (const z0 of this.keeps()) if (boxesOverlap(fp, z0.box)) return no(z0.kind)
+      // 床自己登记的下床空间不挡它自己挪动
+      for (const z0 of this.keeps()) if (!(z0.id && o.ignore?.has(z0.id)) && boxesOverlap(fp, z0.box)) return no(z0.kind)
     }
     const thin = !upper(layer) && def.h <= 3
     const fbox = furnitureBox(asset, x, y, rot)

@@ -56,6 +56,7 @@ import { allocateRooms, type Allocation, type RoomPurpose } from './household'
 import { baseFloorId, floorViews, isMultiFloor, riseOf, stampFloor } from './floors'
 import { stairFootprint, stairToWorld, stairUnderZone, stairWalk, withStairKeepout } from './stairs'
 import { NavGrid } from './nav'
+import { UseGrid, USE_ROOMS } from './useSpots'
 import { arrange, bedSides, pickWidth, twinCenters, type Pick, type Slot } from './arrange'
 import { FIXTURE_ZONES, HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, bodyOf, boxesOverlap, footprint, grow, solidFixture, type Body, type PlaceOpts, type ZoneKind } from './occupancy'
 import { seatOnBeams } from './beamMount'
@@ -251,6 +252,7 @@ export class Decorator {
       if (!g) return fail()
       if (ok(g)) {
         this.recipes.set(g.id, again)
+        if (keep) this.fixed.add(g.id)
         this.carryOver(id, g)
         return g
       }
@@ -347,6 +349,7 @@ export class Decorator {
       for (const id of victims) this.relocate(id, (g) => !this.occ.audit(g, this.fixed).length)
     }
     this.clearPassages()
+    this.clearUses()
     // 玄关再查一遍：摆玄关时大门到内门可能还能绕经隔壁房间走通，等别的房间摆满了，只剩玄关里那条被小件挤窄的路
     for (const room of this.plan.rooms) if (room.kind === 'entrance') this.entryClear(room, 0, null)
     // 重摆过的书架、展示柜里的东西跟着拿掉了：开放格子再补一遍
@@ -492,6 +495,85 @@ export class Decorator {
       return f(at)
     }
     return pts.filter((p) => p !== hub && (!p.at || !reached(p.at, p.r))).map((p) => p.k)
+  }
+
+  /** 各起居房间的使用位置格子（useSpots.ts），用到才建；墙、门洞、设备整个布置过程里不变 */
+  private useGrids = new Map<string, UseGrid | null>()
+  private useGrid(room: Room): UseGrid | null {
+    let g = this.useGrids.get(room.id)
+    if (g === undefined) {
+      if (!USE_ROOMS.has(room.kind)) g = null
+      else {
+        const fixtures = this.plan.fixtures.filter((f) => !f.ghost)
+        const holes = this.plan.fixtures.filter((f) => f.ghost === 'stair-hole').map((f) => stairFootprint(f))
+        g = new UseGrid((this.bareGrid ??= new NavGrid({ ...this.plan, fixtures, furniture: [] }, { holes })), this.plan, room)
+      }
+      this.useGrids.set(room.id, g)
+    }
+    return g
+  }
+  private bareGrid: NavGrid | null = null
+
+  /**
+   * 摆在哪儿会把房间隔开：返回「asset 摆在 p 时，走不到的使用位置（床边、柜门前、书桌椅旁、落地窗前）会不会变多」。
+   * 它自己的使用位置也算（衣柜摆在走不到的角落里不行）
+   */
+  private cutsUses(room: Room, asset: string): (p: { x: number; y: number; rot: number }) => boolean {
+    const g = this.useGrid(room)
+    const def = ASSET_MAP.get(asset)
+    if (!g || !def || def.h < STEP_OVER || def.mount || def.stick) return () => false
+    let had = -1
+    return (p) => {
+      if (had < 0) had = g.misses(this.out).length
+      return g.misses([...this.out, { id: '', asset, x: Math.round(p.x), y: Math.round(p.y), rot: p.rot, color: 0 }]).length > had
+    }
+  }
+
+  /**
+   * 进了门走不到的使用位置：在这个房间里找拿掉就能少隔开一处的那件（一件不够就两件），换个位置重摆，不堵路的地方都放不下才不摆。
+   * 摆的时候已经避开了大多数，剩下的是后来的东西凑在一起堵住的（椅子、成组的桌椅、床头柜旁边的小件）
+   */
+  private clearUses() {
+    let keys: PassageKey[] | null = null
+    for (const room of this.plan.rooms) {
+      const g = this.useGrid(room)
+      if (!g) continue
+      const tried = new Set<string>()
+      for (let guard = 0; guard < 5; guard++) {
+        const miss = g.misses(this.out).length
+        if (!miss) break
+        const without = (gone: Furniture[]) => {
+          const ids = new Set(gone.map((f) => f.id))
+          return g.misses(this.out.filter((o) => !ids.has(o.id) && !ids.has(this.groupOf.get(o.id) ?? ''))).length
+        }
+        const here = this.out.filter((f) => {
+          const d = ASSET_MAP.get(f.asset)
+          return !!d && !f.z && !d.mount && !d.stick && d.h >= STEP_OVER && !tried.has(f.id) && pointInPolygon(f, room.points)
+        })
+        // 小件先挪；有重摆办法的大件（床、衣柜）排在后面，挪不动会放回原处
+        const loose = here.filter((f) => !this.fixed.has(f.id) && !this.groupOf.has(f.id))
+        const majors = here.filter((f) => this.fixed.has(f.id) && this.recipes.has(f.id))
+        const size = (f: Furniture) => ASSET_MAP.get(f.asset)!.w * ASSET_MAP.get(f.asset)!.d
+        loose.sort((a, b) => size(a) - size(b))
+        const best = (groups: Furniture[][]) => {
+          let hit: Furniture[] | null = null
+          let left = miss
+          for (const c of groups) {
+            const n = without(c)
+            if (n < left) (left = n), (hit = c)
+          }
+          return hit
+        }
+        const pairs = () => loose.flatMap((a, i) => loose.slice(0, i).map((b) => [a, b]))
+        const group = best(loose.map((f) => [f])) ?? best(majors.map((f) => [f])) ?? best(pairs())
+        if (!group) break
+        for (const f of group) tried.add(f.id)
+        keys ??= this.passageKeys()
+        const doors = this.unreachable(keys).length
+        const moved = this.relocateGroup(group, () => g.misses(this.out).length < miss && this.unreachable(keys!).length <= doors)
+        for (const f of moved) tried.add(f.id)
+      }
+    }
   }
 
   /**
@@ -643,6 +725,8 @@ export class Decorator {
       }
       if (got) {
         this.recipes.set(got.id, p.again!)
+        // 重摆的大件还是大件（被褥这类摆法里不登记 fixed 的）：不然下一轮会被当成小件拿掉
+        if (p.fixed) this.fixed.add(got.id)
         this.carryOver(p.f.id, got)
         placed.push(got)
       } else if (p.fixed && keep) {
@@ -778,11 +862,11 @@ export class Decorator {
     return boxInsideWalls(fp, room, this.plan)
   }
 
-  /** 候选位置里前 k 个立体上不冲突的（canPlace），随机挑一个；一个都没有返回 undefined */
-  pickClear(c: Fixture[], asset: string, k: number) {
+  /** 候选位置里前 k 个立体上不冲突的（canPlace）、满足 also 的，随机挑一个；一个都没有返回 undefined */
+  pickClear(c: Fixture[], asset: string, k: number, also: (f: Fixture) => boolean = () => true) {
     const ok: Fixture[] = []
     for (const f of c) {
-      if (this.canPlace(asset, f.x, f.y, f.rot)) ok.push(f)
+      if (this.canPlace(asset, f.x, f.y, f.rot) && also(f)) ok.push(f)
       if (ok.length >= k) break
     }
     return ok[Math.floor(this.rand() * ok.length)]
@@ -818,7 +902,8 @@ export class Decorator {
     const stops = def.openable ? this.doorStops(room) : []
     const blocks = (p: Fixture) => fronts.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot))) || this.frontBlocked(room, asset, p, stops)
     // 前几名里随机挑一个，每次布置都有点不一样（不顶到墙上已挂的东西）
-    const f = (fronts.length || def.openable ? this.pickClear(c.filter((p) => !blocks(p)), asset, 3) : undefined) ?? this.pickClear(c, asset, 3)
+    const cuts = this.cutsUses(room, asset)
+    const f = this.pickClear(c, asset, 3, (p) => !blocks(p) && !cuts(p)) ?? this.pickClear(c, asset, 3, (p) => !cuts(p)) ?? this.pickClear(c, asset, 3)
     if (f && !this.allow(asset, f)) return null
     if (f) return this.push(asset, f.x, f.y, f.rot)
     // 小东西（马桶刷、伞架、垃圾桶…）在挤的小房间里：不管门前 / 设备前的活动空间，只要不撞上实物就行
@@ -3338,7 +3423,10 @@ export class Decorator {
    * 大件按「候选 + 打分」摆（arrange.ts）：几样大件一起挑位置，返回和 slots 对应的家具（放不下的为 null）。
    */
   major(room: Room, slots: Slot[]): (Furniture | null)[] {
-    const picks = arrange({ plan: this.plan, room, occ: this.occ, rand: this.rand, ctx: this.ctx(), canPlace: (a, x, y, r) => this.canPlace(a, x, y, r), fronts: this.openFronts(room), openZone }, slots)
+    const g = this.useGrid(room)
+    const asFurniture = (p: Pick): Furniture[] => (p.twin ? twinCenters(p) : [p]).map((c, i) => ({ id: `pick-${i}`, asset: p.asset, x: c.x, y: c.y, rot: p.rot, color: 0 }))
+    const unreached = (ps: Pick[]) => g?.misses([...this.out, ...ps.flatMap(asFurniture)]).length ?? 0
+    const picks = arrange({ plan: this.plan, room, occ: this.occ, rand: this.rand, ctx: this.ctx(), canPlace: (a, x, y, r) => this.canPlace(a, x, y, r), fronts: this.openFronts(room), openZone, unreached }, slots)
     return picks.map((p, i) => {
       if (p?.twin) {
         // 两张单人床并排：第一张当「这张床」，第二张跟着它（一起挪、一起拿掉）

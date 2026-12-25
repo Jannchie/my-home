@@ -7,7 +7,7 @@
 //   沙发：背靠墙、离厨房远一点、面朝房间；电视柜：和沙发相对、居中，距离 2–3m（按房间大小缩放），中间没有大件挡着；
 //   书桌：靠窗（窗下）或侧对窗采光，坐着时背后不正对门，椅子拉得开；
 //   衣柜 / 大柜：放在长而完整的墙段上（越长越好、靠墙角加分），不挨着窗；
-//   整体：主要通道（门到门、门到落地窗）留出 60 宽能走通，左右大致均衡。
+//   整体：主要通道（门到门、门到落地窗）留出 60 宽能走通，床边、柜门前、书桌椅旁从门口走得到，左右大致均衡。
 // 布置结果仍由种子决定：候选的随机扰动来自布置器的随机序列。
 
 import { add, bbox, dist, mul, openingsOn, pointInPolygon, type Box, type Fixture, type Plan, type Room, type Vec } from './model'
@@ -56,7 +56,14 @@ export interface ArrangeEnv {
   fronts: Box[]
   /** 柜子摆在那里时自己的门扇要用的地方（stow.ts openZone） */
   openZone: (asset: string, p: { x: number; y: number; rot: number }) => Box | null
+  /** 摆上这几件之后，房间里从门口走不到的使用位置（床边、柜门前、书桌椅旁、落地窗前）有几处 */
+  unreached: (picks: Pick[]) => number
 }
+
+/** 每有一处使用位置走不到扣多少分：比放不下衣柜（miss 40）轻一点，宁可摆着也不因此不摆 */
+const USE_COST = 35
+/** 走不走得到要铺一遍格子，比别的打分慢：每一步只给排在前面的这么多个组合算 */
+const USE_TOP = 24
 
 /** 每挡住一件柜子的门扣多少分：比「小一号」「一侧下不了床」重，比放不下（miss）轻 */
 const DOOR_COST = 30
@@ -354,7 +361,7 @@ function scoreFinal(s: Scene, state: (Pick | null)[]) {
  */
 export function arrange(env: ArrangeEnv, slots: Slot[]): (Pick | null)[] {
   const s = new Scene(env)
-  type State = { picks: (Pick | null)[]; score: number; pass: number }
+  type State = { picks: (Pick | null)[]; score: number; pass: number; use?: number }
   const pass0 = scorePassage(s, [])
   let beam: State[] = [{ picks: [], score: pass0, pass: pass0 }]
   for (const slot of slots) {
@@ -364,7 +371,7 @@ export function arrange(env: ArrangeEnv, slots: Slot[]): (Pick | null)[] {
       if (slot.afterSingle) {
         const prev = st.picks[st.picks.length - 1]
         if (!prev || wide(prev)) {
-          next.push({ picks: [...st.picks, null], score: st.score, pass: st.pass })
+          next.push({ picks: [...st.picks, null], score: st.score, pass: st.pass, use: st.use })
           continue
         }
       }
@@ -387,12 +394,20 @@ export function arrange(env: ArrangeEnv, slots: Slot[]): (Pick | null)[] {
         sc -= DOOR_COST * s.doorClashes(p, placed)
         // 主要通道按整个组合算：换成这一步之后的通道分
         const pass = scorePassage(s, state)
-        next.push({ picks: state, score: st.score - st.pass + pass + sc, pass })
+        // 走不到的使用位置同样按整个组合算，下面只给排在前面的算；先减掉上一步扣的
+        next.push({ picks: state, score: st.score - st.pass + pass + sc + USE_COST * (st.use ?? 0), pass })
       }
-      next.push({ picks: [...st.picks, null], score: st.score - (slot.miss ?? 60), pass: st.pass })
+      next.push({ picks: [...st.picks, null], score: st.score - (slot.miss ?? 60), pass: st.pass, use: st.use })
     }
     next.sort((a, b) => b.score - a.score)
-    beam = next.slice(0, WIDTH)
+    const top = next.slice(0, USE_TOP)
+    for (const st of top)
+      if (st.use === undefined) {
+        st.use = env.unreached(st.picks.filter((p): p is Pick => !!p))
+        st.score -= USE_COST * st.use
+      }
+    top.sort((a, b) => b.score - a.score)
+    beam = top.slice(0, WIDTH)
   }
   let best: State | null = null
   let bs = -Infinity
