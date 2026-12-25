@@ -56,6 +56,7 @@ import { allocateRooms, type Allocation, type RoomPurpose } from './household'
 import { baseFloorId, floorViews, isMultiFloor, riseOf, stampFloor } from './floors'
 import { stairFootprint, stairToWorld, stairUnderZone, stairWalk, withStairKeepout } from './stairs'
 import { NavGrid } from './nav'
+import { baseAssetId, resizedId } from './three/resizeMeta'
 import { UseGrid, USE_ROOMS } from './useSpots'
 import { arrange, bedSides, pickWidth, twinCenters, type Pick, type Slot } from './arrange'
 import { FIXTURE_ZONES, HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, bodyOf, boxesOverlap, footprint, grow, solidFixture, type Body, type PlaceOpts, type ZoneKind } from './occupancy'
@@ -980,6 +981,37 @@ export class Decorator {
   private doorStops(room: Room): Box[] {
     const seats = new Set(this.out.filter((o) => hasTag(ASSET_MAP.get(o.asset), 'chair', 'stool', 'seat', 'floor-cushion')).map((o) => o.id))
     return [...this.occ.zoneBoxes(room, [FIXTURE_ZONES]), ...this.occ.solids(room, seats)]
+  }
+
+  /**
+   * 落地的都摆完了，平开门的衣柜门前被挡着的（小卧室里床尾、书桌离柜子只有二三十公分）换成占地一样的推拉门衣柜：
+   * 门不往外开，挡在前面的东西不用再挪。推拉款里优先挑合这个房间风格的，都不合就用素面的那款。
+   */
+  private slideClosets() {
+    const sliding = this.find('wardrobe', (d) => !!d.openable && !openZone(d.id, { x: 0, y: 0, rot: 0 }))
+    for (const f of this.out) {
+      const def = ASSET_MAP.get(f.asset)
+      const zone = !f.z && def?.openable && hasTag(def, 'wardrobe') && def.w >= 80 ? openZone(f.asset, f) : null
+      if (!def || !zone) continue
+      const c = { x: (zone.x0 + zone.x1) / 2, y: (zone.y0 + zone.y1) / 2 }
+      const room = this.plan.rooms.find((r) => pointInPolygon(c, r.points))
+      // 门开到三成大约往外伸出一半
+      const front = toWorld({ x: 0, y: 0, rot: f.rot }, 0, 1)
+      const back = Math.min(zone.x1 - zone.x0, zone.y1 - zone.y0) / 2
+      const near = Math.abs(front.x) > Math.abs(front.y) ? (front.x > 0 ? { ...zone, x1: zone.x1 - back } : { ...zone, x0: zone.x0 + back }) : front.y > 0 ? { ...zone, y1: zone.y1 - back } : { ...zone, y0: zone.y0 + back }
+      if (!room || (this.inside(near, room) && !this.doorStops(room).some((b) => boxOverlaps(b, near)))) continue
+      const main = this.style
+      this.aside(() => {
+        this.style = this.styleFor(room)
+        const fits = sliding.map((d) => ASSET_MAP.get(resizedId(ASSET_MAP.get(baseAssetId(d.id))!, def.w, def.d))).filter((d): d is AssetMeta => !!d && Math.abs(d.w - def.w) <= 1 && Math.abs(d.d - def.d) <= 1)
+        const styled = fits.filter((d) => d.styles?.includes(this.style))
+        const to = this.pick(styled.length ? styled : fits.filter((d) => d.series === 'cb-closet-sliding'))
+        if (!to) return
+        f.asset = to.id
+        f.color = this.colorFor(to)
+      })
+      this.style = main
+    }
   }
 
   /** 挤一挤时也不能占的地方：设备本体、楼梯口留空区、门扇开合范围、已摆的实体家具、门洞正前方的通道 */
@@ -4776,6 +4808,7 @@ export class Decorator {
     this.specialties()
     // 该有的都摆好之后，还有富余空墙的地方补一两件（洗碗机、挂衣墙板、秋千椅…）
     this.aside(() => this.spots())
+    this.slideClosets()
 
     // 2. 落地的都定好之后再挂墙上的东西：空调（欧美住宅多是中央空调，不挂壁挂机）、床头壁灯。
     //    空调在占用表里连同下方到 170 的空间一起登记，之后不会再有高家具摆到它下面
