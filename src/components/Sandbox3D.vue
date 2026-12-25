@@ -41,7 +41,7 @@ import { disposeUnshared } from '../three/toon'
 import { isWallMounted, poseDoors } from '../three/kit'
 import { triCount } from '../three/geo'
 import { drawerSlots } from '../three/drawers'
-import { binContents, tiltWithBin } from '../three/tilt'
+import { tiltWithBin } from '../three/tilt'
 import type { Tilt } from '../three/assetMeta'
 import { Openers, doorIdOf, furnKey, type OpenKey } from '../three/openers'
 import { takeOverDevices, wallDeviceKey, type WallDeviceKind } from '../three/wallDevices'
@@ -382,7 +382,7 @@ const roomLightKey = (p: Plan) => `${diningKey(p)}|${ownedLightKey(p)}|${p.house
 const fx = new FxLayer()
 /** 会活动的宠物、扫地机器人、Kachaka（预览模式下才动）：整套房子一层，见 actors */
 // open：上次摆好的柜门开合状态（开合只重新摆门，不重建模型）
-const objs = new Map<string, { obj: THREE.Group; key: string; open: boolean }>()
+const objs = new Map<string, { obj: THREE.Group; asset: string; key: string; open: boolean }>()
 
 // ---------- 开合：一扇扇门、一个个抽屉（three/openers.ts） ----------
 
@@ -525,34 +525,39 @@ function settleOnBeds(p: Plan) {
     }
 }
 
-/** 开着的翻斗柜里的东西按翻斗现在开到多少翻好（家具、开合变了就重算）；不在翻斗里了的放平 */
-function syncBins(p: Plan) {
-  const next: typeof binTilt = new Map()
+/**
+ * 单独拉开的抽屉、翻斗里的东西按部件现在开到多少摆好（家具、开合变了就整个重算：柜子转了方向、换了款、撤销回去，
+ * 拉出的方向和转轴都跟着变）；不在开着的抽屉、翻斗里了的放回存档里的位置
+ */
+function syncCarried(p: Plan) {
+  const bins: typeof binTilt = new Map()
+  const shifts: typeof drawerShift = new Map()
   for (const cab of p.furniture) {
     const o = objs.get(cab.id)
-    if (!o || !openers.anyOpen(cab.id) || !ASSET_MAP.get(cab.asset)?.surfaces?.some((s) => s.tilt)) continue
-    const slots = [...drawerSlots(cab.asset, o.obj.children[0])]
-    for (const [i, tilt, items] of binContents(p, cab)) {
-      const part = slots.find(([, s]) => s === i)?.[0]
-      const k = part === undefined ? 0 : openers.value(furnKey(cab.id, part))
-      if (k) for (const c of items) next.set(c.id, { tilt, k, owner: cab.id })
+    const sfs = ASSET_MAP.get(cab.asset)?.surfaces
+    if (!o || !sfs?.some((s) => s.tilt || s.slide)) continue
+    for (const [part, i] of drawerSlots(cab.asset, o.obj.children[0])) {
+      const { tilt, slide = 0 } = sfs[i]
+      const v = openers.value(furnKey(cab.id, part))
+      const k = tilt ? v : v - (cab.open ? 1 : 0)
+      if (!k) continue
+      const { dx, dy } = slideOffset(cab, 0, k * slide)
+      for (const c of drawerContents(p, cab, i))
+        if (tilt) bins.set(c.id, { tilt, k, owner: cab.id })
+        else shifts.set(c.id, { x: dx, y: dy, owner: cab.id })
     }
   }
-  const touched = new Set([...binTilt.keys(), ...next.keys()])
+  const touched = new Set([...binTilt.keys(), ...bins.keys(), ...drawerShift.keys(), ...shifts.keys()])
   if (!touched.size) return
   binTilt.clear()
-  for (const [id, t] of next) binTilt.set(id, t)
+  drawerShift.clear()
+  for (const [id, t] of bins) binTilt.set(id, t)
+  for (const [id, t] of shifts) drawerShift.set(id, t)
   for (const f of p.furniture) {
     const o = touched.has(f.id) ? objs.get(f.id) : undefined
-    if (!o) continue
     // 柜子挪了：东西的签名没变也要跟着新的转轴重摆
-    placeShifted(o.obj, p, f)
+    if (o) placeShifted(o.obj, p, f)
   }
-}
-
-/** 某件柜子的抽屉带着挪的东西，全部放回原处（存档里的位置） */
-function clearShifts(owner: string) {
-  for (const [k, sh] of drawerShift) if (sh.owner === owner) drawerShift.delete(k)
 }
 let ghost: THREE.Group | null = null
 let ghostKey = ''
@@ -963,7 +968,7 @@ function rebuildHouse() {
     const o = objs.get(f.id)
     if (o) placeShifted(o.obj, raw, f)
   }
-  syncBins(raw)
+  syncCarried(raw)
   applyXray()
   syncActors()
   prewarmFloorFade()
@@ -997,15 +1002,16 @@ function syncFurniture() {
       o.open = !!f.open
       // 整体开关变了：单独动过的部件作废，跟着整体走
       openers.unbindFurniture(f.id)
-      clearShifts(f.id)
       openers.bindFurniture(f.id, o.obj, o.open)
     }
     if (!o || o.key !== key) {
       if (o) {
         o.obj.removeFromParent()
         disposeUnshared(o.obj)
+        // 换成了另一款：部件的个数、顺序都不同，单独开过的作废（调尺寸、换配色的照旧）
+        if (baseAssetId(o.asset) !== baseAssetId(f.asset)) openers.unbindFurniture(f.id)
       }
-      o = { obj: furnitureModel(f), key, open: !!f.open }
+      o = { obj: furnitureModel(f), asset: f.asset, key, open: !!f.open }
       // 根节点也用静态矩阵：placeFurniture 挪动时会更新
       o.obj.matrixAutoUpdate = false
       objs.set(f.id, o)
@@ -1032,10 +1038,8 @@ function syncFurniture() {
       objs.delete(id)
       fx.remove(id)
       openers.unbindFurniture(id)
-      clearShifts(id)
-      drawerShift.delete(id)
     }
-  syncBins(p)
+  syncCarried(p)
   furnSyncVer++
   settleOnBeds(p)
   updateRing()
