@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { decorateHouse } from '/src/decorate'
 import { generateHousehold } from '/src/household'
 import { furnitureRoom, restyleFurniture } from '/src/restyle'
+import { propsOn } from '/src/surface'
 import { ASSET_MAP } from '/src/three/assets'
 import { paletteStyleOf, pickStyleColor } from '/src/three/stylePalettes'
 import { genJp } from './helpers'
@@ -40,7 +41,7 @@ describe('restyleFurniture', () => {
 
   test('上面摆着东西的桌柜：换上的款台面高度差不超过 3cm', () => {
     const p = furnished(23)
-    const held = new Map(p.furniture.filter((f) => p.furniture.some((o) => o.z && Math.hypot(o.x - f.x, o.y - f.y) < 20)).map((f) => [f.id, ASSET_MAP.get(f.asset)!]))
+    const held = new Map(p.furniture.filter((f) => propsOn(p, f).length).map((f) => [f.id, ASSET_MAP.get(f.asset)!]))
     restyleFurniture(p, () => 'retro', 2)
     for (const f of p.furniture) {
       const old = held.get(f.id)
