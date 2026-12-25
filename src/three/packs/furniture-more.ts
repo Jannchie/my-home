@@ -172,7 +172,9 @@ const drawerSurf = (x0: number, x1: number, y: number, zf: number, depth: number
 /** 床垫 + 被子 + 枕头：床垫底面 y0、床头在 z0（往 +z 延伸 len），床垫用 p[1]，被子用 p[0] */
 function bedding(g: THREE.Group, w: number, len: number, y0: number, z0: number, p: string[], mh = 20, duvetOver = 2) {
   const [duvet, sheet] = p
-  g.add(rbox(w, mh, len, sheet, { y: y0, z: z0 + len / 2 }, 5))
+  // 床尾留出被子垂下来的位置
+  const ml = len - duvetOver
+  g.add(rbox(w, mh, ml, sheet, { y: y0, z: z0 + ml / 2 }, 5))
   const top = y0 + mh
   const pillows = w > 120 ? 2 : 1
   const pw = Math.min(62, (w - 16) / pillows - 4)
@@ -182,7 +184,8 @@ function bedding(g: THREE.Group, w: number, len: number, y0: number, z0: number,
   }
   // 被子：两侧、床尾翻下去垂到床垫一半多（不超过床垫高），床头那端翻折一道被头
   const dz = len - 56
-  g.add(duvetMesh({ w: w + duvetOver * 2, len: dz, top: top + 4, z1: z0 + len, drop: Math.max(3, Math.min(13, mh - 4)), color: duvet, seed: w + len }))
+  // 垂褶最多往里收 4.05 × sway：收不到床垫侧面，免得床垫从褶子里一块块露出来
+  g.add(duvetMesh({ w: w + duvetOver * 2, len: dz, top: top + 4, z1: z0 + len, drop: Math.max(3, Math.min(13, mh - 4)), sway: Math.min(1, duvetOver / 4.5), color: duvet, seed: w + len }))
   g.add(pillowMesh(w + duvetOver * 2 + 0.4, 4, 15, duvet, { y: top + 3, z: z0 + len - dz + 7.5 }, 0.5))
 }
 
