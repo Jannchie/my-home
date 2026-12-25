@@ -152,7 +152,10 @@ export class Decorator {
   /** 统一的空间占用表：所有「这里能不能放」的规则都在 occupancy.ts */
   occ: Occupancy
 
-  /** 立体上能不能放（规则见 Occupancy.canPlace）；数量限制另由 allow 管。校验后重摆时，拿掉之前的位置不再用 */
+  /**
+   * 立体上能不能放（规则见 Occupancy.canPlace）；数量限制另由 allow 管。校验后重摆时，拿掉之前的位置不再用（avoid）。
+   * 跟着主件走的东西（餐椅、座垫、沙发前的地毯）直接问 occ.fits：桌子换了地方，椅子可以落在桌子原来的地方
+   */
   canPlace(asset: string, x: number, y: number, rot: number, z?: number, opts?: PlaceOpts) {
     if (this.avoidPose?.has(`${asset}|${Math.round(x)}|${Math.round(y)}|${Math.round(rot) % 360}`)) return false
     if (this.avoid?.length) {
@@ -1337,6 +1340,9 @@ export class Decorator {
     const f: Furniture = { id: uid('u'), asset, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, rot: fx.rot, color: this.colorFor(def), z }
     // 指定了高度（对面式厨房的背面食器棚）也要整块落在那一层上：不压到灶台、不悬在台面外
     if (!fitsOnFixture(fx, asset, f.x, f.y, f.rot, top)) return null
+    // 设备靠着的墙有一段更厚（隔壁一头是房间、一头是室外）：台面后沿有一截陷在墙里，那里摆不下
+    const room = this.plan.rooms.find((r) => spotInRoom(fx, r.points))
+    if (room && !this.inside(furnitureBox(asset, f.x, f.y, f.rot), room)) return null
     // 不和台面上已有的东西重叠、不顶到墙上挂的东西
     if (!this.canPlace(asset, f.x, f.y, f.rot, z, { parent: fx.id })) return null
     this.out.push(f)
@@ -1591,7 +1597,7 @@ export class Decorator {
         for (const k of [1, -1, 0, 2, -2]) {
           const p = toWorld(fx, (side * k * (fx.w - def.w)) / 2, fixtureDepth(fx) / 2 + def.d / 2 + dz)
           const fp = footprint(asset, p.x, p.y, fx.rot)
-          if (!this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp))) continue
+          if (!this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp)) || !this.canPlace(asset, p.x, p.y, fx.rot)) continue
           return this.push(asset, Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, fx.rot)
         }
     }
@@ -1603,7 +1609,7 @@ export class Decorator {
       for (let y = b.y0 + def.d / 2; y < b.y1; y += 5) {
         const p = { x: Math.round(x), y: Math.round(y) }
         const fp = footprint(asset, p.x, p.y, 0)
-        if ((best && dist(p, at) >= dist(best, at)) || !this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp))) continue
+        if ((best && dist(p, at) >= dist(best, at)) || !this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp)) || !this.canPlace(asset, p.x, p.y, 0)) continue
         best = p
       }
     return best && this.push(asset, best.x, best.y, 0)
@@ -1699,7 +1705,7 @@ export class Decorator {
         for (const k of [0, 5, -5, 10, -10, 15, -15, 20, -20, 30, -30]) {
           const p = add(base, mul(door.e.dir, k))
           const fp = footprint(def.id, p.x, p.y, rot)
-          if (!this.inside(fp, room) || fixtures.some((b) => boxOverlaps(b, fp))) continue
+          if (!this.inside(fp, room) || fixtures.some((b) => boxOverlaps(b, fp)) || !this.canPlace(def.id, p.x, p.y, rot)) continue
           this.push(def.id, p.x, p.y, rot, true)
           break placed
         }
@@ -1764,7 +1770,9 @@ export class Decorator {
           if (k >= n) break
           if (at + a.w > SHOWER_SHELF.x1 || (at + a.w > SHOWER_SHELF.mixer && SHOWER_SHELF.y + a.h > SHOWER_SHELF.under)) continue
           const p = add(add(s.p, mul(along, at + a.w / 2)), mul(s.n, 7))
-          const f = this.push(id, p.x, p.y, rotFacingWall(mul(s.n, -1)), true)
+          const rot = rotFacingWall(mul(s.n, -1))
+          if (!this.canPlace(id, p.x, p.y, rot, SHOWER_SHELF.y, { parent: showerId(tub.id), ignore: new Set([tub.id]) })) continue
+          const f = this.push(id, p.x, p.y, rot, true)
           f.x = Math.round(p.x * 10) / 10
           f.y = Math.round(p.y * 10) / 10
           f.z = SHOWER_SHELF.y
@@ -2078,9 +2086,13 @@ export class Decorator {
     const fd = frontDir(duo.rot)
     const side = { x: fd.y, y: -fd.x }
     const chairs = this.find('gaming-chair', (a) => !a.prop && a.category !== 'tabletop')
+    const obs = this.occ.floorBlockers(room, { fronts: false, except: new Set([duo.id]) })
     for (const s of [-1, 1]) {
       const q = add(add({ x: duo.x, y: duo.y }, mul(fd, dd.d / 2 + 12)), mul(side, s * dd.w * 0.25))
-      this.push(chairs.length ? this.pick(chairs).id : this.chairAsset(), q.x, q.y, (duo.rot + 180) % 360)
+      const chair = chairs.length ? this.pick(chairs).id : this.chairAsset()
+      const rot = (duo.rot + 180) % 360
+      const fp = footprint(chair, q.x, q.y, rot)
+      if (this.inside(fp, room) && !obs.some((o) => boxOverlaps(o, fp)) && this.occ.fits(chair, q.x, q.y, rot)) this.push(chair, q.x, q.y, rot)
       for (const kind of ['monitor', 'keyboard', 'mouse', 'headset'] as Tag[]) {
         const c = this.find(kind, (a) => hasTag(a, 'gaming-gear') && !!a.prop && a.form !== 'hanging')
         if (c.length) this.onLevel(duo, this.pick(c).id, s * 0.25 + (this.rand() - 0.5) * 0.15, (this.rand() - 0.5) * 0.3, 0)
@@ -2193,7 +2205,7 @@ export class Decorator {
       const d = ASSET_MAP.get(o.asset)
       return !!d && !d.mount && !d.stick && d.h > 1 && boxOverlaps(fp, footprint(o.asset, o.x, o.y, o.rot))
     })
-    if (hit || this.obstacles(room).some((o) => boxOverlaps(o, fp))) return null
+    if (hit || this.obstacles(room).some((o) => boxOverlaps(o, fp)) || !this.canPlace(asset, p.x, p.y, rot)) return null
     return this.push(asset, p.x, p.y, rot)
   }
 
@@ -2364,7 +2376,7 @@ export class Decorator {
         const p = add(p0, mul(fd, s * this.pullOut(table, chairId, [{ p: p0, dir: mul(fd, s), rot }])))
         if (this.out.some((f) => isChair(f) && dist(f, p) < 36)) continue
         const fp = footprint(chairId, p.x, p.y, rot)
-        if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp))) continue
+        if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || !this.occ.fits(chairId, p.x, p.y, rot)) continue
         this.push(chairId, p.x, p.y, rot)
         have++
       }
@@ -2425,7 +2437,7 @@ export class Decorator {
       const p = add(add({ x: desk.x, y: desk.y }, mul(fd, dist + out)), mul(side, along))
       const at = { asset: chair, x: Math.round(p.x), y: Math.round(p.y), rot }
       const fp = footprint(chair, at.x, at.y, rot)
-      if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || modelsMeet(at, desk)) continue
+      if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || !this.canPlace(chair, at.x, at.y, rot) || modelsMeet(at, desk)) continue
       return this.push(chair, at.x, at.y, rot)
     }
     return null
@@ -2632,21 +2644,28 @@ export class Decorator {
     this.style = base
   }
 
-  /** 洗衣机比位宽、旁边紧挨着马桶、洗面台时：整排沿墙让开几厘米，不咬进它们；让不开就照原样放。直接改 picks 里的偏移 */
+  /**
+   * 洗衣机比位宽、旁边紧挨着马桶、洗面台或开着的门扇时：整排沿墙让开几厘米，不咬进它们；
+   * 两边的空当比机器还窄就换窄一点的同类，都不行才照原样放。直接改 picks 里的素材和偏移
+   */
   private offNeighbors(fx: Fixture, room: Room, picks: [string, number][]) {
-    const others = this.plan.fixtures.filter((f) => f.id !== fx.id && pointInPolygon(f, room.points)).map((f) => fixtureBox(solidFixture(f)))
+    const others = this.plan.fixtures.filter((f) => f.id !== fx.id && pointInPolygon(f, room.points)).map((f) => fixtureBox(solidFixture(f))).concat(this.occ.openLeaves.map(([b]) => b))
     const boxAt = ([a, lx]: [string, number], k: number) => {
       const p = poseOnSpot(fx, a, lx + k)
       return footprint(a, p.x, p.y, p.rot)
     }
-    const hit = (k: number) => picks.some((p) => others.some((o) => boxesOverlap(boxAt(p, k), o)))
-    if (!hit(0)) return
-    for (let k = 1; k <= 6; k++)
-      for (const s of [k, -k])
-        if (!hit(s) && picks.every((p) => this.inside(boxAt(p, s), room))) {
-          for (const p of picks) p[1] += s
-          return
-        }
+    // boxesOverlap 有 0.5 的容差；要挪就挪到一点都不压（设备的实际模型还会再凸一点），所以试位置时补回来
+    const hit = (ps: [string, number][], k: number, pad = 0.5) => ps.some((p) => others.some((o) => boxesOverlap(grow(boxAt(p, k), pad), o)))
+    if (!hit(picks, 0, 0)) return
+    const w = ASSET_MAP.get(picks[0][0])!.w
+    const narrower = picks.length > 1 ? [] : this.find('washer', (a) => isMainAppliance(a, 'washer') && a.w < w).sort((a, b) => b.w - a.w)
+    for (const ps of [picks, ...narrower.map((a): [string, number][] => [[a.id, 0]])])
+      for (let k = 0; k <= 6; k += 0.5)
+        for (const s of k ? [k, -k] : [0])
+          if (!hit(ps, s) && ps.every((p) => this.inside(boxAt(p, s), room))) {
+            picks.splice(0, picks.length, ...ps.map(([id, lx]): [string, number] => [id, lx + s]))
+            return
+          }
   }
 
   /**
@@ -2817,7 +2836,7 @@ export class Decorator {
           const t = Math.min(1, k / Math.max(1, dist(tableAt, mid)))
           const p = add(tableAt, mul(add(mid, mul(tableAt, -1)), t))
           const fp = footprint(id, Math.round(p.x), Math.round(p.y), sofa.rot)
-          if (this.inside(fp, room) && !swings.some((b) => boxesOverlap(b, fp))) return this.push(id, p.x, p.y, sofa.rot, true)
+          if (this.inside(fp, room) && !swings.some((b) => boxesOverlap(b, fp)) && this.occ.fits(id, p.x, p.y, sofa.rot)) return this.push(id, p.x, p.y, sofa.rot, true)
         }
         return null
       }
@@ -2888,7 +2907,7 @@ export class Decorator {
     for (const { p: p0, dir, rot } of spots) {
       const p = add(p0, mul(dir, out))
       const fp = footprint(chairId, p.x, p.y, rot)
-      if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp))) continue
+      if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || !this.occ.fits(chairId, p.x, p.y, rot)) continue
       chairs.push(this.push(chairId, p.x, p.y, rot))
     }
     // 桌子和椅子是一组：校验时整组换个位置重摆
@@ -3382,7 +3401,7 @@ export class Decorator {
       const p0 = add({ x: table.x, y: table.y }, mul(d, def.w / 2 + (kotatsu ? 10 : 20)))
       const p = add(p0, mul(d, this.pullOut(table, 'zabuton', [{ p: p0, dir: d, rot }])))
       const fp = footprint('zabuton', p.x, p.y, 0)
-      if (this.inside(fp, room)) got.push(this.push('zabuton', p.x, p.y, rot))
+      if (this.inside(fp, room) && this.occ.fits('zabuton', p.x, p.y, rot)) got.push(this.push('zabuton', p.x, p.y, rot))
     }
     this.group(table, got, () => this.lowTable(room, kotatsu))
     return table
@@ -3434,7 +3453,7 @@ export class Decorator {
       const p = add(add({ x: k.x, y: k.y }, mul(fd, fixtureDepth(k) / 2 + 22)), mul(side, along))
       const rot = (k.rot + 180) % 360
       const fp = footprint(id, p.x, p.y, rot)
-      if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp))) continue
+      if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || !this.occ.fits(id, p.x, p.y, rot)) continue
       this.push(id, p.x, p.y, rot)
     }
   }
@@ -3545,7 +3564,7 @@ export class Decorator {
       const p = add(center, mul(into, t / 2 + def.d / 2 + 2))
       const rot = rotFacingWall(mul(into, -1))
       const fp = footprint(def.id, p.x, p.y, rot)
-      if (!this.inside(fp, room) || this.hardIn(room).some((b) => boxOverlaps(b, fp))) continue
+      if (!this.inside(fp, room) || this.hardIn(room).some((b) => boxOverlaps(b, fp)) || !this.canPlace(def.id, p.x, p.y, rot)) continue
       // 不叠在别的地毯 / 地垫上
       if (this.out.some((f) => this.flat.has(f.id) && !f.z && (ASSET_MAP.get(f.asset)?.h ?? 9) <= 3 && boxOverlaps(fp, footprint(f.asset, f.x, f.y, f.rot)))) continue
       if (!this.allow(def.id, p)) return null
@@ -3659,7 +3678,7 @@ export class Decorator {
         const d = dist({ x, y }, c)
         if (d >= bd) continue
         const fp = footprint(def.id, x, y, rot)
-        if (!this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp)) || flats.some((o) => boxOverlaps(o, fp))) continue
+        if (!this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp)) || flats.some((o) => boxOverlaps(o, fp)) || !this.canPlace(def.id, x, y, rot)) continue
         bd = d
         best = { x, y }
       }
@@ -3851,7 +3870,7 @@ export class Decorator {
         const lx = lr.x - rd.w / 2 + (rd.w / n) * (i + 0.5)
         const p = toWorld(owner, lx, wallZ + a.d / 2 + 1)
         const fp = furnitureBox(a.id, p.x, p.y, owner.rot)
-        if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || taken.some((t) => boxesOverlap(t, fp))) continue
+        if (!this.inside(fp, room) || obs.some((o) => boxOverlaps(o, fp)) || taken.some((t) => boxesOverlap(t, fp)) || !this.occ.fits(a.id, p.x, p.y, owner.rot)) continue
         taken.push(fp)
         this.push(a.id, p.x, p.y, owner.rot)
       }
@@ -3920,7 +3939,8 @@ export class Decorator {
         for (const off of offs) {
           const c = add(add(e.a, mul(e.dir, e.length / 2 + off)), mul(inward, inset + PIPE.d / 2))
           const fp = furnitureBox(id, c.x, c.y, rot)
-          if (!this.inside(fp, room) || blocks.some((b) => boxOverlaps(b, fp))) continue
+          // canPlace：隔壁开过来的门扇开到底时比扫过的范围还往这边凸出半个门厚，窗帘、开关面板也要让开
+          if (!this.inside(fp, room) || blocks.some((b) => boxOverlaps(b, fp)) || !this.canPlace(id, c.x, c.y, rot)) continue
           return this.push(id, c.x, c.y, rot, true)
         }
       }
@@ -4060,7 +4080,7 @@ export class Decorator {
           const stool = this.styledPick(stools)
           const p = add({ x: v.x, y: v.y }, mul(frontDir(v.rot), vd.d / 2 + stool.d / 2))
           const fp = footprint(stool.id, p.x, p.y, v.rot)
-          if (this.inside(fp, room) && !this.obstacles(room).some((o) => boxOverlaps(o, fp))) this.push(stool.id, p.x, p.y, (v.rot + 180) % 360)
+          if (this.inside(fp, room) && !this.obstacles(room).some((o) => boxOverlaps(o, fp)) && this.occ.fits(stool.id, p.x, p.y, (v.rot + 180) % 360)) this.push(stool.id, p.x, p.y, (v.rot + 180) % 360)
         }
         this.vanities.set(room.id, { v, beauty })
       }
