@@ -598,7 +598,7 @@ export const KITCHEN_GAPS: AssetDef[] = [
   define('kn-refill', '补充装洗衣液', 'toiletry', [14.4, 9.2, 27.7], POUCH_PALS, fitBuild(refillPouch), { ...PROP, type: 'detergent', tags: ['laundry-supply', 'multi-ok', 'wet-supply'], mats: [...PLA] }),
   define('kn-rice-drum', '直筒玻璃盖电饭煲', 'kitchenware', [31.3, 27.8, 23.7], DRUM_PALS, fitBuild(drumCooker), { ...PROP, type: 'rice-cooker', tags: ['kitchenware'], mats: ['metal', 'metal', 'plastic'] }),
   define('kn-board-bread', '面包砧板', 'kitchenware', [36.6, 19.7, 8.5], BREAD_PALS, fitBuild(breadBoard), { ...PROP, type: 'cutting-board', tags: ['decor', 'kitchenware'], mats: ['wood', 'wood', 'leather'] }),
-  define('kn-laptop-2in1', '二合一平板本', 'tabletop', [29.4, 26.5, 19.5], TAB_PALS, fitBuild(tablet2in1), { ...PROP, type: 'laptop', mats: ['metal', 'fabric', 'plastic'] }),
+  define('kn-laptop-2in1', '二合一平板本', 'tabletop', [29.4, 26.5, 19.5], TAB_PALS, fitBuild(tablet2in1), { ...PROP, type: 'laptop', tags: ['open-laptop'], mats: ['metal', 'fabric', 'plastic'] }),
   define('kn-pad-box', '木盖抽取收纳盒', 'toiletry', [17, 11, 15], PADBOX_PALS, fitBuild(padDispenser), { ...PROP, type: 'sanitary', tags: ['personal-care', 'wet-supply'], sizeLabel: '卫生用品', mats: ['plastic', 'wood', 'plastic'] }),
   define('kn-aircon-fluted', '壁挂空调', 'appliance', [AC.w, AC.d, AC.h], FLUTE_PALS, flutedAircon, { type: 'aircon', sizeLabel: '竖纹面板', mount: AC.mount, mats: ['plastic', null, 'metal'] }),
   define('kn-rail-iron', '锻铁毛巾杆', 'storage', [RAIL.w, RAIL.d, 8.2], IRON_PALS, ironRail, { type: 'towel-rail', tags: ['multi-ok', 'towel-bar'], mount: RAIL.mount, mats: ['wood', 'metal'], surfaces: [{ y: RAIL.mount + RAIL.y + RAIL.r + 0.5, kind: 'hook', h: RAIL.mount, shape: [rectPoly(-22, RAIL.z - 1.7, 22, RAIL.z + 1.3)] }] }),

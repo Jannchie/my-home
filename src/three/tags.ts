@@ -272,6 +272,7 @@ export const ATTR_TAGS = [
   'fixture', // 设备（只在 3D 里代替平面图设备）
   'leafy', // 带枝叶（插花、盆景、圣诞树、花环、发芽的菜苗…）：派生风格配色时叶绿保持原样（绿植 plant 本来就算）
   'own-colors', // 配色就是东西本身的颜色（爆米花、果盘、蔬果篮…）：不派生风格配色
+  'no-swap', // 用途专门的家具（护理床边桌、工作车…）：换造型时不顶替别的家具，也不被顶替
   'no-stow', // 平平一张（餐垫、杯垫）：收纳时不往柜子里收
 ] as const
 
@@ -324,6 +325,9 @@ export const PLACEMENT_TAGS = [
   'tub-lid', // 浴缸盖：盖着的（form closed）按浴缸尺寸换规格
   'grocery-bag', // 超市 / 便利店的袋子，攒着挂在厨房
   'watering-can', // 浇水壶
+  'counter-stool', // 座面 75 左右、配中岛 / 吧台的高凳
+  'vanity-stool', // 配梳妆台的小凳
+  'side-stool', // 牌桌边添座的方凳、圆凳、鼓凳
   'patio-chair', // 阳台上放得下的小椅子
   'toy-storage', // 玩具架、玩具箱
   'book-sling', // 封面朝外的绘本架
@@ -332,6 +336,13 @@ export const PLACEMENT_TAGS = [
   'for-designer', // 设计 / 摄影偏好的显示器（大屏、铝合金）
   'for-coder', // 程序员偏好的显示器（窄边框、升降、支臂）
   'gaming-gear', // 电竞款的主机、显示器、键盘、鼠标、耳机架
+  'pc-entry', // 数码爱好入门的主机（迷你、朴素中塔）
+  'pc-highend', // 高端主机（RGB 中塔、全塔）
+  'mech-keyboard', // 机械键盘
+  'gaming-monitor', // 玩家单买的显示器（曲面、带鱼屏）
+  'gaming-headset', // 游戏耳麦
+  'desk-pad', // 铺满键盘和鼠标下面的大桌垫
+  'open-laptop', // 打开着用的笔记本（合着的不算）
   'mini-pc', // 放在桌上的迷你主机（算台式主机）
   'sticky-note', // 贴在屏幕边、墙上的便签
   'desk-note', // 放在桌上的便签本 / 便签盒
@@ -342,6 +353,11 @@ export const PLACEMENT_TAGS = [
   'mahjong-table-bare', // 手积 / 折叠麻将桌：牌另摆
   'mahjong-tiles', // 不带垫的牌墙、牌局（放绒面桌）
   'mahjong-mat', // 带垫的牌局（放普通桌）
+  'card-set', // 一副牌、一盒小牌戏（棋牌入门）
+  'board-set', // 摆在桌上的棋（各国棋类）
+  'card-match', // 铺开的一桌牌局
+  'party-game', // 盒装 / 铺开的桌游
+  'game-gear', // 桌游配件（筹码、计分本、骰盘）
   'go-board', // 围棋盘
   'xiangqi', // 中国象棋
   'chess', // 国际象棋

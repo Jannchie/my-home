@@ -1,10 +1,11 @@
 // 只换风格、不动布局（restyle.ts）：位置不变、换成目标风格的同类款，配色属于目标风格；上面摆着东西的桌柜不换成台面高度不同的款；范围限定
 import { describe, expect, test } from 'vitest'
-import { decorateHouse } from '/src/decorate'
+import { Decorator, decorateHouse, sameShapeSlot } from '/src/decorate'
 import { generateHousehold } from '/src/household'
 import { furnitureRoom, restyleFurniture } from '/src/restyle'
 import { propsOn } from '/src/surface'
-import { ASSET_MAP } from '/src/three/assets'
+import { rng } from '/src/three/assetMeta'
+import { ASSETS, ASSET_MAP, type StyleTag } from '/src/three/assets'
 import { paletteStyleOf, pickStyleColor } from '/src/three/stylePalettes'
 import { genJp } from './helpers'
 
@@ -71,5 +72,41 @@ describe('每种风格的配色', () => {
       expect(picks.size).toBeGreaterThanOrEqual(MIN_PER_STYLE)
       for (const c of picks) expect(paletteStyleOf(def, c)).toBe(st)
     }
+  })
+})
+
+describe('换款的边界', () => {
+  const slot = (a: string, b: string) => sameShapeSlot(ASSET_MAP.get(a)!, ASSET_MAP.get(b)!)
+  test('浴凳只和浴凳换，不会换成钓鱼凳；专用家具不顶替普通桌子', () => {
+    for (const id of ['wet-bath-stool-25', 'wet-bath-stool-35', 'ch-bath-stool']) {
+      const subs = ASSETS.filter((a) => sameShapeSlot(ASSET_MAP.get(id)!, a))
+      for (const s of subs) expect(s.tags, `${id} → ${s.id}`).toContain('bath-stool')
+    }
+    expect(slot('ch-square-stool', 'int-fishing-stool')).toBe(false)
+    expect(slot('tbl-half-moon', 'care-overbed-table')).toBe(false)
+  })
+
+  test('一键布置：北欧、现代、可爱的落地大件也会换成代表造型；宽洗衣机位的干衣机两款都会出现', () => {
+    const plan = genJp(3)
+    const picks = (st: StyleTag, id: string) => {
+      const d = new Decorator({ ...plan, furniture: [] }, rng(7), st)
+      return new Set(Array.from({ length: 80 }, () => d.vary(id)))
+    }
+    expect(picks('nordic', 'wardrobe')).toContain('cz-wd-cane')
+    expect(picks('modern', 'dresser')).toContain('vb-dr-tall')
+    expect(picks('cute', 'nightstand')).toContain('va-ns-candy')
+    const west = new Decorator({ ...plan, region: 'west', furniture: [] }, rng(7), 'cute')
+    const dryers = new Set(Array.from({ length: 40 }, () => west.washersFor(140)[1][0]))
+    expect([...dryers]).toEqual(expect.arrayContaining(['ap2-dryer', 'kn-dryer']))
+  })
+
+  test('摆件换款：笔记本能换成带目标风格的一款，尺寸不变大', () => {
+    const p = genJp(3)
+    p.furniture = [{ id: 'a', asset: 'prop-laptop', x: 0, y: 0, rot: 0, z: 74 }]
+    restyleFurniture(p, () => 'retro', 1)
+    const now = ASSET_MAP.get(p.furniture[0].asset)!
+    expect(now.styles).toContain('retro')
+    expect(now.type).toBe('laptop')
+    expect(now.w).toBeLessThanOrEqual(ASSET_MAP.get('prop-laptop')!.w + 0.5)
   })
 })

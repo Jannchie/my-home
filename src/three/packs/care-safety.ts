@@ -845,6 +845,7 @@ export const CARE_SAFETY: AssetDef[] = [
   }),
   define('care-overbed-table', '床边移动桌', 'bedroom', [OT.w, OT.d, OT.h], OT_PALS, overbedTable, {
     type: 'table',
+    tags: ['no-swap'],
     mats: ['wood', 'metal', 'plastic'],
     surface: OT.top,
     // 前沿的挡条那一条不放东西

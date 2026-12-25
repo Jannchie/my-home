@@ -389,7 +389,7 @@ export const MONITORS: AssetDef[] = [
   one('mon-arm-27', '支臂显示器', [62, ARM_D, 55], arm27, ARM_27, { sizeLabel: '27 寸', tags: ['for-coder'] }),
   one('mon-portable-16', '便携显示器', [36, PORT_D, 24], portable, PORTABLE, { sizeLabel: '15.6 寸' }, PORT_PALS),
   one('mon-round-24', '圆润显示器', [54, 21, 45], round24, ROUND_24, { sizeLabel: '24 寸' }, ROUND_PALS),
-  one('mon-uw-34', '带鱼屏显示器', [81, 24, 48], curved(81, 36.5, 150, 11, -3, 24, 9, false), UW_34, { sizeLabel: '34 寸 21:9' }),
+  one('mon-uw-34', '带鱼屏显示器', [81, 24, 48], curved(81, 36.5, 150, 11, -3, 24, 9, false), UW_34, { sizeLabel: '34 寸 21:9', tags: ['monitor', 'hobby:tech', 'gaming-monitor'] }),
   one('mon-uw-49', '超宽曲面显示器', [120, 30, 47], curved(120, 37, 180, 10, -5, 30, 13, true), UW_49, { sizeLabel: '49 寸 32:9' }),
   def('mon-portrait-24', '竖屏显示器', [34, 18, 62], portrait, PORTRAIT, PORTRAIT, { sizeLabel: '24 寸' }),
   def('mon-triple-22', '三屏显示器', [134, 40, 44], triple, TRIPLE, [TRIPLE[0]], { sizeLabel: '21.5 寸 ×3', ...RETIRED }),

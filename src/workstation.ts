@@ -6,7 +6,7 @@
 
 import { fnv1a } from './hash'
 import { boxOverlaps, dist, edgesOf, fixtureBox, openingsOn, pointInPolygon, uid, type Box, type Furniture, type Plan, type Room, type Vec } from './model'
-import { ASSET_MAP, assetMemo, type AssetMeta } from './three/assetIndex'
+import { ASSET_MAP, assetMemo, type AssetMeta, type StyleTag } from './three/assetIndex'
 import { screenPoint, type ScreenPanel } from './three/assetMeta'
 import { fitsOnSurface, snapToClip, toLocal, toWorld } from './surface'
 import { furnitureBox } from './snap'
@@ -30,6 +30,8 @@ export interface DeskHost {
   peopleIn(room: Room): Member[]
   readonly clutter: number
   colorFor(def: AssetMeta): number
+  /** 当前布置用的风格 */
+  readonly style: StyleTag
   /** 统一的占用表（禁放区、留空区） */
   readonly occ: Occupancy
   /** 立体上能不能放（统一的占用表，见 Occupancy.canPlace） */
@@ -651,6 +653,8 @@ function pickLandscape(c: DeskCtx, s: Seat, maxW: number, gamer: boolean, single
     if ((job === 'designer' || job === 'photographer') && hasTag(ASSET_MAP.get(id), 'for-designer')) w = 4
     if (job === 'programmer' && hasTag(ASSET_MAP.get(id), 'for-coder')) w = 2.5
     if (s.owner && s.owner.age < 16 && id === 'mon-round-24') w = 3
+    // 带当前风格的款更常见
+    if (ASSET_MAP.get(id)!.styles?.includes(c.d.style)) w *= 2.5
     return [id, w]
   })
   if (single && gamer && ok('of-monitor-gaming')) pool.push(['of-monitor-gaming', landscape.length * 0.6])

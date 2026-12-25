@@ -843,7 +843,7 @@ const BARREL_PALS: Pal[] = [
 export const WORK_HOBBY: AssetDef[] = [
   define('oh-sit-cart', '升降工作车', 'study', [SC.w, SC.d, 126], CART_PALS, sitCart, {
     type: 'table',
-    tags: ['spot-workroom', 'hobby:tech'],
+    tags: ['no-swap', 'spot-workroom', 'hobby:tech'],
     mats: ['wood', 'metal', 'fabric'],
     surfaces: [{ y: SC.top, h: 30, shape: [rectPoly(7, -21, 33, 21)] }],
   }),

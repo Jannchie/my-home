@@ -944,7 +944,7 @@ export const DESK_TECH: AssetDef[] = [
     screens: [MA],
     surfaces: clipLevels([MA]),
   }),
-  define('dt-laptop-stand', '笔记本支架', 'tabletop', [34, 26, 26], LS_PALS, laptopStand, { ...PROP, type: 'laptop', mats: ['metal', 'metal', 'plastic'] }),
+  define('dt-laptop-stand', '笔记本支架', 'tabletop', [34, 26, 26], LS_PALS, laptopStand, { ...PROP, type: 'laptop', tags: ['open-laptop'], mats: ['metal', 'metal', 'plastic'] }),
   define('dt-wireless-charger', '无线充电组', 'tabletop', [22, 12, 13], WC_PALS, wirelessCharger, { ...PROP, type: 'electronics', mats: ['plastic', 'glass', 'plastic'] }),
   define('dt-usb-bits', 'U 盘与读卡器', 'tabletop', [13, 10, 3.4], UB_PALS, usbBits, { ...PROP, type: 'electronics', mats: ['plastic', 'plastic', 'plastic'] }),
   define('dt-walkie-talkie', '对讲机', 'tabletop', [15, 8, 19], WT_PALS, walkieTalkie, { ...PROP, type: 'electronics', mats: ['plastic', 'plastic', 'plastic'] }),

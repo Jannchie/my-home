@@ -3,7 +3,7 @@
 // 每件家具：
 //   - 素材本身的造型就适合目标风格（AssetMeta.styles 含它）：只换成这个风格的配色；
 //   - 否则找造型适合目标风格的替代款（换款规则和一键布置共用，decorate.ts sameShapeSlot），
-//     上面摆着东西的桌柜还要台面高度差不多、占地不能变小（东西不会悬空或掉出去）；从最接近的几款里随机挑一款；
+//     小摆件（笔记本、台灯、茶具…）换成不比原来大的同类款（samePropSlot）；上面摆着东西的桌柜还要台面高度差不多、占地不能变小（东西不会悬空或掉出去）；从最接近的几款里随机挑一款；
 //   - 找不到就保留原款，只换配色（派生配色能覆盖大部分风格）；配色在这个风格的几套里随机挑一套。
 // 自定义配色、布艺花纹清掉（它们是按原来的款配的）。设备、楼梯这些不是家具的不动。
 
@@ -15,7 +15,7 @@ import { rng } from './three/assetMeta'
 import { isMultiFloor } from './floors'
 import { roomAt } from './roomAt'
 import { propsOn } from './surface'
-import { sameShapeSlot } from './decorate'
+import { samePropSlot, sameShapeSlot } from './decorate'
 import { hasTag } from './three/tags'
 
 /** 上面摆着东西时台面高度最多差多少（cm） */
@@ -29,7 +29,10 @@ const rel = (a: number, b: number) => Math.abs(a - b) / Math.max(1, b)
  */
 function alternatives(def: AssetMeta, style: StyleTag, held: boolean, patio: boolean) {
   return ASSETS.filter((b) => {
-    if (!b.styles?.includes(style) || !sameShapeSlot(def, b)) return false
+    if (!b.styles?.includes(style)) return false
+    // 小摆件原地换款；上面还叠着东西的不换
+    if (def.prop) return !held && samePropSlot(def, b)
+    if (!sameShapeSlot(def, b)) return false
     if (patio && hasTag(def, 'seat', 'table') && b.category !== 'outdoor') return false
     if (held) {
       if (b.surface === undefined || def.surface === undefined || Math.abs(b.surface - def.surface) > TOL_SURFACE) return false

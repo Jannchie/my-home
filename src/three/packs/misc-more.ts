@@ -890,9 +890,9 @@ export const MISC_MORE: AssetDef[] = [
   define('mm-cat-scratcher', '瓦楞纸猫抓板', 'pets', [45.6, 24, 12], SCRATCH_PALS, catScratcher, { ...CAT, mats: ['paper', 'paper', 'plastic'] }),
   ...shoeSeries('mm-snow-boots', '雪地靴', [27.1, 28, 22.6], SNOW_PALS, snowBoot, 6.9, { type: 'shoe', tags: ['multi-ok'], mats: ['fabric', 'pile', 'plastic'] }),
   ...shoeSeries('mm-soccer-cleats', '足球鞋', [20.5, 28, 9.8], CLEAT_PALS, soccerCleat, 5.4, { type: 'shoe', tags: ['multi-ok', 'hobby:sports'], mats: ['leather', 'leather', 'plastic'] }),
-  define('mm-dressing-stool', '法式梳妆凳', 'bedroom', [51, 36, 45.5], DSTOOL_PALS, dressingStool, { type: 'stool', tags: ['seat'], mats: ['fabric', 'wood', 'metal'] }),
+  define('mm-dressing-stool', '法式梳妆凳', 'bedroom', [51, 36, 45.5], DSTOOL_PALS, dressingStool, { type: 'stool', tags: ['seat', 'vanity-stool'], mats: ['fabric', 'wood', 'metal'] }),
   define('mm-storage-ottoman', '翻盖收纳脚凳', 'living', [41, 42.5, 51.6], OTTOMAN_PALS, storageOttoman, { type: 'stool', tags: ['seat'], mats: ['fabric', 'fabric', 'fabric'] }),
-  define('mm-iron-barstool', '工业风铁艺吧凳', 'dining', [36, 36, 75], BARSTOOL_PALS, ironBarstool, { type: 'bar-stool', tags: ['seat', 'stool', 'dining-seat', 'multi-ok'], mats: ['wood', 'metal', 'metal'] }),
+  define('mm-iron-barstool', '工业风铁艺吧凳', 'dining', [36, 36, 75], BARSTOOL_PALS, ironBarstool, { type: 'bar-stool', tags: ['seat', 'stool', 'dining-seat', 'multi-ok', 'counter-stool'], mats: ['wood', 'metal', 'metal'] }),
   define('mm-parallel-bars', '落地单双杠', 'fitness', [98, 116, 220], BARS_PALS, parallelBars, { type: 'strength', tags: ['sports-gear'], mats: ['metal', 'plastic', 'metal'] }),
   define('mm-kettlebell-rack', '壶铃杠铃片架', 'fitness', [100, 44, 56.6], KB_PALS, kettlebellRack, { type: 'strength', tags: ['sports-gear', 'weights'], mats: ['metal', 'metal', 'plastic'] }),
   define('mm-poker-table', '八角德州扑克桌', 'hobby', [120, 120, PK.top], POKER_PALS, pokerTable, {

@@ -165,8 +165,8 @@ export interface Tier {
 }
 export const INTEREST_TIERS: Partial<Record<InterestId, Tier[]>> = {
   tech: [
-    { floor: [/^of-pc-(mid-plain|itx)$/], props: [/^of-kb-(tkl|60)/] },
-    { floor: [/^of-pc-(mid|full)$/], props: [/^of-monitor-gaming$/] },
+    { floor: ['pc-entry'], props: ['mech-keyboard'] },
+    { floor: ['pc-highend'], props: ['gaming-monitor'] },
     { floor: [/^of-server-rack$/], props: [/^of-nas-/] },
     { floor: [/^rb-humanoid/], props: [/^rb-arm$/], room: true },
   ],
@@ -178,28 +178,23 @@ export const INTEREST_TIERS: Partial<Record<InterestId, Tier[]>> = {
     { floor: [/^of-dry-(100|160)$/], props: [/^rb-drone-aerial$/, /^rb-gimbal$/], room: true },
   ],
   streaming: [
-    { props: [/^of-mic-(condenser|dynamic)$/, /^of-tv-camera$/] },
+    { props: [/^of-mic-(condenser|dynamic)$/, 'webcam'] },
     { props: [/^of-audio-interface$/, /^of-ring-light$/, /^of-mic-boom$/] },
     { floor: [/^of-green-screen$/, /^of-softbox$/], wall: [/^hg-acoustic$/] },
     { floor: [/^of-ring-light-floor$/], props: [/^rb-drone-(mini|fpv)$/], room: true },
   ],
   gaming: [
     { props: ['video-game'] },
-    { props: [/^of-(gaming-headset|headset-stand-rgb)$/, /^of-kb-.*-rgb$/] },
-    { floor: [/^of-pc-(mid|full)$/], props: [/^of-monitor-gaming$/, /^of-mousepad-rgb$/], wall: [/^hg-hex-lights$/] },
-    { floor: [/^of-pc-full$/, 'display-cabinet'], room: true },
+    { props: ['gaming-headset', 'mech-keyboard'] },
+    { floor: ['pc-highend'], props: ['gaming-monitor', 'desk-pad'], wall: [/^hg-hex-lights$/] },
+    { floor: [/^of-pc-full(-plain)?$/, 'display-cabinet'], room: true },
   ],
-  // 每条正则的候选按地区加权挑（GAME_REGION：中式多军旗 / 五子棋 / 斗地主，日式花札 / 黑白棋 / 双六，欧美跳棋 / 拼字 / 地产桌游）
+  // 每个标签的候选按地区加权挑（GAME_REGION：中式多军旗 / 五子棋 / 斗地主，日式花札 / 黑白棋 / 双六，欧美跳棋 / 拼字 / 地产桌游）
   boardgames: [
-    { props: [/^(int-(poker|uno|card-game|mahjong-case|hanafuda-(boxed|stack))|bg-dice-pair)/] },
-    {
-      props: [
-        /^(hg-go-board|int-(chess|xiangqi|shogi|reversi|chinese-checkers|backgammon)|bg-(junqi|gomoku|doushou|feixing|checkers|sugoroku))(-|$)/,
-        /^(int-mahjong-mat|bg-(poker-|paijiu|hanafuda-mat|dominoes|holdem))/,
-      ],
-    },
+    { props: ['card-set'] },
+    { props: ['board-set', 'card-match'] },
     // Lv.3 的牌桌 / 棋桌按地区单独摆（Decorator.specialties），这里多撒几样更专门的：桌游、筹码、计分本、多面骰
-    { props: [/^(int-boardgame|int-bg-|bg-(box-stack|property|words|jenga))/, /^bg-(chip-case|score-pad|dice-rpg)/] },
+    { props: ['party-game', 'game-gear'] },
     { props: [/^bg-box-stack-l$/], room: true },
   ],
   music: [
