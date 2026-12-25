@@ -7,6 +7,7 @@
 import * as THREE from 'three'
 import { C, innards, movable, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
 import { ball, box, cyl, markMirror, rbox, shade, toon, torus } from '../toon'
+import { cylZ } from '../geo'
 import { I, J, M, N, R, define, type Pal } from '../packkit'
 
 /** 镜面：浅蓝玻璃色、不描边，竖直朝 +z；(x, y, z) 是镜面中心；round = 圆镜（w 为直径） */
@@ -515,6 +516,7 @@ function vanityWall(p: string[]) {
   for (const sx of [-1, 1]) g.add(rbox(2, cy - top, 1.2, sub, { x: sx * 14, y: top, z: zc - 0.2 }, 0.3))
   g.add(torus(r, 1.6, sub, { y: cy, z: zc + 1.2 }))
   g.add(mirrorPlate(r * 2 - 2, 0, 0, cy, zc + 1.2, true))
+  g.add(cylZ(r - 0.6, 0.5, main, 0, cy, zc + 0.7, 32))
   g.add(rbox(2.4, 22, 0.6, shade(acc, -0.3), { y: cy + r - 2, z: zc + 0.4 }, 0.2))
   g.add(ball(1.2, M.silver, { y: cy + r + 19, z: zc + 0.8 }))
   return g

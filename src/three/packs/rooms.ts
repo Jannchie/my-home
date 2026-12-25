@@ -6,7 +6,7 @@ import { ball, capsule, cyl, markMirror, puck, rbox, shade, toon, torus, tray } 
 import { C, G, SWING_OPEN, holePanel, legs, lPoly, movable, paintPanel, rectPoly, rng, rod, shell, slab, type AssetDef, type DoorMotion, type SurfaceDef } from '../kit'
 import { trayBoxLevel, trayDrawer } from '../cabinetKit'
 import { soft, type SoftFn } from '../geo'
-import { PI, glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
+import { PI, cylZ, glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
 import { flowerBough, inCm, leaf, peony, plum, type Bloom } from '../brush'
 import { mix } from '../shade'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
@@ -611,7 +611,7 @@ function vanity(p: string[]) {
   const gl = cyl(21, 21, 0.6, C.glass, { y: -0.3, rx: Math.PI / 2 }, 32)
   gl.userData.noOutline = true
   markMirror(gl)
-  mir.add(gl)
+  mir.add(gl, cylZ(21.4, 0.5, sub, 0, 0, -0.6, 32))
   mir.scale.set(1, 1.35, 1)
   mir.position.set(0, 113, -17)
   g.add(mir)

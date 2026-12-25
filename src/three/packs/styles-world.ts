@@ -955,6 +955,8 @@ function clVanity(p: string[]) {
   const glassM = ball(21.2, mirrorC, {}, [1, 1, 0.04])
   glassM.material = toon(mirrorC, { emissive: 0.15 })
   mg.add(markMirror(glassM))
+  // 木背板：从后面看不到镜面
+  mg.add(ball(21.4, body, { z: -0.5 }, [1, 1, 0.04]))
   mg.add(ball(3.6, gold, { y: 23.6, z: 0.4 }, [1.6, 1, 0.5]))
   mg.scale.set(1, 1.3, 1)
   mg.position.set(0, 116, -18)

@@ -1234,6 +1234,8 @@ function kyodai(p: string[]) {
   }
   g.add(holePanel(42, 64, 2.4, wood, [{ kind: 'rect', x: 0, y: 3, w: 36, h: 58, r: 3 }], { y: 38, z: -11 }))
   g.add(markMirror(rbox(36.6, 58.6, 0.5, '#d4e8ef', { y: 40.7, z: -11 }, 0.2)))
+  // 镜子的背板：从后面看是木板，不是镜面
+  g.add(rbox(36.6, 58.6, 0.5, inner, { y: 40.7, z: -11.6 }, 0.1))
   g.add(rbox(43, 30, 0.6, cloth, { y: 72, z: -9.3 }, 0.2))
   g.add(rbox(43, 1.2, 3.8, cloth, { y: 102, z: -11 }, 0.4))
   g.add(rbox(43, 10, 0.6, cloth, { y: 92.6, z: -12.6 }, 0.2))
@@ -1249,7 +1251,8 @@ function secretary(p: string[]) {
   const zc = (zb + zf) / 2
   const fr = shade(wood, 0.05)
   for (const sx of [-1, 1]) for (const z of [zb + 4, zf - 4]) g.add(rbox(7, 8.4, 7, shade(wood, -0.12), { x: sx * 40, z }, 1))
-  g.add(rbox(90, 67, 45, wood, { y: 8, z: zc }, 1))
+  // 下柜是空心的，抽屉拉出来能看到柜里
+  g.add(hollow(90, 67, 45, wood, { y: 8, z: zc }))
   for (let i = 0; i < 3; i++) {
     const y = 10 + i * 19.6
     const parts: THREE.Object3D[] = [rbox(84, 18.6, 1.4, fr, { y, z: zf + 0.3 }, 0.5), drawerTray(80, 14, 38, shade(wood, 0.1), 0, y + 1, zf - 0.4)]
@@ -1371,8 +1374,10 @@ function gakushu(p: string[]) {
   g.add(paintPanel(7, 18, 'fm-gaku-panel', drawGakuPanel, { x: 48.25, y: 98, z: -9.9 }))
   g.add(rbox(95, 2, 20, body, { x: -2.5, y: 98, z: -20 }, 0.6))
   g.add(rbox(105, 3, 21, body, { y: 122, z: -19.5 }, 0.8))
-  g.add(rbox(95, 26, 1, '#c9a36a', { x: -2.5, y: 72, z: -29.5 }, 0.3))
-  g.add(rbox(95, 22, 1, accent, { x: -2.5, y: 100, z: -29.5 }, 0.3))
+  // 软木板和彩色背板后面还有一层柜体背板
+  g.add(rbox(95, 26, 0.6, '#c9a36a', { x: -2.5, y: 72, z: -29.3 }, 0.2))
+  g.add(rbox(95, 22, 0.6, accent, { x: -2.5, y: 100, z: -29.3 }, 0.2))
+  g.add(rbox(95, 50, 0.5, body, { x: -2.5, y: 72, z: -29.75 }, 0.1))
   g.add(paintPanel(16, 11, 'fm-gaku-timetable', drawTimetable, { x: -28, y: 82, z: -28.9 }))
   g.add(rbox(60, 2, 5, shade(body, -0.1), { x: -2.5, y: 96, z: -14 }, 0.5))
   g.add(lit(cylX(0.9, 56, C.lamp, -2.5, 95.3, -14, 10), C.lamp, 0.9))
