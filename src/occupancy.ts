@@ -180,6 +180,8 @@ export type ZoneKind =
 export const OPENING_ZONES: ReadonlySet<ZoneKind> = new Set<ZoneKind>(['door-swing', 'door-front', 'sash', 'window'])
 /** 「硬」的几类（门前通道、设备使用空间可以临时占，这些不行）：设备本体、楼梯口留空区、楼梯洞口、挑空栏杆里侧 */
 export const HARD_ZONES: ReadonlySet<ZoneKind> = new Set<ZoneKind>(['fixture', 'stair', 'stair-hole', 'void-rail', 'bedside'])
+/** 设备本体 */
+export const FIXTURE_ZONES: ReadonlySet<ZoneKind> = new Set<ZoneKind>(['fixture'])
 /** 门洞前（门扇扫过的范围、门前通道）：人要进出的地方 */
 export const DOOR_ZONES: ReadonlySet<ZoneKind> = new Set<ZoneKind>(['door-swing', 'door-front'])
 /** 楼梯起步处 / 储物角开口前 / 出梯口和它们的通道 */

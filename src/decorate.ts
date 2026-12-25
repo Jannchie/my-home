@@ -48,7 +48,7 @@ import { floorY, roomAt } from './roomAt'
 import { openingGeom, regionOf, type Region } from './model'
 import { gameWeight } from './gameRegion'
 import { homeCams, strayPetCams } from './homecams'
-import { cabinetsOnSpots, canOpen, stowAll } from './stow'
+import { cabinetsOnSpots, canOpen, openZone, stowAll } from './stow'
 import { setOpen, spotInRoom } from './cabinet'
 import { fixtureSpans } from './curtains'
 import { hasTag, isIdRef, isSleepable, matchSel, selKey, type Sel, type Tag } from './three/tags'
@@ -57,7 +57,7 @@ import { baseFloorId, floorViews, isMultiFloor, riseOf, stampFloor } from './flo
 import { stairFootprint, stairToWorld, stairUnderZone, stairWalk, withStairKeepout } from './stairs'
 import { NavGrid } from './nav'
 import { arrange, bedSides, pickWidth, twinCenters, type Pick, type Slot } from './arrange'
-import { HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, bodyOf, boxesOverlap, footprint, grow, solidFixture, type Body, type PlaceOpts, type ZoneKind } from './occupancy'
+import { FIXTURE_ZONES, HARD_ZONES, OPENING_ZONES, Occupancy, STAIR_ZONES, SWING_ZONES, bodyCenter, bodyOf, boxesOverlap, footprint, grow, solidFixture, type Body, type PlaceOpts, type ZoneKind } from './occupancy'
 import { seatOnBeams } from './beamMount'
 import { modelsMeet } from './three/meshclip'
 import { dentDepth } from './three/bedding'
@@ -813,9 +813,10 @@ export class Decorator {
     const c = placeCandidates(room, this.ctx(), spec).filter((p) => !rugs.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot))))
     // 立着的东西先挑不堵柜门 / 抽屉的位置
     const fronts = def.h > 8 ? this.openFronts(room) : []
-    const blocks = (p: Fixture) => fronts.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot)))
+    const stops = def.openable ? this.doorStops(room) : []
+    const blocks = (p: Fixture) => fronts.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot))) || this.frontBlocked(room, asset, p, stops)
     // 前几名里随机挑一个，每次布置都有点不一样（不顶到墙上已挂的东西）
-    const f = (fronts.length ? this.pickClear(c.filter((p) => !blocks(p)), asset, 3) : undefined) ?? this.pickClear(c, asset, 3)
+    const f = (fronts.length || def.openable ? this.pickClear(c.filter((p) => !blocks(p)), asset, 3) : undefined) ?? this.pickClear(c, asset, 3)
     if (f && !this.allow(asset, f)) return null
     if (f) return this.push(asset, f.x, f.y, f.rot)
     // 小东西（马桶刷、伞架、垃圾桶…）在挤的小房间里：不管门前 / 设备前的活动空间，只要不撞上实物就行
@@ -833,6 +834,7 @@ export class Decorator {
     const b = bbox(room.points)
     const edges = edgesOf(room.points)
     const fronts = this.openFronts(room)
+    const stops = def.openable ? this.doorStops(room) : []
     const spots: { p: Vec; rot: number; score: number }[] = []
     for (let x = b.x0; x <= b.x1; x += 5)
       for (let y = b.y0; y <= b.y1; y += 5) {
@@ -847,7 +849,7 @@ export class Decorator {
         const rot = rotFacingWall(best.out)
         const fp = footprint(asset, x, y, rot)
         if (!this.inside(fp, room) || solid.some((o) => boxOverlaps(o, fp)) || !this.canPlace(asset, x, y, rot)) continue
-        spots.push({ p, rot, score: best.d + this.rand() * 8 + cost(p) + (fronts.some((o) => boxOverlaps(o, fp)) ? 300 : 0) })
+        spots.push({ p, rot, score: best.d + this.rand() * 8 + cost(p) + (fronts.some((o) => boxOverlaps(o, fp)) ? 300 : 0) + (this.frontBlocked(room, asset, { x, y, rot }, stops) ? 300 : 0) })
       }
     spots.sort((a, b) => a.score - b.score)
     if (!spots.length) return null
@@ -872,14 +874,25 @@ export class Decorator {
     return null
   }
 
-  /** 柜门、抽屉前面 40：尽量不堵（贴着抽屉面放就拉不开了），实在没有别的地方才用 */
+  /** 已摆的柜子门扇、抽屉打开要用的地方（按各自的门有多宽算）：尽量不堵（贴着抽屉面放就拉不开了），实在没有别的地方才用 */
   private openFronts(room: Room): Box[] {
+    // 按门前那块地在哪个房间算：壁龛里的内置柜子本体在墙里，门朝房间里开
     return this.out
-      .filter((o) => !o.z && ASSET_MAP.get(o.asset)?.openable && ASSET_MAP.get(o.asset)!.mount === undefined && pointInPolygon(o, room.points))
-      .map((o) => {
-        const d = ASSET_MAP.get(o.asset)!
-        return bbox([-d.w / 2 + 2, d.w / 2 - 2].flatMap((x) => [d.d / 2, d.d / 2 + 40].map((z) => toWorld(o, x, z))))
-      })
+      .filter((o) => !o.z && ASSET_MAP.get(o.asset)?.mount === undefined)
+      .flatMap((o) => openZone(o.asset, o) ?? [])
+      .filter((b) => pointInPolygon({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, room.points))
+  }
+
+  /** 反过来：柜子摆在 p 时，自己的门前有没有被墙、设备、已摆的家具挡着（solids：这个房间里挡得住门的东西） */
+  private frontBlocked(room: Room, asset: string, p: { x: number; y: number; rot: number }, solids: Box[]) {
+    const z = openZone(asset, p)
+    return !!z && (!this.inside(z, room) || solids.some((o) => boxOverlaps(o, z)))
+  }
+
+  /** 挡得住柜门的东西：设备本体、已摆的落地家具（椅凳挪开就行，不算） */
+  private doorStops(room: Room): Box[] {
+    const seats = new Set(this.out.filter((o) => hasTag(ASSET_MAP.get(o.asset), 'chair', 'stool', 'seat', 'floor-cushion')).map((o) => o.id))
+    return [...this.occ.zoneBoxes(room, [FIXTURE_ZONES]), ...this.occ.solids(room, seats)]
   }
 
   /** 挤一挤时也不能占的地方：设备本体、楼梯口留空区、门扇开合范围、已摆的实体家具、门洞正前方的通道 */
@@ -1058,9 +1071,22 @@ export class Decorator {
     const spec: PlaceSpec = { kind: 'ps', lengths: [def.w], depth: def.d, front: 0, centered: this.rand() < 0.5 }
     const c = placeCandidates(room, { ...this.plan, fixtures: mounted }, spec)
     // 不压到下面的高家具、台面上的东西和设备（吊柜、内置收纳…）
-    const f = this.pickClear(c, asset, 4)
+    const f = this.pickMount(room, c, asset, 4)
     if (f && !this.allow(asset, f)) return null
     return f ? this.push(asset, f.x, f.y, f.rot, true) : null
+  }
+
+  /** 壁挂物的候选里挑一个（同 pickClear）；有门的（调料柜）先挑门打得开的位置：不顶着油烟机、旁边的墙 */
+  private pickMount(room: Room, c: Fixture[], asset: string, k: number) {
+    const def = ASSET_MAP.get(asset)!
+    if (!def.openable || def.mount === undefined) return this.pickClear(c, asset, k)
+    const [lo, hi] = [def.mount, def.mount + def.h]
+    const near = [...this.occ.fixtureBlocks.map(([b, a0, a1]) => ({ b, a0, a1 })), ...this.occ.bodies().map((o) => ({ b: o.box, a0: o.lo, a1: o.hi }))].filter((o) => Math.min(hi, o.a1) - Math.max(lo, o.a0) > 1)
+    const opens = (p: Fixture) => {
+      const z = openZone(asset, p)
+      return !z || (this.inside(z, room) && !near.some((o) => boxesOverlap(o.b, z)))
+    }
+    return this.pickClear(c.filter(opens), asset, k) ?? this.pickClear(c, asset, k)
   }
 
   /** 房间里能摆东西的家具 */
@@ -1430,7 +1456,7 @@ export class Decorator {
     // placeCandidates 不处理 20 以下的长度：小挂钩按 20 找位置，中心不变
     const spec: PlaceSpec = { kind: 'ps', lengths: [Math.max(20, def.w)], depth: def.d, front: 0, centered: !near && this.rand() < 0.5, ...(near ? { near, nearMax } : {}) }
     const c = placeCandidates(room, { ...this.plan, fixtures: this.mountedIn(room, extra) }, spec)
-    const f = this.pickClear(c, asset, near ? 2 : 4)
+    const f = this.pickMount(room, c, asset, near ? 2 : 4)
     if (!f || !this.allow(asset, f)) return null
     return this.push(asset, f.x, f.y, f.rot, true)
   }
@@ -3307,7 +3333,7 @@ export class Decorator {
    * 大件按「候选 + 打分」摆（arrange.ts）：几样大件一起挑位置，返回和 slots 对应的家具（放不下的为 null）。
    */
   major(room: Room, slots: Slot[]): (Furniture | null)[] {
-    const picks = arrange({ plan: this.plan, room, occ: this.occ, rand: this.rand, ctx: this.ctx(), canPlace: (a, x, y, r) => this.canPlace(a, x, y, r) }, slots)
+    const picks = arrange({ plan: this.plan, room, occ: this.occ, rand: this.rand, ctx: this.ctx(), canPlace: (a, x, y, r) => this.canPlace(a, x, y, r), fronts: this.openFronts(room), openZone }, slots)
     return picks.map((p, i) => {
       if (p?.twin) {
         // 两张单人床并排：第一张当「这张床」，第二张跟着它（一起挪、一起拿掉）
@@ -4499,9 +4525,11 @@ export class Decorator {
     }, 0)
     if (used + def.w * def.d > area(room.points) * fill) return null
     const spec: PlaceSpec = { kind: 'ps', lengths: [def.w], depth: def.d, front: 0, sash: true, guardFront: true, ...opts }
-    const rugs = this.rugBoxes()
+    // 可有可无的一件：堵着别的柜门、或者自己的门打不开，就不放
+    const keep = [...this.rugBoxes(), ...(def.h > 8 ? this.openFronts(room) : [])]
+    const stops = def.openable ? this.doorStops(room) : []
     const at = this.pickClear(
-      placeCandidates(room, this.ctx(), spec).filter((p) => !rugs.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot)))),
+      placeCandidates(room, this.ctx(), spec).filter((p) => !keep.some((o) => boxOverlaps(o, footprint(asset, p.x, p.y, p.rot))) && !this.frontBlocked(room, asset, p, stops)),
       asset,
       3,
     )

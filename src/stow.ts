@@ -7,7 +7,7 @@
 // 相机、绿植、装饰摆件、书…）不往关着门的柜子里放，留在外面看得到的地方（isPersonal）。
 
 import * as THREE from 'three'
-import { edgesOf, fixtureBox, pointInPolygon, projectToSegment, uid, type Fixture, type Furniture, type Plan, type Room } from './model'
+import { bbox, edgesOf, fixtureBox, pointInPolygon, projectToSegment, uid, type Box, type Fixture, type Furniture, type Plan, type Room } from './model'
 import { propsOn, toWorld } from './surface'
 import { geometryOnly, poseDoors, type SurfaceDef } from './three/kit'
 import { isIndoor } from './walls'
@@ -351,6 +351,22 @@ function boxesOf(asset: string) {
     openBoxes.set(asset, (b = { closed, open: new THREE.Box3().setFromObject(g, true) }))
   }
   return b
+}
+
+/** 柜门、抽屉全打开时往前伸出多少、比柜体往两侧多出多少（cm，按声明的宽深算）；不能开的都是 0 */
+export function openReach(asset: string) {
+  const def = ASSET_MAP.get(asset)
+  if (!def?.openable) return { front: 0, left: 0, right: 0 }
+  const { open } = boxesOf(asset)
+  return { front: Math.max(0, open.max.z - def.d / 2), left: Math.max(0, -def.w / 2 - open.min.x), right: Math.max(0, open.max.x - def.w / 2) }
+}
+
+/** 柜子摆在 p 时门扇、抽屉打开要用的那块地方（柜子正面往前）；不能开的返回 null */
+export function openZone(asset: string, p: { x: number; y: number; rot: number }): Box | null {
+  const r = openReach(asset)
+  if (r.front < 3) return null
+  const d = ASSET_MAP.get(asset)!
+  return bbox([-d.w / 2 + 2 - Math.max(0, r.left - 4), d.w / 2 - 2 + Math.max(0, r.right - 4)].flatMap((x) => [d.d / 2, d.d / 2 + r.front].map((z) => toWorld(p, x, z))))
 }
 
 /**

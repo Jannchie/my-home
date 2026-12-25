@@ -52,7 +52,14 @@ export interface ArrangeEnv {
   ctx: Plan
   /** 立体上能不能放（墙上已挂的东西、窗帘…） */
   canPlace: (asset: string, x: number, y: number, rot: number) => boolean
+  /** 已摆的柜子门扇、抽屉打开要用的地方 */
+  fronts: Box[]
+  /** 柜子摆在那里时自己的门扇要用的地方（stow.ts openZone） */
+  openZone: (asset: string, p: { x: number; y: number; rot: number }) => Box | null
 }
+
+/** 每挡住一件柜子的门扣多少分：比「小一号」「一侧下不了床」重，比放不下（miss）轻 */
+const DOOR_COST = 30
 
 /** 每样大件取多少个候选、beam 宽多少 */
 const PER_SLOT = 10
@@ -141,6 +148,16 @@ class Scene {
   /** 床边要登记成留空区的下床空间：空着的那几侧（不贴墙、不压设备和已摆的家具），和 Decorator.bedPlaced 一致 */
   heldSides(p: Pick) {
     return bedSides(p).filter((b) => this.free(b, []))
+  }
+
+  /** 柜门互相挡：p 堵着几件柜子的门前（已摆的、这一轮已选的），加上 p 自己的门前被挡着没有 */
+  doorClashes(p: Pick, placed: Pick[]) {
+    const { fronts, openZone } = this.env
+    const box = boxOfPick(p)
+    let n = [...fronts, ...placed.flatMap((q) => openZone(q.asset, q) ?? [])].filter((z) => boxesOverlap(z, box)).length
+    const own = openZone(p.asset, p)
+    if (own && (this.solids.some((o) => boxesOverlap(o, own)) || placed.some((q) => boxesOverlap(boxOfPick(q), own)))) n++
+    return n
   }
 
   /** 平面上这块地方空着：在墙面轮廓里，不压设备 / 楼梯口、已摆的家具和这一轮已选的大件 */
@@ -367,6 +384,7 @@ export function arrange(env: ArrangeEnv, slots: Slot[]): (Pick | null)[] {
         else if (slot.kind === 'sofa') sc += scoreSofa(s, p, slot.far)
         else if (slot.kind === 'tv') sc += scoreTv(s, p, state as Pick[], slots)
         if (sc === -Infinity) continue
+        sc -= DOOR_COST * s.doorClashes(p, placed)
         // 主要通道按整个组合算：换成这一步之后的通道分
         const pass = scorePassage(s, state)
         next.push({ picks: state, score: st.score - st.pass + pass + sc, pass })
