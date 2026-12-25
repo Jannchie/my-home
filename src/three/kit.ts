@@ -128,10 +128,13 @@ function holePath(h: Hole) {
 /** 板角圆角的细分段数：1.5cm 的小圆角 4 段，越大越细，最多 12 段 */
 const cornerSegments = (r: number) => Math.max(2, Math.min(12, Math.ceil(r * 2.5)))
 
+/** 洞的圆弧（四分之一圈）按半径细分：一两厘米的小圆角 4 段，大洞 16 段 */
+const holeSegments = (r: number) => (r <= 1.5 ? 4 : r <= 3 ? 6 : r <= 6 ? 10 : 16)
+
 /**
  * 带洞的板：在 xy 平面里，宽 w（x 居中）、高 h（底边在 y = 0）、厚 t（z 居中），可以开多个真正透光的洞。
  * at 和 rbox 一样：at.y 是底面；ry 转 90° 就能当侧板用。
- * o.seg：圆弧的细分（默认 16；圆孔一圈是它的两倍）；o.bevel：倒角宽（默认 min(0.4, t × 0.2)，0 = 不倒角）。
+ * o.seg：圆弧的细分（默认按洞里最大的圆角半径取 4～16；圆孔一圈是它的两倍）；o.bevel：倒角宽（默认 min(0.4, t × 0.2)，0 = 不倒角）。
  * 孔多的板（散热孔、网面、藤编）用直角孔 / n 边形孔、不倒角：每个圆角孔加倒角要上千个三角面。
  */
 export function holePanel(
@@ -180,7 +183,8 @@ export function holePanel(
     corner(-w / 2, r, -w / 2, 0, -w / 2 + r, 0)
   }
   for (const hole of holes) s.holes.push(holePath(hole))
-  const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, t - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: o.seg ?? 16 })
+  const arcs = holes.map((q) => (q.kind === 'poly' ? 0 : q.kind === 'rect' ? holeSegments(q.r ?? 0) : Math.max(8, holeSegments(q.kind === 'arch' ? q.w / 2 : q.r))))
+  const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.01, t - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: o.seg ?? Math.max(1, ...arcs) })
   geo.translate(0, 0, -t / 2 + bevel)
   const m = new THREE.Mesh(geo, toon(color))
   m.position.set(at.x ?? 0, at.y ?? 0, at.z ?? 0)

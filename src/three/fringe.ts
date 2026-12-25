@@ -26,6 +26,8 @@ const THIN = 0.55
 const STEP = 0.9
 const LEN_MIN = 0.25
 const LEN_MAX = 0.8
+/** 探出不到这么长（cm）的毛不画两侧 */
+const SIDE_MIN = 0.3
 /** 毛刺顶面比零件顶面高出的一点（不和顶面打架）、根部从顶面边界往里收的距离（圆角地毯的顶面比外沿往里收了一圈圆角） */
 const LIFT = 0.03
 const ROOT_INSET = 0.4
@@ -137,8 +139,10 @@ function spikes(edges: ReturnType<typeof topBoundary>, top: number, bottom: numb
       const c = P(lean * 0.5, l * 0.4)
       tri(a, b, tb, UP)
       tri(a, tb, ta, UP)
-      wall(a, ta, c)
       wall(ta, tb, c)
+      // 几乎贴平的毛只比边缘探出一两毫米，两侧看不见
+      if (l < SIDE_MIN) continue
+      wall(a, ta, c)
       wall(tb, b, c)
     }
   }

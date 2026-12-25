@@ -2641,8 +2641,8 @@ function playTunnel(p: string[]) {
   return g
 }
 
-/** 球池里压在下层的球：12 × 8 段（共用几何） */
-const pitBall = () => cached('lm-pit-ball', () => new THREE.SphereGeometry(3.6, 12, 8))
+/** 球池里的球（共用几何）：露在面上的 12 × 8 段，压在下面的 8 × 6 段（段数少的球凹进去多，半径放大一点补回来，不然挨着的球差零点一厘米碰不到） */
+const pitBall = (fine: boolean) => cached(`lm-pit-ball-${fine}`, () => (fine ? new THREE.SphereGeometry(3.6, 12, 8) : new THREE.SphereGeometry(3.75, 8, 6)))
 
 /** 球池：软圆围 + 一池彩色球（球面低于口沿） */
 function ballPit(p: string[]) {
@@ -2674,9 +2674,9 @@ function ballPit(p: string[]) {
     }
     balls.push({ ...at, col: cols[Math.floor(r() * cols.length)] })
   }
-  // 最上面的 46 个用细一档的球，压在下面的只从球缝里露一点，用粗一档（152 个球全按 16×12 段要近 5 万个三角面）
-  const fine = new Set([...balls].sort((p, q) => q.y - p.y).slice(0, 46))
-  for (const q of balls) g.add(fine.has(q) ? ball(3.6, q.col, q) : P(mesh(pitBall(), q.col), q.x, q.y, q.z))
+  // 最上面的 70 个用细一档的球，压在下面的只从球缝里露一点，用粗一档
+  const fine = new Set([...balls].sort((p, q) => q.y - p.y).slice(0, 70))
+  for (const q of balls) g.add(P(mesh(pitBall(fine.has(q)), q.col), q.x, q.y, q.z))
   return g
 }
 

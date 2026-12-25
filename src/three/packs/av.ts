@@ -1201,6 +1201,7 @@ function clapper(p: string[]) {
 // ======================================================================
 
 /** 一堆爆米花：w × d 的椭圆小丘（丘身下半截埋在台面里），爆米花半陷在丘面上，不会散在台面上露底、也不会悬空 */
+// 米粒只有一两厘米、本来就疙疙瘩瘩：6 × 4 段（一锅两百多粒，8 × 6 段光米粒就一万八千个三角面）
 function popcornPile(g: THREE.Group, cx: number, cz: number, w: number, d: number, y0: number, peak: number, n: number, seed: number) {
   const r = rng(seed)
   g.add(ball(1, '#fff4d6', { x: cx, y: y0, z: cz }, [w / 2, peak, d / 2], [24, 12]))
@@ -1208,7 +1209,7 @@ function popcornPile(g: THREE.Group, cx: number, cz: number, w: number, d: numbe
     const a = r() * Math.PI * 2
     const k = Math.sqrt(r()) * 0.96
     const rad = 1 + r() * 0.5
-    g.add(ball(rad, r() < 0.75 ? '#fff4d6' : '#ffe08f', { x: cx + (Math.cos(a) * k * w) / 2, y: y0 + peak * Math.sqrt(1 - k * k) + rad * 0.3, z: cz + (Math.sin(a) * k * d) / 2 }, [1, 0.85, 1], [8, 6]))
+    g.add(ball(rad, r() < 0.75 ? '#fff4d6' : '#ffe08f', { x: cx + (Math.cos(a) * k * w) / 2, y: y0 + peak * Math.sqrt(1 - k * k) + rad * 0.3, z: cz + (Math.sin(a) * k * d) / 2 }, [1, 0.85, 1], [6, 4]))
   }
 }
 

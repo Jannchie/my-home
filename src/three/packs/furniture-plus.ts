@@ -3,7 +3,7 @@
 // 原点在占地中心底面，正面朝 +z；顶面、层板留空并声明 surface / surfaces。新素材直接在 def 里写 type / tags / mats。
 
 import * as THREE from 'three'
-import { ball, cup, cyl, puck, rbox, shade, torus } from '../toon'
+import { ball, nub, cup, cyl, puck, rbox, shade, torus } from '../toon'
 import { C, rectPoly, shell, type AssetDef, type Poly } from '../kit'
 import { P, cylZ, rod3, strutBox, tube } from '../geo'
 import { CL, CN, F, I, J, M, N, R, define, hookRing, type Pal } from '../packkit'
@@ -398,8 +398,8 @@ function screenPanel(frame: string, cane: string) {
     g.add(rbox(w - 6, h, 0.8, cane, { y: y0 }, 0.2))
     // 格纹：两面各几根横竖细条
     for (const z of [-0.6, 0.6]) {
-      for (let i = 1; i < 6; i++) g.add(rbox(0.6, h, 0.3, shade(cane, -0.12), { x: -(w - 6) / 2 + ((w - 6) * i) / 6, y: y0, z }, 0.1))
-      for (let k = 1; k < Math.round(h / 9); k++) g.add(rbox(w - 6, 0.6, 0.3, shade(cane, -0.12), { y: y0 + k * 9, z }, 0.1))
+      for (let i = 1; i < 6; i++) g.add(nub(0.6, h, 0.3, shade(cane, -0.12), { x: -(w - 6) / 2 + ((w - 6) * i) / 6, y: y0, z }))
+      for (let k = 1; k < Math.round(h / 9); k++) g.add(nub(w - 6, 0.6, 0.3, shade(cane, -0.12), { y: y0 + k * 9, z }))
     }
   }
   return g

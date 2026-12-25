@@ -35,8 +35,8 @@ const yawTo = (a: number) => PI / 2 - a
 const along = (b: V3, d: V3, l: number): V3 => [b[0] + d[0] * l, b[1] + d[1] * l, b[2] + d[2] * l]
 /** 叶片：叶柄端在 base，沿 yaw / pitch 方向伸出 */
 function sprig(len: number, color: string, base: V3, yaw: number, pitch: number, wide = 0.45, seg?: [number, number]) {
-  // seg：[叶片轮廓一圈, 厚度方向] 段数；成堆的细小叶子（竹叶）压低，不给就按大小自适应
-  const m = ball(len / 2, color, {}, [wide, 0.12, 1], seg)
+  // seg：[叶片轮廓一圈, 厚度方向] 段数；成堆的细小叶子（竹叶）压低，不给就按长短（薄叶片看的是轮廓，厚度方向 6 段够了）
+  const m = ball(len / 2, color, {}, [wide, 0.12, 1], seg ?? [len >= 16 ? 16 : 12, 6])
   m.rotation.set(pitch, yaw, 0, 'YXZ')
   m.position.set(...along(base, dirOf(yaw, pitch), len / 2))
   return m

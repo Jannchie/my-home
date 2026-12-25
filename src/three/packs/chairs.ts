@@ -813,6 +813,7 @@ const EGG_BOWL = strip(
     [39.5, 51],
   ],
   3,
+  12,
 )
 const EGG_BACK = strip(
   [
@@ -825,6 +826,7 @@ const EGG_BACK = strip(
     [0, 114.4],
   ],
   3,
+  22,
 )
 function eggChair(p: string[]) {
   const [shellC, cushion, base] = p
