@@ -398,6 +398,8 @@ export function canOpen(c: StowCtx, cab: Furniture) {
   }
   // 窗帘垂在窗两侧：对开门开过来会扫进帘子里
   for (const [b, lo, hi] of d.occ.curtains) if (Math.min(y1, hi) - Math.max(y0, lo) > 2) others.push(b)
+  // 房门开到底时门扇和把手占着的地方（开进这个房间的门扇扫过的范围另算在 DOOR_ZONES 里，把手会再凸出来）
+  for (const [b, lo, hi] of d.occ.openLeaves) if (Math.min(y1, hi) - Math.max(y0, lo) > 2) others.push(b)
   const solid = plan.fixtures.filter((fx) => fx.kind !== 'builtin' && fx.kind !== 'fridge' && fx.kind !== 'washer').map(fixtureBox)
   // 门扇开合范围、门口前的通道、楼梯口也不能挡（不含落地窗前：柜门开着也过得去）
   const doorZones = new Map<string, { x0: number; y0: number; x1: number; y1: number }[]>()

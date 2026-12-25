@@ -1,11 +1,12 @@
 // 家具和房子的配合：相邻的墙半截变厚、设备正面有凸出的零件、冰箱旁边的门开着
 import { expect, test } from 'vitest'
 import { Decorator } from '/src/decorate'
-import type { Fixture, Plan, Room } from '/src/model'
+import type { Fixture, Furniture, Plan, Room } from '/src/model'
 import { fixtureBox } from '/src/model'
 import { Occupancy, boxesOverlap, footprint } from '/src/occupancy'
 import { placeCandidates } from '/src/place'
 import { rng } from '/src/three/assetMeta'
+import { ASSET_MAP } from '/src/three/assets'
 
 const rect = (id: string, kind: Room['kind'], x0: number, y0: number, x1: number, y1: number): Room => ({
   id,
@@ -55,4 +56,16 @@ test('冰箱位旁边的门开到底、把手伸进位里：冰箱挪开或换�
     expect(occ.openLeaves.length).toBeGreaterThan(0)
     for (const [b] of occ.openLeaves) expect(boxesOverlap(footprint(f.asset, f.x, f.y, f.rot), b), `${seed} ${f.asset}`).toBe(false)
   }
+})
+
+test('收尾挪开一两厘米时不借容差挪进墙里', () => {
+  const room = rect('a', 'western', 0, 0, 400, 400)
+  const d = new Decorator(planOf([room]), rng(1), 'nordic')
+  // 背面、右侧都正好贴着墙面（外墙 18 厚，墙面在 9）
+  const def = ASSET_MAP.get('bookshelf')!
+  const f = d.push('bookshelf', 9 + Math.ceil(def.w / 2), 9 + Math.ceil(def.d / 2), 0)
+  const nudge = (ok: () => boolean) => (d as unknown as { nudge: (f: Furniture, ok: () => boolean, shifts: [number, number][]) => boolean }).nudge(f, ok, [[-1, 0], [0, -1]])
+  const at = { x: f.x, y: f.y }
+  expect(nudge(() => true)).toBe(false)
+  expect({ x: f.x, y: f.y }).toEqual(at)
 })

@@ -424,11 +424,13 @@ export class Decorator {
     // 不挪进门扇扫过的范围（原来就占着的不管）
     const own = footprint(v.asset, v.x, v.y, v.rot)
     const swings = this.occ.zoneBoxes(room, [SWING_ZONES]).filter((b) => !boxesOverlap(b, own))
+    // inside 有 1cm 的容差：本来贴着墙面的不能借着它挪进墙里（原来就咬着一点的维持原来的标准）
+    const pad = this.inside(grow(own, 0.6), room) ? 0.6 : 0
     for (const [dx, dy] of shifts) {
       if (def.mount !== undefined && Math.abs(dx * side.y - dy * side.x) > 0.1) continue
       move(dx, dy)
       const fp = footprint(v.asset, v.x, v.y, v.rot)
-      if (this.inside(fp, room) && !swings.some((b) => boxesOverlap(b, fp)) && this.occ.fits(v.asset, v.x, v.y, v.rot, v.z, { ignore }) && this.occ.audit(v, this.fixed).length <= before && ok(tree)) return true
+      if (this.inside(grow(fp, pad), room) && !swings.some((b) => boxesOverlap(b, fp)) && this.occ.fits(v.asset, v.x, v.y, v.rot, v.z, { ignore }) && this.occ.audit(v, this.fixed).length <= before && ok(tree)) return true
     }
     move(0, 0)
     return false
@@ -2537,6 +2539,9 @@ export class Decorator {
       const def = this.pick(pool.length ? pool : cand)
       const p = fridgeSpot(fr, def, placed, this.rand)
       if (!p) continue
+      // 冰箱紧挨着窗：帘子垂在门面边上，这一块贴不了
+      const [b, lo, hi] = [footprint(def.id, p.x, p.y, fr.rot), p.z - def.h / 2, p.z + def.h / 2]
+      if (this.occ.curtains.some(([c, c0, c1]) => boxesOverlap(b, c) && Math.min(hi, c1) > Math.max(lo, c0))) continue
       const f = this.push(def.id, p.x, p.y, fr.rot, true)
       // push 会把坐标取整：贴附物要精确贴在门面上
       Object.assign(f, p)
