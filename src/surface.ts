@@ -244,6 +244,9 @@ function inPolys(f: Pick<Furniture, 'x' | 'y' | 'rot'>, polys: Poly[], p: Vec) {
   return polys.some((poly) => pointInPolygon(l, poly.map(([x, z]) => ({ x, y: z }))))
 }
 
+/** 摆件整块落在 f 的 l 这一层上（四角都在同一块区域里；不看高度） */
+export const coversOn = (f: Pick<Furniture, 'x' | 'y' | 'rot'>, l: Level, o: Furniture) => onLevel(f, l, o.asset, o.x, o.y, o.rot)
+
 /** 几个点是否全都落在同一个多边形里（四角分别落在不同的格子 / 桌角里不算：那样会横跨中间的隔板、水槽、麻将牌） */
 function allInOnePoly(f: Pick<Furniture, 'x' | 'y' | 'rot'>, polys: Poly[], ps: Vec[]) {
   return polys.some((poly) => ps.every((p) => inPolys(f, [poly], p)))
@@ -282,7 +285,7 @@ function stuckOn(sticks: Furniture[], f: Furniture): Furniture[] {
 }
 
 /** o 直接摆在 f 的 l 这一层上：同一层楼（多层户型里上层同一位置的东西不算）、高度对得上（差 < 0.5）、中心落在这一层的区域里 */
-function restsOn(f: Furniture, l: Level, o: Furniture) {
+export function restsOn(f: Furniture, l: Level, o: Furniture) {
   return o.id !== f.id && o.floor === f.floor && Math.abs((o.z ?? 0) - ((f.z ?? 0) + l.y)) < 0.5 && inPolys(f, l.polys, o)
 }
 

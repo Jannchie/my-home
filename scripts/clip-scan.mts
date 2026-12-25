@@ -1,11 +1,13 @@
 // 场景穿模扫描：一键布置若干套户型，按每件家具的真实三角面（不是包围盒）查两两穿插，按素材对汇总。
-// 用法：vite-node scripts/clip-scan.mts [--seeds 1-12] [--regions jp,cn,west] [--tol 1] [--only <id 正则>] [--top 60] [--out <json>] [--house] [--doors]
+// 用法：vite-node scripts/clip-scan.mts [--seeds 1-12] [--regions jp,cn,west] [--tol 1] [--only <id 正则>] [--top 60] [--out <json>] [--house] [--doors] [--restyle all]
 //   --tol：允许陷进去多深（cm）。摆件压在垫子上、椅子挨着桌沿这类贴合不算；沿最浅的方向挪开 tol 之后还穿着的才报
 //   --only：只报至少一方 id 匹配的（查刚改过 / 新加的素材）
 //   --house：再查每件东西和房子的穿插——搭出这一户的墙、门窗、固定设备、边饰、窗帘、栏杆（buildHouse），同样按真实三角面比。
 //            门扇在关着、半开、开到底三个位置各查一遍。绿植先照沙盘那样贴墙弯好（bendToWalls）再查
 //   --doors：统计柜门 / 抽屉开不开得了——每个会动的部件开到 30% / 60% / 100%，撞到墙、设备、门窗或别的家具就算挡住；
 //            只统计：椅子、摆件挪开就能开的不算
+//   --restyle：布置好以后再「只换风格」（restyle.ts）到给出的风格（逗号分隔，all = 全部），一种接一种地换，每换一次扫一遍；
+//            另外报换完之后悬空的东西（换之前摆在某件家具的台面 / 层板上，换之后下面那一层没有了）
 // 只报告，不改任何东西。test/collisions.spec.ts 查的是包围盒层面「不应该发生」的穿插，这里查得更细，用来找模型和占位对不上的素材。
 import '../test/setup/stubdom'
 import fs from 'node:fs'
@@ -13,7 +15,8 @@ import * as THREE from 'three'
 import { decorate } from '/src/decorate'
 import { generateHousehold } from '/src/household'
 import { generatePlan } from '/src/generate-region'
-import type { Furniture, Region } from '/src/model'
+import type { Furniture, Plan, Region } from '/src/model'
+import { restyleFurniture } from '/src/restyle'
 import { ASSET_MAP } from '/src/three/assets'
 import { bendToWalls, buildHouse, isPlant, placeFurniture, poseOpening } from '/src/three/house'
 import { doorParts, poseDoor } from '/src/three/kit'
@@ -25,6 +28,8 @@ import { binContents, tiltWithBin } from '/src/three/tilt'
 import type { Tilt } from '/src/three/assetMeta'
 import { layerOf } from '/src/occupancy'
 import { hasTag } from '/src/three/tags'
+import { STYLE_ORDER } from '/src/three/stylePalettes'
+import type { StyleTag } from '/src/three/assetIndex'
 import { propsOn, propsOnTop, toLocal, toWorld } from '/src/surface'
 
 const argv = process.argv.slice(2)
@@ -34,6 +39,8 @@ const regions = (arg('--regions') ?? 'jp,cn,west').split(',') as Region[]
 const TOL = Number(arg('--tol') ?? 1)
 const withHouse = argv.includes('--house')
 const withDoors = argv.includes('--doors')
+const restyles = arg('--restyle') === 'all' ? [...STYLE_ORDER] : ((arg('--restyle')?.split(',') ?? []) as StyleTag[])
+for (const st of restyles) if (!STYLE_ORDER.includes(st)) throw new Error(`没有这个风格：${st}（可选 ${STYLE_ORDER.join('、')}）`)
 const only = arg('--only') ? new RegExp(arg('--only')!) : null
 const top = Number(arg('--top') ?? 60)
 const OPTS = { type: 'random', style: 'random', corner: 'random', access: 'random', minArea: null, maxArea: null } as const
@@ -292,85 +299,108 @@ let multi = 0
 let homes = 0
 let items = 0
 const t0 = Date.now()
+/** 摆在某件家具的台面 / 层板上的东西：id → 下面那件 */
+function supports(plan: Plan) {
+  const on = new Map<string, string>()
+  for (const f of plan.furniture) for (const c of propsOn(plan, f)) if (!on.has(c.id)) on.set(c.id, f.asset)
+  return on
+}
+const floating: Pairs = new Map()
+
+/** 查一套布置好的户型；where：报告里的位置前缀 */
+function scan(plan: Plan, where: string) {
+  const bed = settled(plan)
+  const list = plan.furniture.map((f) => itemOf(plan, f, bed)).filter((x): x is Item => !!x)
+  const onShelf = (c: Furniture, p: Furniture) => propsOn(plan, p).some((x) => x.id === c.id)
+  homes++
+  items += list.length
+  for (let i = 0; i < list.length; i++)
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]
+      const b = list[j]
+      if (only && !only.test(a.f.asset) && !only.test(b.f.asset)) continue
+      if (!a.box.intersectsBox(b.box)) continue
+      const p = clipPoint(a, b, TOL)
+      if (!p) continue
+      // 摆在层板上、头顶快挨着上一层的：往上往下挪都碰得到，先缩一圈再看
+      const child = onShelf(a.f, b.f) ? a : onShelf(b.f, a.f) ? b : null
+      if (child && !clipPoint(shrunk(child, TOL), child === a ? b : a, 0.05)) continue
+      const [ra, rb] = [isRug(a.f), isRug(b.f)]
+      if (ra !== rb && !(ra ? swallowed(b, a) : swallowed(a, b))) continue
+      note(pairs, [a.f.asset, b.f.asset].sort().join(' × '), `${where} (${p.x.toFixed(0)},${p.z.toFixed(0)}) 高${p.y.toFixed(1)}`)
+    }
+  if (!withHouse && !withDoors) return
+  // 房子按单层搭：多层户型跳过（一键生成的都是单层）
+  if (isMultiFloor(plan)) {
+    multi++
+    return
+  }
+  const house = housePieces(plan)
+  if (withHouse)
+    for (const a of list) {
+      if (only && !only.test(a.f.asset)) continue
+      const hit = new Set<string>()
+      const in1 = shrunk(a, TOL)
+      for (const h of house) {
+        // 靠墙的高家具挡住开关面板：面板整个藏在家具背后，看不见
+        if (h.what === '墙上设备' && layerOf(ASSET_MAP.get(a.f.asset)!, a.f.z) === 'floor') continue
+        if (hit.has(h.what) || !in1.box.intersectsBox(h.box)) continue
+        const p = clipPoint(in1, h, 0.05)
+        if (!p) continue
+        hit.add(h.what)
+        note(housePairs, `${a.f.asset} × [${h.what}]`, `${where} (${p.x.toFixed(0)},${p.z.toFixed(0)}) 高${p.y.toFixed(1)}`)
+      }
+    }
+  if (withDoors)
+    for (const a of list) {
+      const def = ASSET_MAP.get(a.f.asset)!
+      if (!def.openable || (only && !only.test(a.f.asset))) continue
+      const own = new Set([a.f.id, ...propsOn(plan, a.f).map((x) => x.id)])
+      // 挡得住门的：房子的固定部分和别的大件；椅子、摆件、毯子挪开就行，不算
+      const near = list.filter((b) => {
+        const d = ASSET_MAP.get(b.f.asset)!
+        return !own.has(b.f.id) && !d.prop && !d.stick && !d.actor && d.form !== 'hanging' && !hasTag(d, 'chair', 'stool', 'seat', 'floor-cushion') && layerOf(d, b.f.z) !== 'flat'
+      })
+      const o = new THREE.Object3D()
+      placeFurniture(o, plan, a.f)
+      o.updateMatrixWorld(true)
+      for (const steps of partSoupsOf(a.f.asset)) {
+        doorsAll++
+        let by = ''
+        let at = 1
+        OPEN_AT.some((t, k) => {
+          const s = shrunk(solidOf(steps[k], o.matrixWorld), 0.5)
+          const h = house.find((x) => !x.what.startsWith('门扇') && x.what !== '窗帘' && x.box.intersectsBox(s.box) && clipPoint(s, x, TOL))
+          const b = h ? undefined : near.find((x) => x.box.intersectsBox(s.box) && clipPoint(s, x, TOL))
+          by = h ? `[${h.what}]` : (b?.f.asset ?? '')
+          at = t
+          return !!by
+        })
+        if (!by) continue
+        if (at === OPEN_AT[0]) doorsStuck++
+        else doorsTight++
+        if (at === OPEN_AT[0]) note(doorPairs, `${a.f.asset} 被 ${by} 挡住`, `${where} (${a.f.x.toFixed(0)},${a.f.y.toFixed(0)})${isWallMounted(def) ? ' 壁挂' : ''}`)
+      }
+    }
+}
+
 for (const region of regions)
   for (let seed = s0; seed <= s1; seed++) {
     const plan = generatePlan({ seed, ...OPTS, region }).plan
     const hh = generateHousehold(plan, seed)
     plan.household = hh
     plan.furniture = decorate(plan, seed, 'auto', hh)
-    const bed = settled(plan)
-    const list = plan.furniture.map((f) => itemOf(plan, f, bed)).filter((x): x is Item => !!x)
-    const onShelf = (c: Furniture, p: Furniture) => propsOn(plan, p).some((x) => x.id === c.id)
-    homes++
-    items += list.length
-    for (let i = 0; i < list.length; i++)
-      for (let j = i + 1; j < list.length; j++) {
-        const a = list[i]
-        const b = list[j]
-        if (only && !only.test(a.f.asset) && !only.test(b.f.asset)) continue
-        if (!a.box.intersectsBox(b.box)) continue
-        const p = clipPoint(a, b, TOL)
-        if (!p) continue
-        // 摆在层板上、头顶快挨着上一层的：往上往下挪都碰得到，先缩一圈再看
-        const child = onShelf(a.f, b.f) ? a : onShelf(b.f, a.f) ? b : null
-        if (child && !clipPoint(shrunk(child, TOL), child === a ? b : a, 0.05)) continue
-        const [ra, rb] = [isRug(a.f), isRug(b.f)]
-        if (ra !== rb && !(ra ? swallowed(b, a) : swallowed(a, b))) continue
-        note(pairs, [a.f.asset, b.f.asset].sort().join(' × '), `${region}#${seed} (${p.x.toFixed(0)},${p.z.toFixed(0)}) 高${p.y.toFixed(1)}`)
-      }
-    if (!withHouse && !withDoors) continue
-    // 房子按单层搭：多层户型跳过（一键生成的都是单层）
-    if (isMultiFloor(plan)) {
-      multi++
+    if (!restyles.length) {
+      scan(plan, `${region}#${seed}`)
       continue
     }
-    const house = housePieces(plan)
-    if (withHouse)
-      for (const a of list) {
-        if (only && !only.test(a.f.asset)) continue
-        const hit = new Set<string>()
-        const in1 = shrunk(a, TOL)
-        for (const h of house) {
-          // 靠墙的高家具挡住开关面板：面板整个藏在家具背后，看不见
-          if (h.what === '墙上设备' && layerOf(ASSET_MAP.get(a.f.asset)!, a.f.z) === 'floor') continue
-          if (hit.has(h.what) || !in1.box.intersectsBox(h.box)) continue
-          const p = clipPoint(in1, h, 0.05)
-          if (!p) continue
-          hit.add(h.what)
-          note(housePairs, `${a.f.asset} × [${h.what}]`, `${region}#${seed} (${p.x.toFixed(0)},${p.z.toFixed(0)}) 高${p.y.toFixed(1)}`)
-        }
-      }
-    if (withDoors)
-      for (const a of list) {
-        const def = ASSET_MAP.get(a.f.asset)!
-        if (!def.openable || (only && !only.test(a.f.asset))) continue
-        const own = new Set([a.f.id, ...propsOn(plan, a.f).map((x) => x.id)])
-        // 挡得住门的：房子的固定部分和别的大件；椅子、摆件、毯子挪开就行，不算
-        const near = list.filter((b) => {
-          const d = ASSET_MAP.get(b.f.asset)!
-          return !own.has(b.f.id) && !d.prop && !d.stick && !d.actor && d.form !== 'hanging' && !hasTag(d, 'chair', 'stool', 'seat', 'floor-cushion') && layerOf(d, b.f.z) !== 'flat'
-        })
-        const o = new THREE.Object3D()
-        placeFurniture(o, plan, a.f)
-        o.updateMatrixWorld(true)
-        for (const steps of partSoupsOf(a.f.asset)) {
-          doorsAll++
-          let by = ''
-          let at = 1
-          OPEN_AT.some((t, k) => {
-            const s = shrunk(solidOf(steps[k], o.matrixWorld), 0.5)
-            const h = house.find((x) => !x.what.startsWith('门扇') && x.what !== '窗帘' && x.box.intersectsBox(s.box) && clipPoint(s, x, TOL))
-            const b = h ? undefined : near.find((x) => x.box.intersectsBox(s.box) && clipPoint(s, x, TOL))
-            by = h ? `[${h.what}]` : (b?.f.asset ?? '')
-            at = t
-            return !!by
-          })
-          if (!by) continue
-          if (at === OPEN_AT[0]) doorsStuck++
-          else doorsTight++
-          if (at === OPEN_AT[0]) note(doorPairs, `${a.f.asset} 被 ${by} 挡住`, `${region}#${seed} (${a.f.x.toFixed(0)},${a.f.y.toFixed(0)})${isWallMounted(def) ? ' 壁挂' : ''}`)
-        }
-      }
+    const was = supports(plan)
+    restyles.forEach((st, i) => {
+      restyleFurniture(plan, () => st, seed * 100 + i)
+      const now = supports(plan)
+      for (const f of plan.furniture) if (was.has(f.id) && !now.has(f.id)) note(floating, `${f.asset} 原来在 ${was.get(f.id)} 上`, `${region}#${seed}→${st} (${f.x.toFixed(0)},${f.y.toFixed(0)}) 高${f.z}`)
+      scan(plan, `${region}#${seed}→${st}`)
+    })
   }
 
 const sorted = (m: Pairs) => [...m].sort((a, b) => b[1].n - a[1].n)
@@ -381,6 +411,11 @@ print(rows)
 const per = new Map<string, number>()
 for (const [k, e] of rows) for (const id of k.split(' × ')) per.set(id, (per.get(id) ?? 0) + e.n)
 console.log('按素材：' + [...per].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([id, n]) => `${id} ${n}`).join('，'))
+if (restyles.length) {
+  const fl = sorted(floating)
+  console.log(`换风格后悬空 ${fl.reduce((n, r) => n + r[1].n, 0)} 件，${fl.length} 种`)
+  print(fl)
+}
 if (arg('--out')) fs.writeFileSync(arg('--out')!, JSON.stringify(Object.fromEntries(rows), null, 1))
 if (multi) console.log(`多层户型 ${multi} 套没有查房子`)
 if (withHouse) {

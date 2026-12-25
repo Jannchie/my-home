@@ -4,9 +4,10 @@ import { Decorator, decorateHouse, sameShapeSlot } from '/src/decorate'
 import { generateHousehold } from '/src/household'
 import { furnitureRoom, restyleFurniture } from '/src/restyle'
 import { propsOn } from '/src/surface'
+import { modelsMeet } from '/src/three/meshclip'
 import { rng } from '/src/three/assetMeta'
 import { ASSETS, ASSET_MAP, type StyleTag } from '/src/three/assets'
-import { paletteStyleOf, pickStyleColor } from '/src/three/stylePalettes'
+import { paletteStyleOf, pickStyleColor, STYLE_ORDER } from '/src/three/stylePalettes'
 import { genJp } from './helpers'
 
 function furnished(seed: number) {
@@ -48,6 +49,24 @@ describe('restyleFurniture', () => {
       const old = held.get(f.id)
       if (!old || old.id === f.asset || old.surface === undefined) continue
       expect(Math.abs(ASSET_MAP.get(f.asset)!.surface! - old.surface)).toBeLessThanOrEqual(3)
+    }
+  })
+
+  test('连着换遍所有风格：摆在柜子、层板上的东西一直有支撑，换过的家具不和别的家具互相穿插', () => {
+    const p = furnished(7)
+    const held = () => new Map(p.furniture.flatMap((f) => propsOn(p, f).map((c) => [c.id, f.id] as const)))
+    const meets = () => {
+      const solid = p.furniture.filter((f) => !f.z && !ASSET_MAP.get(f.asset)!.mount)
+      return new Set(solid.flatMap((a, i) => solid.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 300 && modelsMeet(a, b, 1)).map((b) => `${a.id}|${b.id}`)))
+    }
+    const on = held()
+    const was = meets()
+    expect(on.size).toBeGreaterThan(20)
+    for (const [i, st] of STYLE_ORDER.entries()) {
+      restyleFurniture(p, () => st, i)
+      const now = held()
+      expect([...on.keys()].filter((id) => !now.has(id)), `${st} 悬空`).toEqual([])
+      expect([...meets()].filter((k) => !was.has(k)), `${st} 穿插`).toEqual([])
     }
   })
 
