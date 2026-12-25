@@ -377,7 +377,7 @@ export function qinghua(outer: V2[], span: V2, ground: string, blue: string, zon
   }
   const key = JSON.stringify([pts.map((q) => q.map((v) => +v.toFixed(2))), ground, blue, zones, rings, seg])
   const rMax = Math.max(...pts.map((q) => q[0]))
-  const px = Math.min(28, 1536 / (PI * 2 * rMax))
+  const px = Math.min(28, 1024 / (PI * 2 * rMax))
   const mat = paintMat(key, Math.round(PI * 2 * rMax * px), Math.round(total * px), (c, cw, ch) => {
     const ink: Ink = { ground, line: tone(blue, -0.08), mid: tone(blue, 0.09), pale: tone(blue, 0.32) }
     c.fillStyle = ground
