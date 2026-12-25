@@ -556,7 +556,8 @@ function imariPlate(Rp: number) {
       [0, 1.8],
     ]
     plate.add(latheRaw(pts.map(([r, y]) => [r * s, y * s] as RY), ground, 48))
-    plate.add(noOutline(torus(14.85 * s, 0.22 * s, GOLD, { y: 3.4 * s, rx: PI / 2 })))
+    // 描金口沿：圆周段数和盘子一致、比盘沿大一圈，否则两边的折线互相穿插，背面看金边断断续续
+    plate.add(noOutline(torus(14.92 * s, 0.32 * s, GOLD, { y: 3.4 * s, rx: PI / 2 }, PI * 2, [8, 48])))
     // 画面铺满整个盘面，一直到描金的口沿
     const face: V2[] = [[14.7, 3.62], [13.6, 3.06], [10.5, 1.96], [0.01, 1.86]]
     plate.add(paintPlate(face.map(([r, y]): V2 => [r * s, y * s]), `col-imari-${ground}-${blue}-${red}`, drawImari(ground, blue, red, GOLD), 704, 48))

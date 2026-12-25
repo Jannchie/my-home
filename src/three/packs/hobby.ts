@@ -6,7 +6,7 @@ import { ball, cached, capsule, cup, cupOuter, cyl, markMirror, puck, rbox, shad
 import { C, ellipsePoly, glow, paintPanel, rectPoly, rng, shell, slab, type AssetDef, type Poly } from '../kit'
 import { artOverride } from '../artwork'
 import { hollow, swingDoor } from '../cabinetKit'
-import { P, PI, batten, centerGroup, cylX, cylZ, ghostOutlined, litOutlined, mesh, noOutline, rod3, type V3 } from '../geo'
+import { P, PI, batten, centerGroup, cylX, cylZ, ghostOutlined, litOutlined, mesh, noOutline, rod3, tube, type V3 } from '../geo'
 import { I, J, M, N, PROP, R, define, type PalFlat } from '../packkit'
 import { qinghua } from '../porcelain'
 
@@ -970,7 +970,9 @@ function teacupSaucer(p: string[]) {
   // 杯身一圈玫瑰花环
   g.add(qinghua(cupOuter(4.6, 2.6, 5.2, 0.35), [0.5, 4.5], porc, dot, [{ kind: 'rose', y0: 1.2, y1: 4.1, n: 5 }], 32).translateY(y0))
   g.add(cyl(rAt(4.6, 2.6, 5.2, 4.3) - 0.42, rAt(4.6, 2.6, 5.2, 4.3) - 0.42, 0.3, BLACK_TEA, { y: y0 + 4.0 }, 28))
-  g.add(torus(1.4, 0.35, porc, { x: rAt(4.6, 2.6, 5.2, 3.4) + 0.95, y: y0 + 3.3 }))
+  // 耳形把手：两端只扎进杯壁一点，不戳到杯里
+  const wall = (y: number, out: number): V3 => [rAt(4.6, 2.6, 5.2, y) + out, y0 + y, 0]
+  g.add(tube([wall(4, -0.1), wall(4.4, 1.2), wall(3.6, 2.2), wall(2.2, 1.9), wall(1.6, -0.1)], 0.32, porc, { seg: 20 }))
   return g
 }
 
