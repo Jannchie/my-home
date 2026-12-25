@@ -1,5 +1,5 @@
 // 业务代码里写死的素材 id 字面量都要在素材库里存在。
-// 扫 decorate / checklist / household / generate* 源码里形如 'xxx-yyy' 的单引号字符串（看起来像素材 id：小写、带连字符或数字），
+// 扫 decorate / checklist / household / gameRegion / generate* 源码里形如 'xxx-yyy' 的单引号字符串（看起来像素材 id：小写、带连字符或数字），
 // 排除各种枚举 / 标签表的键、同类数量规则的分组名、素材系列名、语义标签（three/tags.ts）后，剩下的必须是 ASSET_MAP 里的 id。
 // 发现的缺失先记在 KNOWN_MISSING 里让测试通过；修好后从白名单删掉（白名单里的项若已存在，测试也会提醒删）。
 import { expect, test } from 'vitest'
@@ -9,7 +9,7 @@ import { ASSETS, ASSET_MAP } from '/src/three/assets'
 import { FIXED_TAGS } from '/src/three/tags'
 
 const ROOT = path.resolve(__dirname, '..')
-const FILES = fs.readdirSync(path.join(ROOT, 'src')).filter((f) => /^(generate.*|decorate|checklist|household)\.ts$/.test(f))
+const FILES = fs.readdirSync(path.join(ROOT, 'src')).filter((f) => /^(generate.*|decorate|checklist|household|gameRegion)\.ts$/.test(f))
 
 /** 已知缺失（id → 说明）：确认是 bug 但暂未修 */
 const KNOWN_MISSING: Record<string, string> = {}
@@ -30,6 +30,13 @@ function scan() {
     // 同类数量规则的分组名：['rice-cooker', 'rice-cooker', 'house', 1]
     const groups = new Set([...src.matchAll(/\[\s*'([a-z0-9-]+)'\s*,\s*(?:\/|'[a-z0-9:-]+',\s*'(?:house|room|surface)')/g)].map((m) => m[1]))
     for (const m of src.matchAll(/'([^'\\\n]+)'/g)) {
+      // '#id'（tags.ts IdRef）明说是素材：单词形式的也查，不排除分组名 / 标签
+      if (m[1].startsWith('#') && !/^#[0-9a-f]{3,8}$/i.test(m[1])) {
+        const id = m[1].slice(1)
+        if (!refs.has(id)) refs.set(id, new Set())
+        refs.get(id)!.add(f)
+        continue
+      }
       const s = m[1]
       if (!looksLikeId(s) || groups.has(s) || families.has(s) || tags.has(s) || NOT_ASSET.has(s)) continue
       if (!refs.has(s)) refs.set(s, new Set())

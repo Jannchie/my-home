@@ -196,8 +196,14 @@ describe('业务代码不按名字 / id 子串判断素材类别', () => {
     expect([...sample.matchAll(REGEX_LIT)].map((m) => m[2])).toEqual(['desk|书桌', '^ok$', '^a|b', 'WIC'])
     expect(branches('^a|b').every((b) => b.startsWith('^'))).toBe(false)
     expect(branches('^(a|b)$').every((b) => b.startsWith('^'))).toBe(true)
-    const n = FILES.reduce((s, f) => s + [...strip(fs.readFileSync(path.join(ROOT, f), 'utf8')).matchAll(REGEX_LIT)].length, 0)
-    expect(n).toBeGreaterThan(60)
+    const count = (files: string[]) => files.reduce((s, f) => s + [...strip(fs.readFileSync(path.join(ROOT, f), 'utf8')).matchAll(REGEX_LIT)].length, 0)
+    // 扫描本身没空转：全部源码（含不查的文件、素材包）里能扫到一大批正则
+    const all = (fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && !f.endsWith('.generated.ts')).map((f) => `src/${f}`)
+    expect(count(all)).toBeGreaterThan(60)
+    // 业务文件里还剩的（都锚定在 id 开头）：只许减少，分类写进数据表
+    const n = count(FILES)
+    expect(n).toBeGreaterThan(0)
+    expect(n).toBeLessThanOrEqual(30)
     expect([...SKIP_FILES].filter((f) => !fs.existsSync(path.join(ROOT, f)))).toEqual([])
   })
 

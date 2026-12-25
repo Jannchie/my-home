@@ -167,27 +167,27 @@ export const INTEREST_TIERS: Partial<Record<InterestId, Tier[]>> = {
   tech: [
     { floor: ['pc-entry'], props: ['mech-keyboard'] },
     { floor: ['pc-highend'], props: ['gaming-monitor'] },
-    { floor: [/^of-server-rack$/], props: [/^of-nas-/] },
-    { floor: [/^rb-humanoid/], props: [/^rb-arm$/], room: true },
+    { floor: ['#of-server-rack'], props: ['nas'] },
+    { floor: [['#rb-humanoid', '#rb-humanoid-stand']], props: ['#rb-arm'], room: true },
   ],
   // 相机多了才有柜子：Lv.3 小防潮柜 + 相机展示柜（摆满机身和镜头），Lv.4 大防潮柜
   photo: [
-    { props: [/^of-camera-(mirrorless|instant)$/, /^of-lens-(pancake|35)$/] },
-    { props: [/^of-camera-dslr$/, /^of-lens-(2470|wide)$/] },
-    { floor: [/^of-camera-showcase$/, /^of-dry-(30|50)$/], props: [/^of-lens-(70200|macro)$/, /^of-camera-film$/] },
-    { floor: [/^of-dry-(100|160)$/], props: [/^rb-drone-aerial$/, /^rb-gimbal$/], room: true },
+    { props: [['#of-camera-mirrorless', '#of-camera-instant'], ['#of-lens-pancake', '#of-lens-35']] },
+    { props: ['#of-camera-dslr', ['#of-lens-2470', '#of-lens-wide']] },
+    { floor: ['#of-camera-showcase', ['#of-dry-30', '#of-dry-50']], props: [['#of-lens-70200', '#of-lens-macro'], '#of-camera-film'] },
+    { floor: [['#of-dry-100', '#of-dry-160']], props: ['#rb-drone-aerial', '#rb-gimbal'], room: true },
   ],
   streaming: [
-    { props: [/^of-mic-(condenser|dynamic)$/, 'webcam'] },
-    { props: [/^of-audio-interface$/, /^of-ring-light$/, /^of-mic-boom$/] },
-    { floor: [/^of-green-screen$/, /^of-softbox$/], wall: [/^hg-acoustic$/] },
-    { floor: [/^of-ring-light-floor$/], props: [/^rb-drone-(mini|fpv)$/], room: true },
+    { props: [['#of-mic-condenser', '#of-mic-dynamic'], 'webcam'] },
+    { props: ['#of-audio-interface', '#of-ring-light', '#of-mic-boom'] },
+    { floor: ['#of-green-screen', '#of-softbox'], wall: ['#hg-acoustic'] },
+    { floor: ['#of-ring-light-floor'], props: [['#rb-drone-mini', '#rb-drone-fpv']], room: true },
   ],
   gaming: [
     { props: ['video-game'] },
     { props: ['gaming-headset', 'mech-keyboard'] },
-    { floor: ['pc-highend'], props: ['gaming-monitor', 'desk-pad'], wall: [/^hg-hex-lights$/] },
-    { floor: [/^of-pc-full(-plain)?$/, 'display-cabinet'], room: true },
+    { floor: ['pc-highend'], props: ['gaming-monitor', 'desk-pad'], wall: ['#hg-hex-lights'] },
+    { floor: [['#of-pc-full', '#of-pc-full-plain'], 'display-cabinet'], room: true },
   ],
   // 每个标签的候选按地区加权挑（GAME_REGION：中式多军旗 / 五子棋 / 斗地主，日式花札 / 黑白棋 / 双六，欧美跳棋 / 拼字 / 地产桌游）
   boardgames: [
@@ -195,12 +195,12 @@ export const INTEREST_TIERS: Partial<Record<InterestId, Tier[]>> = {
     { props: ['board-set', 'card-match'] },
     // Lv.3 的牌桌 / 棋桌按地区单独摆（Decorator.specialties），这里多撒几样更专门的：桌游、筹码、计分本、多面骰
     { props: ['party-game', 'game-gear'] },
-    { props: [/^bg-box-stack-l$/], room: true },
+    { props: ['#bg-box-stack-l'], room: true },
   ],
   music: [
     { props: ['music-accessory'] },
     { floor: [['guitar', 'e-keyboard']] },
-    { wall: ['guitar', /^hg-acoustic$/] },
+    { wall: ['guitar', '#hg-acoustic'] },
     { floor: [['piano', 'drums']], room: true },
   ],
   fitness: [
@@ -217,21 +217,21 @@ export const INTEREST_TIERS: Partial<Record<InterestId, Tier[]>> = {
   ],
   otaku: [
     { props: [['manga', 'figure', 'acrylic-stand']] },
-    { props: [[/^int-figure-case$/, 'gacha']] },
-    { floor: [[/^col-lit-showcase$/, 'display-cabinet']] },
-    { wall: [/^col-wall-showcase$/], room: true },
+    { props: [['#int-figure-case', 'gacha']] },
+    { floor: [['#col-lit-showcase', 'display-cabinet']] },
+    { wall: ['#col-wall-showcase'], room: true },
   ],
   collecting: [
     { props: [['coin', 'stamp']] },
     { props: ['mineral'] },
-    { floor: [['curio-cabinet', /^col-lit-showcase$/]] },
-    { wall: [/^col-wall-showcase$/], room: true },
+    { floor: [['curio-cabinet', '#col-lit-showcase']] },
+    { wall: ['#col-wall-showcase'], room: true },
   ],
   puzzles: [
-    { props: [/^(prop-rubiks-cube|pz-cube-3)$/] },
-    { props: [/^pz-(luban|nine-rings|huarong|tangram|hanoi)/] },
-    { props: [/^pz-cube-stand$/, /^pz-speed-timer$/] },
-    { props: [/^pz-cube-shelf$/, /^pz-(megaminx|pyraminx|mirror)$/] },
+    { props: [['#prop-rubiks-cube', '#pz-cube-3']] },
+    { props: [['#pz-luban', '#pz-luban-apart', '#pz-nine-rings', '#pz-huarong', '#pz-tangram', '#pz-hanoi']] },
+    { props: ['#pz-cube-stand', '#pz-speed-timer'] },
+    { props: ['#pz-cube-shelf', ['#pz-megaminx', '#pz-pyraminx', '#pz-mirror']] },
   ],
 }
 

@@ -9,7 +9,7 @@ import { generatePlan } from '/src/generate-region'
 import { dist, pointInPolygon, type Furniture, type Plan } from '/src/model'
 import { supportOf } from '/src/surface'
 import { ASSET_MAP } from '/src/three/assets'
-import { gameWeight } from '/src/three/packs/games-more'
+import { gameWeight } from '/src/gameRegion'
 import { JP_OPTS, range } from './helpers'
 
 type Region = 'jp' | 'cn' | 'west'

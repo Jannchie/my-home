@@ -46,12 +46,12 @@ import type { Wardrobe } from './three/garments'
 import { PIPE, ROW_LENGTHS } from './three/packs/garments-pack'
 import { floorY, roomAt } from './roomAt'
 import { openingGeom, regionOf, type Region } from './model'
-import { gameWeight } from './three/packs/games-more'
+import { gameWeight } from './gameRegion'
 import { homeCams, strayPetCams } from './homecams'
 import { cabinetsOnSpots, canOpen, stowAll } from './stow'
 import { setOpen, spotInRoom } from './cabinet'
 import { fixtureSpans } from './curtains'
-import { hasTag, isSleepable, matchSel, selKey, type Sel, type Tag } from './three/tags'
+import { hasTag, isIdRef, isSleepable, matchSel, selKey, type Sel, type Tag } from './three/tags'
 import { allocateRooms, type Allocation, type RoomPurpose } from './household'
 import { baseFloorId, floorViews, isMultiFloor, riseOf, stampFloor } from './floors'
 import { stairFootprint, stairToWorld, stairUnderZone, stairWalk, withStairKeepout } from './stairs'
@@ -111,7 +111,7 @@ const findCache = assetMemo<string, AssetMeta[]>()
 const siblings = assetMemo<string, AssetMeta[]>()
 const shapePools = assetMemo<string, AssetMeta[]>()
 const lampPools = assetMemo<string, AssetMeta[]>()
-const selHit = (d: AssetMeta, sel: Sel): boolean => (typeof sel === 'string' ? !hasTag(d, 'set-piece') && hasTag(d, sel) : sel instanceof RegExp ? matchSel(d, sel) : sel.some((x) => selHit(d, x)))
+const selHit = (d: AssetMeta, sel: Sel): boolean => (typeof sel === 'string' ? matchSel(d, sel) && (isIdRef(sel) || !hasTag(d, 'set-piece')) : sel instanceof RegExp ? matchSel(d, sel) : sel.some((x) => selHit(d, x)))
 function findBySel(sel: Sel) {
   const scan = () => ASSETS.filter((d) => !d.fixture && selHit(d, sel))
   const key = selKey(sel)
@@ -3985,8 +3985,8 @@ export class Decorator {
         const xs = poly.map((q) => q[0])
         const zs = poly.map((q) => q[1])
         const L = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
-        const v = L >= 46 ? 'bath' : L >= 26 ? 'face' : 'hand'
-        const cand = this.find(new RegExp(`^gm-towel-${v}(-[a-z]+)?-${L >= 18 ? 'bar' : 'hook'}$`))
+        const size = L >= 46 ? 'bath-towel' : L >= 26 ? 'face-towel' : 'hand-towel'
+        const cand = this.find(size, (a) => a.form === 'hanging' && hasTag(a, 'over-bar') === L >= 18)
         if (!cand.length || this.rand() < 0.15) continue
         const a = this.pick(cand)
         const cx = xs.reduce((s, q) => s + q, 0) / xs.length

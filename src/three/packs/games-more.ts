@@ -1155,26 +1155,3 @@ export const GAMES_MORE: AssetDef[] = [
   def('bg-dice-rpg', '骰子', 'hobby', [18, 14, 3], RPG_P, diceRpg, st('多面骰 + 骰盘')),
   def('bg-score-pad', '计分本', 'hobby', [12.8, 15, 1], PAD_P, scorePad),
 ]
-
-/**
- * 各地区的常见程度（一键布置按它挑游戏）：jp / cn / west 的权重，0 = 这个地区基本不出现。
- * 也覆盖 interests.ts 里已有的棋牌（围棋、象棋、将棋、花札…）。没列出的按 1。
- */
-export const GAME_REGION: [RegExp, { jp: number; cn: number; west: number }][] = [
-  [/^bg-(junqi|doushou|feixing|poker-(ddz|guandan)|paijiu)/, { jp: 0, cn: 3, west: 0 }],
-  [/^bg-gomoku/, { jp: 1, cn: 3, west: 0 }],
-  [/^(int-xiangqi|int-mahjong|hg-mj)/, { jp: 0.5, cn: 3, west: 0 }],
-  [/^int-chinese-checkers/, { jp: 0.5, cn: 3, west: 0.5 }],
-  [/^(hg-go-board|int-go)/, { jp: 2, cn: 2, west: 0.3 }],
-  [/^(bg-hanafuda|int-hanafuda|int-karuta|bg-sugoroku|int-shogi)/, { jp: 3, cn: 0, west: 0 }],
-  [/^int-reversi/, { jp: 3, cn: 1, west: 0.5 }],
-  [/^(bg-checkers|bg-property|bg-words|bg-chip-case|bg-holdem|bg-dominoes|int-backgammon|int-bg-)/, { jp: 0.3, cn: 0.3, west: 3 }],
-  [/^int-chess/, { jp: 0.5, cn: 0.8, west: 3 }],
-  [/^bg-dice-rpg/, { jp: 1, cn: 0.5, west: 2 }],
-  [/^(int-poker|int-uno|int-card-game)/, { jp: 1, cn: 1.5, west: 1.5 }],
-]
-/** 某件棋牌素材在地区里的权重 */
-export function gameWeight(id: string, region: 'jp' | 'cn' | 'west') {
-  const r = GAME_REGION.find(([re]) => re.test(id))
-  return r ? r[1][region] : 1
-}

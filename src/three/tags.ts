@@ -321,6 +321,9 @@ export const PLACEMENT_TAGS = [
   'kimono', // 和服（挂在衣桁上）
   'lingerie-chest', // 窄高的内衣柜
   'over-bar', // 对折搭在横杆上的毛巾（晾衣架、毛巾杆）；挂在挂钩上的不算
+  'bath-towel', // 浴巾：挂得下 46 宽以上的杆
+  'face-towel', // 面巾
+  'hand-towel', // 擦手巾
   'towel-hook', // 壁挂的毛巾挂钩、毛巾环
   'tub-lid', // 浴缸盖：盖着的（form closed）按浴缸尺寸换规格
   'grocery-bag', // 超市 / 便利店的袋子，攒着挂在厨房
@@ -432,30 +435,27 @@ export function canSitOn(d: Pick<AssetMeta, 'tags' | 'mount' | 'prop'> | undefin
   return !!d && !d.mount && !d.prop && hasTag(d, 'seat', 'sofa', 'armchair', 'dining-seat')
 }
 
+/** 点名一件素材：'#' + id（指定就要这一件时用；能用标签说清楚「哪一类」的用标签） */
+export type IdRef = `#${string}`
+export const isIdRef = (s: string): s is IdRef => s.startsWith('#')
+
 /**
- * 素材选择器：一个标签、一组标签（任一）、或锚定在 id 开头的正则（只匹配 id，用于成套摆放的专用系列 / 明确点名的几件），
- * 也可以混在一个数组里（并集）。名字不参与匹配。
+ * 素材选择器：一个标签、点名的一件（'#id'）、锚定在 id 开头的正则（只匹配 id，用于成套摆放的专用系列），
+ * 或者它们混在一个数组里（并集）。名字不参与匹配。
  */
-export type Sel = Tag | RegExp | readonly (Tag | RegExp)[]
+type SelItem = Tag | IdRef | RegExp
+export type Sel = SelItem | readonly SelItem[]
 
 export function matchSel(d: AssetMeta, sel: Sel): boolean {
-  if (typeof sel === 'string') return hasTag(d, sel)
+  if (typeof sel === 'string') return isIdRef(sel) ? d.id === sel.slice(1) : hasTag(d, sel)
   if (sel instanceof RegExp) return sel.test(d.id)
-  for (const s of sel) if (typeof s === 'string' ? hasTag(d, s) : s.test(d.id)) return true
-  return false
+  return sel.some((s) => matchSel(d, s))
 }
 
 /** 选择器的缓存键 */
 export function selKey(sel: Sel): string | null {
-  const one = (s: Tag | RegExp) => (typeof s === 'string' ? s : s.global || s.sticky ? null : `/${s.source}/${s.flags}`)
+  const one = (s: SelItem) => (typeof s === 'string' ? s : s.global || s.sticky ? null : `/${s.source}/${s.flags}`)
   if (typeof sel === 'string' || sel instanceof RegExp) return one(sel)
   const ks = sel.map(one)
   return ks.includes(null) ? null : ks.join('|')
-}
-
-/** 选择器里有没有点名 id 的正则（点名了才会返回成套部件 set-piece） */
-export function selNamesIds(sel: Sel): RegExp[] {
-  if (typeof sel === 'string') return []
-  if (sel instanceof RegExp) return [sel]
-  return sel.filter((s): s is RegExp => s instanceof RegExp)
 }
