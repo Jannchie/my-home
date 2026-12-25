@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, capsule, cyl, puck, rbox, shade, toon, torus, tray, useAnisotropy } from '../toon'
 import { C, G, ellipsePoly, holePanel, legs, slab, type AssetDef } from '../kit'
-import { UP, cappedTube, fitChildren, mesh, strut, strutBox, tube, type TubeOpts, type V2, type V3 } from '../geo'
+import { UP, cappedTube, fitChildren, mesh, poleNormals, strut, strutBox, tube, type TubeOpts, type V2, type V3 } from '../geo'
 import { I, J, M, N, R, pal } from '../packkit'
 
 /** 本包弯管的默认参数（段数、截面段数、球帽 / 外包 Group 的约定） */
@@ -29,8 +29,10 @@ function strip(pts: V2[], t: number, n = 40): V2[] {
     const a = ps[Math.max(0, i - 1)]
     const b = ps[Math.min(ps.length - 1, i + 1)]
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1
-    const nx = -(b.y - a.y) / l
-    const ny = (b.x - a.x) / l
+    // 落在旋转轴上的端点只沿轴向加厚：斜着偏出去的话外壳收不到轴上，顶上留一个小坑和一圈描边杂点
+    const pole = (i === 0 || i === ps.length - 1) && Math.abs(p.x) < 1e-6
+    const nx = pole ? 0 : -(b.y - a.y) / l
+    const ny = pole ? Math.sign(b.x - a.x) : (b.x - a.x) / l
     outer.push([p.x + (nx * t) / 2, p.y + (ny * t) / 2])
     inner.push([p.x - (nx * t) / 2, p.y - (ny * t) / 2])
   })
@@ -116,7 +118,7 @@ function revolve(poly: V2[], color: string, phi0 = 0, phiLen = Math.PI * 2, seg 
     area += x0 * y1 - x1 * y0
   }
   const pts = (area < 0 ? [...poly].reverse() : poly).map(([r, y]) => new THREE.Vector2(Math.max(0.01, r), y))
-  const lathe = new THREE.LatheGeometry([...pts, pts[0]], seg, phi0, phiLen)
+  const lathe = poleNormals(new THREE.LatheGeometry([...pts, pts[0]], seg, phi0, phiLen))
   if (phiLen >= Math.PI * 2 - 1e-6) return mesh(lathe, color)
   const shape = new THREE.Shape(pts)
   const cap = (phi: number, flip: boolean) => {

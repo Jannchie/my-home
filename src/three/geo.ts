@@ -359,6 +359,17 @@ export function bentPipe(pts: V3[], r: number, color: string, bend = 3, caps = f
 
 // ---------- 车削体 ----------
 
+/**
+ * 旋转面收到轴上的那一圈顶点，法线统一沿轴向（按原法线的上下取正负）。
+ * 收口处几十个重合的顶点法线各朝一边，描边外壳按法线外推时会把极点四周的细三角面翻过来，顶上露出一小撮杂点。
+ */
+export function poleNormals<T extends THREE.BufferGeometry>(geo: T, r = 0.02): T {
+  const P = geo.attributes.position
+  const N = geo.attributes.normal
+  for (let i = 0; i < P.count; i++) if (Math.hypot(P.getX(i), P.getZ(i)) <= r) N.setXYZ(i, 0, N.getY(i) < 0 ? -1 : 1, 0)
+  return geo
+}
+
 /** 车削体：轮廓点 [半径, 高度] 绕 y 轴旋转；phi = [起始角, 扫过的角度]。投影并接收阴影 */
 export function lathe(pts: V2[], color: string, seg = 32, phi: [number, number] = [0, PI * 2]) {
   return mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, phi[0], phi[1]), color)

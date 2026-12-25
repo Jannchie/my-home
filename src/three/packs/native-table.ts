@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cyl, markMirror, puck, rbox, shade, torus } from '../toon'
 import { C, paintMat, paintOn, paintPanel, type AssetDef } from '../kit'
-import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, ellipseRing, faceSlab, fitBuild, lathe, mesh, mirrorHalf, noOutline, outlineSlab, range, rod3, smooth, tube, turn, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, ellipseRing, faceSlab, fitBuild, lathe, mesh, mirrorHalf, noOutline, outlineSlab, poleNormals, range, rod3, smooth, tube, turn, type V2, type V3 } from '../geo'
 import { bough, dotAt, inCm, leaf, peony, plum, through, type Bloom } from '../brush'
 import { tagMat } from '../mats'
 import { CL, CN, F, I, J, N, PROP, define, type Pal } from '../packkit'
@@ -41,7 +41,7 @@ function petalLathe(pts: [number, number, number?, number?][], n: number, color:
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   geo.setIndex(idx)
   geo.computeVertexNormals()
-  return mesh(geo, color)
+  return mesh(poleNormals(geo), color)
 }
 
 /** 粗细渐变的弯管（壶嘴、梨柄）：走在 xy 平面里的点 [x, y, 半径]，两头封口 */
