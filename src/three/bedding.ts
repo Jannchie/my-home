@@ -253,6 +253,18 @@ export function pillowMesh(w: number, h: number, d: number, color: string, at: {
 /** 东西压进被子多深：按体积估个分量，小摆件一厘米左右，大箱子压到三厘米 */
 export const dentDepth = (w: number, d: number, h: number) => Math.min(3, Math.max(0.8, 0.5 + Math.cbrt(Math.max(1, w * d * h)) * 0.05))
 
+/**
+ * w × d 的东西落在被子上时往下探的点（东西的局部坐标）：中心、四角往里收；
+ * 长条的（瑜伽枕、抱枕）两头也探——被子起伏，只看中间一段两头会陷进鼓起来的地方
+ */
+export function restPoints(w: number, d: number): [number, number][] {
+  const [x, z] = [w * 0.22, d * 0.22]
+  const out: [number, number][] = [[0, 0], [-x, -z], [x, -z], [-x, z], [x, z]]
+  if (w > 40) out.push([-w * 0.42, 0], [w * 0.42, 0])
+  if (d > 40) out.push([0, -d * 0.42], [0, d * 0.42])
+  return out
+}
+
 const ray = new THREE.Raycaster()
 const DOWN = new THREE.Vector3(0, -1, 0)
 /** 从 fromY 往下打几条射线（世界坐标 xz），落在 root 里最高的那一点的 y；都没打中返回 null */

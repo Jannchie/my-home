@@ -25,7 +25,7 @@ import { withStairHoles } from '../stairs'
 import { overlapsOthers, snapFurniture, snapToWall, type Guide } from '../snap'
 import { fitOnSurface, carriedBy, propClash, propsOn, propsOnTop, shutAll, snapToClip, snapToHook, toLocal, toWorld } from '../surface'
 import { pickSurface, pickTub } from '../three/surfacePick'
-import { dentDepth, dentDuvets, duvetsIn, restHeight } from '../three/bedding'
+import { dentDepth, dentDuvets, duvetsIn, restHeight, restPoints } from '../three/bedding'
 import { RESIZE_SIDES, dragSize, handleLocal, type ResizeDrag, type ResizeSide } from '../furnitureResize'
 import { tubGuides } from '../tubTop'
 import { SHADOW_RADIUS, createStage, fitSun, frameCamera, setStageQuality, setStageScale, type Stage } from '../three/stage'
@@ -442,13 +442,6 @@ function placeShifted(obj: THREE.Object3D, p: Plan, f: Furniture, onlyIfMoved = 
 /** 床上的东西陷进被子的高度差（家具 id → cm，往下为负）：placeShifted 摆完再加上 */
 const bedSink = new Map<string, number>()
 const sinkPt = new THREE.Vector3()
-const SINK_PTS = [
-  [0, 0],
-  [-1, -1],
-  [1, -1],
-  [-1, 1],
-  [1, 1],
-]
 /**
  * 床上的东西：给被子按上面摆的东西压出浅坑（bedding.ts dentDuvets），东西连同叠在它上面的落到被子的实际表面。
  * 床声明的 surface 只是一个平均高度，被子中间蓬、边上低，照它摆会悬在被子上方或者陷进去。
@@ -488,8 +481,8 @@ function settleOnBeds(p: Plan) {
       bedSink.delete(c.id)
       placeShifted(co.obj, p, c)
       const ref = co.obj.matrixWorld.elements[13]
-      const pts = SINK_PTS.map(([a, b]) => {
-        sinkPt.set(a * cd.w * 0.22, 0, b * cd.d * 0.22).applyMatrix4(co.obj.matrixWorld)
+      const pts = restPoints(cd.w, cd.d).map(([a, b]) => {
+        sinkPt.set(a, 0, b).applyMatrix4(co.obj.matrixWorld)
         return { x: sinkPt.x, z: sinkPt.z }
       })
       const top = restHeight(o.obj, pts, ref + 40)

@@ -20,7 +20,7 @@ import { doorParts, poseDoor } from '/src/three/kit'
 import { isMultiFloor } from '/src/floors'
 import { isWallMounted } from '/src/three/assetMeta'
 import { clipPoint, solidOf, soupOf, soupOfObject, type Solid, type Soup } from '/src/three/meshclip'
-import { dentDepth, dentDuvets, duvetsIn, restHeight } from '/src/three/bedding'
+import { dentDepth, dentDuvets, duvetsIn, restHeight, restPoints } from '/src/three/bedding'
 import { layerOf } from '/src/occupancy'
 import { hasTag } from '/src/three/tags'
 import { propsOn, propsOnTop, toLocal, toWorld } from '/src/surface'
@@ -88,8 +88,8 @@ function settled(plan: Parameters<typeof placeFurniture>[1]) {
     soups.set(f.id, soupOfObject(g))
     for (const c of on) {
       const cd = ASSET_MAP.get(c.asset)!
-      const pts = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
-        const l = toLocal(f, toWorld(c, a * cd.w * 0.22, b * cd.d * 0.22))
+      const pts = restPoints(cd.w, cd.d).map(([a, b]) => {
+        const l = toLocal(f, toWorld(c, a, b))
         return { x: l.x, z: l.y }
       })
       const ref = (c.z ?? 0) - (f.z ?? 0)
