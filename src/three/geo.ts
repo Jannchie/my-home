@@ -666,3 +666,37 @@ export const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().filter((
 /** 壸门牙板的轮廓：上沿平，下沿两头垂、中间起尖；半宽 hw，上沿 y，垂下 h */
 export const kunmen = (hw: number, y: number, h: number): V2[] =>
   mirrorHalf([[0, y - h * 0.42], ...smooth([[hw * 0.08, y - h * 0.5], [hw * 0.45, y - h * 0.36], [hw * 0.72, y - h * 0.55], [hw * 0.9, y - h * 0.8], [hw, y - h]], 12), [hw, y]])
+
+/** 三角面围出的有向体积：负数说明绕向朝里 */
+export function signedVolume(pos: number[], idx: number[]) {
+  let vol = 0
+  const v = (i: number) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [v(idx[i]), v(idx[i + 1]), v(idx[i + 2])]
+    vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+  }
+  return vol
+}
+/** 每个三角面翻个面 */
+export const flipFaces = (idx: number[]) => idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])
+/** 一圈圈截面（点数相同）蒙成实体，两头封口；绕向按体积正负自动纠正 */
+export function loftSolid(rings: V3[][], color: string) {
+  const m = rings[0].length
+  const n = rings.length
+  const pos = rings.flat(2)
+  const idx: number[] = []
+  for (const i of range(n - 1)) for (const j of range(m)) {
+    const [a, b] = [i * m + j, i * m + ((j + 1) % m)]
+    idx.push(a, b, b + m, a, b + m, a + m)
+  }
+  for (const [k, up] of [[0, false], [n - 1, true]] as const) {
+    const base = pos.length / 3
+    pos.push(...rings[k].flat(), ...[0, 1, 2].map((q) => rings[k].reduce((s, v) => s + v[q], 0) / m))
+    for (const j of range(m)) idx.push(...(up ? [base + m, base + j, base + ((j + 1) % m)] : [base + m, base + ((j + 1) % m), base + j]))
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geo.setIndex(signedVolume(pos, idx) < 0 ? flipFaces(idx) : idx)
+  geo.computeVertexNormals()
+  return mesh(geo, color)
+}
