@@ -28,8 +28,8 @@ export function fixtureSpans(fx: Fixture): [Box, number, number][] {
       const hood = part(hx - 30, hx + 30, -d / 2, -d / 2 + 50, 161, 300)
       // 台面两头各比柜体出挑 1
       if (fx.variant !== 'facing') return [part(-w / 2 - 1, w / 2 + 1, -d / 2, d / 2, 0, 90), hood]
-      // 对面式：背面食器棚 + 主台面（吧台立板高到 110）
-      const out = [part(-w / 2 - 1, w / 2 + 1, -d / 2, -d / 2 + 46, 0, 92), part(-w / 2 - 1, w / 2 + 1, d / 2 - 65, d / 2, 0, 110)]
+      // 对面式：背面食器棚 + 主台面（吧台立板高到 110，台板比立板再出挑 0.5）
+      const out = [part(-w / 2 - 1, w / 2 + 1, -d / 2, -d / 2 + 46, 0, 92), part(-w / 2 - 1, w / 2 + 1, d / 2 - 65, d / 2 + 0.6, 0, 110)]
       if (fx.island) {
         out.push(hood)
         if (w - 84 > 30) out.push(part(-w / 2, w / 2 - 84, -d / 2, -d / 2 + 35.5, 150, 212))
@@ -52,8 +52,9 @@ export function fixtureSpans(fx: Fixture): [Box, number, number][] {
       return fx.recessed ? [part(-w / 2 - 3, -w / 2, d / 2 - 1, d / 2 + 1, 0, 233), part(w / 2, w / 2 + 3, d / 2 - 1, d / 2 + 1, 0, 233), part(-w / 2 - 3, w / 2 + 3, d / 2 - 1, d / 2 + 1, 230, 233)] : []
     case 'outdoor':
       return full(60)
+    // 正面的检修门比箱体凸出 1.1
     case 'ps':
-      return full(300)
+      return [part(-w / 2, w / 2, -d / 2, d / 2 + 1.2, 0, 300)]
     // 楼梯：人从下层走到上层，整段（含上楼时的头顶空间）都不挂东西
     case 'stairs':
       return full(400)

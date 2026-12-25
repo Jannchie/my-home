@@ -242,7 +242,8 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
   const passages = ctx.rooms.filter((r) => r.id !== room.id && ((r.kind === 'entrance' && room.kind !== 'entrance') || isOpenBetween(room, r)))
   const corners = reflexCorners(room, ctx)
 
-  const edges = edgesOf(room.points)
+  const all = edgesOf(room.points)
+  const edges = all
     .map((e, i) => ({ i, e }))
     .filter(({ e }) => isAxisEdge(e) && (spec.edges !== 'inner' || e.out.y > -0.5))
     .filter(({ e }) => spec.edges !== 'house' || backedByHouse(e, ctx))
@@ -263,10 +264,18 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
     const inset = wallThicknessAt(ctx, mid, e.out, room) / 2
     // 家具（kind = ps）按背后那一截墙的实际厚度让；设备仍按边中点算——同一个种子的户型不能变
     const halfOver = spec.kind === 'ps' ? wallHalf(ctx, room, e) : null
+    const sideHalf = (k: -1 | 1) => {
+      const n = all[(i + k + all.length) % all.length]
+      // 阴角：那面墙往外拐，不在这一头挡着（reflexCorners 管）
+      if ((n.out.x * e.dir.x + n.out.y * e.dir.y) * k < 0.99) return 0
+      const end = Math.min(n.length, inset + spec.depth)
+      return k > 0 ? wallHalf(ctx, room, n)(0, end) : wallHalf(ctx, room, n)(n.length - end, n.length)
+    }
     // 两端让出相邻墙的半厚（按两端各自的墙厚）。探点往房间里挪一点，不落在这条边的延长线上
     // （延长线正好是隔壁房间的边界时会误判成隔墙：L 形 / 凹口旁的房间，端头那面其实是外墙）
-    const lo = wallThicknessAt(ctx, add(add(e.a, mul(e.dir, 1)), mul(inward, 3)), mul(e.dir, -1), room) / 2
-    const endB = wallThicknessAt(ctx, add(add(e.b, mul(e.dir, -1)), mul(inward, 3)), e.dir, room) / 2
+    // 家具再看相邻那面墙从墙角往里、和家具进深一样长的整段：后半截换成更厚的外墙时按厚的让（床这种伸得远的会咬进去）
+    const lo = Math.max(wallThicknessAt(ctx, add(add(e.a, mul(e.dir, 1)), mul(inward, 3)), mul(e.dir, -1), room) / 2, halfOver ? sideHalf(-1) : 0)
+    const endB = Math.max(wallThicknessAt(ctx, add(add(e.b, mul(e.dir, -1)), mul(inward, 3)), e.dir, room) / 2, halfOver ? sideHalf(1) : 0)
     const full = e.length - ctx.wallOuter
     const farBonus = spec.far ? dist(mid, spec.far) * 10 : 0
 

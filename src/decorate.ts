@@ -2615,7 +2615,7 @@ export class Decorator {
         this.style = room ? this.styleFor(room) : base
         const picks = this.appliancesFor(fx)
         if (kind === 'fridge' && room) picks[0] = this.offIsland(fx, room, picks[0][0])
-        if (kind === 'washer' && room) this.offNeighbors(fx, room, picks)
+        if (room) this.offNeighbors(fx, room, picks, kind)
         // 同一处的几台（洗衣机 + 烘干机）用同一套颜色
         const color = this.colorFor(ASSET_MAP.get(picks[0][0])!)
         for (const [id, lx] of picks) {
@@ -2645,20 +2645,21 @@ export class Decorator {
   }
 
   /**
-   * 洗衣机比位宽、旁边紧挨着马桶、洗面台或开着的门扇时：整排沿墙让开几厘米，不咬进它们；
+   * 冰箱、洗衣机比位宽、旁边紧挨着马桶、洗面台、厨房台面或开着的门扇（把手凸得更多）时：整排沿墙让开几厘米，不咬进它们；
    * 两边的空当比机器还窄就换窄一点的同类，都不行才照原样放。直接改 picks 里的素材和偏移
    */
-  private offNeighbors(fx: Fixture, room: Room, picks: [string, number][]) {
+  private offNeighbors(fx: Fixture, room: Room, picks: [string, number][], kind: SpotKind) {
     const others = this.plan.fixtures.filter((f) => f.id !== fx.id && pointInPolygon(f, room.points)).map((f) => fixtureBox(solidFixture(f))).concat(this.occ.openLeaves.map(([b]) => b))
     const boxAt = ([a, lx]: [string, number], k: number) => {
-      const p = poseOnSpot(fx, a, lx + k)
+      const def = ASSET_MAP.get(a)!
+      const p = offThickWall(this.plan, room, poseOnSpot(fx, a, lx + k), def.w, def.d)
       return footprint(a, p.x, p.y, p.rot)
     }
     // boxesOverlap 有 0.5 的容差；要挪就挪到一点都不压（设备的实际模型还会再凸一点），所以试位置时补回来
     const hit = (ps: [string, number][], k: number, pad = 0.5) => ps.some((p) => others.some((o) => boxesOverlap(grow(boxAt(p, k), pad), o)))
     if (!hit(picks, 0, 0)) return
     const w = ASSET_MAP.get(picks[0][0])!.w
-    const narrower = picks.length > 1 ? [] : this.find('washer', (a) => isMainAppliance(a, 'washer') && a.w < w).sort((a, b) => b.w - a.w)
+    const narrower = picks.length > 1 ? [] : this.find(kind, (a) => isMainAppliance(a, kind) && a.w < w).sort((a, b) => b.w - a.w)
     for (const ps of [picks, ...narrower.map((a): [string, number][] => [[a.id, 0]])])
       for (let k = 0; k <= 6; k += 0.5)
         for (const s of k ? [k, -k] : [0])

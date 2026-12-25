@@ -98,8 +98,8 @@ export function vrange(o: Pick<Furniture, 'z'>, d: AssetMeta): [number, number] 
 /** 壁挂空调下方要留空到的高度：高过它的家具（衣柜、高书柜）不能摆在空调下面 */
 export const AC_CLEAR = 170
 
-/** 碰撞用的设备：马桶水箱比座便宽（toiletModel 的水箱 w + 6），按实际宽度算，旁边的马桶刷、垃圾桶不会贴进水箱里；洗面台的台面两侧各出挑 1、柜门凸出 1.5，淋浴房的玻璃门和把手凸出 4（前后一起加大，后面那份在墙里，不碍事）；嵌墙的收纳位往隔壁房间凸出来，外面还包着一圈 4 厚的墙 */
-export const solidFixture = (f: Fixture): Fixture => (f.kind === 'builtin' && f.recessed ? { ...f, w: f.w + 8, d: fixtureDepth(f) + 8 } : f.kind === 'toilet' ? { ...f, w: f.w + 6 } : f.kind === 'basin' ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 3 } : f.kind === 'bathtub' && f.shower ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 8 } : f)
+/** 碰撞用的设备：马桶水箱比座便宽（toiletModel 的水箱 w + 6），按实际宽度算，旁边的马桶刷、垃圾桶不会贴进水箱里；洗面台的台面两侧各出挑 1、柜门凸出 1.5，淋浴房的玻璃门和把手凸出 4，管道间的检修门凸出 1.1，对面式厨房的吧台板凸出 0.5（前后一起加大，后面那份在墙里，不碍事）；嵌墙的收纳位往隔壁房间凸出来，外面还包着一圈 4 厚的墙 */
+export const solidFixture = (f: Fixture): Fixture => (f.kind === 'builtin' && f.recessed ? { ...f, w: f.w + 8, d: fixtureDepth(f) + 8 } : f.kind === 'toilet' ? { ...f, w: f.w + 6 } : f.kind === 'basin' ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 3 } : f.kind === 'bathtub' && f.shower ? { ...f, w: f.w + 2, d: fixtureDepth(f) + 8 } : f.kind === 'ps' && !f.ghost ? { ...f, d: fixtureDepth(f) + 2.4 } : f.kind === 'kitchen' && f.variant === 'facing' ? { ...f, d: fixtureDepth(f) + 1.2 } : f)
 
 /** 按层布置时塞进子户型的留空区（楼梯口 / 出梯口和通道、挑空栏杆里侧，见 stairs.ts withStairKeepout） */
 const isKeepout = (f: Fixture) => f.ghost === 'stair-clear' || f.ghost === 'void-rail'
