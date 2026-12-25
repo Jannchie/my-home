@@ -795,8 +795,9 @@ function subwoofer(p: string[]) {
 function htTower(p: string[]) {
   const [body, cone, ring] = p
   const g = new THREE.Group()
-  g.add(rbox(26, 2.5, 30, shade(body, -0.1), {}, 0.8))
-  g.add(rbox(22, 98, 26, body, { y: 2.5 }, 1.5))
+  // 底座比最厚的地毯高，压在毯子上也露得出来
+  g.add(rbox(26, 4, 30, shade(body, -0.1), {}, 0.8))
+  g.add(rbox(22, 96.5, 26, body, { y: 4 }, 1.5))
   g.add(rearPanel(9, 9, 'speaker', body, -13, 14))
   g.add(driver(2, cone, ring, 0, 88, 13))
   g.add(driver(7, cone, ring, 0, 72, 13))

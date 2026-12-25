@@ -1489,7 +1489,7 @@ export class Decorator {
         const solid = this.occ.solids(room)
         const near = (b: Box) => tubs.some((t) => b.x0 < t.x1 + 15 && b.x1 > t.x0 - 15 && b.y0 < t.y1 + 15 && b.y1 > t.y0 - 15)
         spots = base
-          .filter((s) => ![...fixtures.map(fixtureBox), ...solid].some((b) => boxOverlaps(b, s.box)))
+          .filter((s) => ![...fixtures.map(fixtureBox), ...solid].some((b) => boxOverlaps(b, s.box)) && this.canPlace(def.id, s.x, s.y, s.rot))
           .map((s) => ({ s, score: (near(s.box) ? 0 : 5) + this.rand() }))
       }
       spots.sort((a, b) => a.score - b.score)
