@@ -12,6 +12,33 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.26.0',
+    date: '2026-12-25',
+    notes: {
+      zh: [
+        '像素画面更清晰、更细致：像素更小，颜色和轮廓更干净；转动视角时画面更稳，闪烁明显减少',
+        '新增 235 件素材：干衣机、洗地机、厨房学习塔、月洞门儿童床、炉火电暖炉、谷仓门鞋柜、雨林缸柜、青花伞缸等，覆盖收纳、厨卫、洗衣、儿童、宠物、爱好和各地传统家具',
+        '重做 300 多件旧素材：补上背面，玻璃和透明件有了清楚的边缘，修正悬空和穿插的零件；青花瓷器改成蕉叶、如意云肩、缠枝莲、莲瓣分层满绘；屏风、和服、伊万里盘、九谷小碟、团扇等也换成了完整的花鸟山水画面',
+        '一键布置的家具和摆件更少互相穿插、嵌进墙里，家电、爱好用品和户外用品会摆到更自然的位置，布置速度约快一倍',
+        '海报和贴纸越大歪得越少，不再碰到旁边的东西',
+      ],
+      ja: [
+        'ピクセル表示がより細かく鮮明に：ピクセルを小さくし、色と輪郭を整えました。視点を回したときのちらつきも大きく減りました',
+        '素材を 235 点追加：衣類乾燥機、床洗浄機、キッチンのラーニングタワー、月洞門の子ども用ベッド、暖炉型ヒーター、納屋扉の靴箱、テラリウム台、染付の傘立てなど。収納、キッチン、水まわり、洗濯、子ども、ペット、趣味、各地の伝統家具がそろいます',
+        '既存の素材 300 点以上を作り直し：背面を補い、ガラスや透明部分の縁をはっきりさせ、浮いた部品やめり込みを直しました。染付の器は蕉葉・如意雲・蓮唐草・蓮弁を段ごとに描き込みました。屏風、着物、伊万里の飾り皿、九谷の豆皿、うちわなども、花鳥や山水の絵柄に描き直しました',
+        '自動配置で家具や小物が重なったり壁にめり込んだりしにくくなり、家電・趣味用品・屋外用品がより自然な場所に置かれます。配置の速度は約 2 倍です',
+        'ポスターやステッカーは大きいほど傾きが小さくなり、隣の物に当たらなくなりました',
+      ],
+      en: [
+        'Sharper, finer pixel look: smaller pixels with cleaner colours and outlines, and far less shimmer while the camera turns',
+        '235 new assets, including a tumble dryer, floor washer, kitchen learning tower, moon-gate kids bed, fireplace heater, barn-door shoe cabinet, terrarium stand and blue-and-white umbrella jar, across storage, kitchen, bath, laundry, kids, pets, hobbies and traditional furniture',
+        'Over 300 older assets reworked: finished backs, clear edges on glass and transparent parts, and no more floating or intersecting pieces. Blue-and-white porcelain is now fully painted in bands of plantain leaves, ruyi clouds, lotus scrolls and lotus petals; folding screens, kimono, Imari plates, Kutani dishes and round fans now carry complete flower, bird and landscape paintings',
+        'Auto layout leaves far fewer items overlapping or sunk into walls, puts appliances, hobby gear and outdoor pieces in more natural spots, and runs about twice as fast',
+        'Larger posters and stickers tilt less, so they no longer touch their neighbours',
+      ],
+    },
+  },
+  {
     version: '1.25.0',
     date: '2026-12-19',
     notes: {
