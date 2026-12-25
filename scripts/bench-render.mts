@@ -1,7 +1,8 @@
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { launch, parseArgs, waitFor } from './cdp.mjs'
 
-// Start Vite first (default port 5199). Options: --quality low|balanced|high, --night, --shots <dir>, --looks a,b, --port, --url.
+// Start Vite first (default port 5199). Options: --quality low|balanced|high, --night, --shots <dir>, --looks a,b, --port, --url,
+// --dump <json> (save the furnished plan and exit), --plan <json> (draw that plan: decoration differs between versions, so compare them on one plan).
 // The camera moves via OrbitControls so adaptive resolution participates.
 const args = parseArgs()
 const url = args.url ?? `http://localhost:${args.port ?? 5199}/3d`
@@ -17,8 +18,18 @@ try {
     const gl=window.__myhomeStage.renderer.getContext()
     return [gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL), gl.drawingBufferWidth,gl.drawingBufferHeight]
   })()`))
+  if (typeof args.dump === 'string') {
+    writeFileSync(args.dump, await browser.evaluate('JSON.stringify(window.__myhomeLookThumbs.plan())') as string)
+  }
+  if (typeof args.plan === 'string') {
+    await browser.evaluate(`(async()=>{
+      const { replacePlan } = await import('/src/store.ts')
+      replacePlan(${readFileSync(args.plan, 'utf8')})
+      await window.__myhomeLookThumbs.redraw(4000)
+    })()`)
+  }
   const ids = await browser.evaluate('window.__myhomeLookThumbs.ids') as string[]
-  const looks = typeof args.looks === 'string' ? args.looks.split(',') : ids
+  const looks = args.dump ? [] : typeof args.looks === 'string' ? args.looks.split(',') : ids
   for (const look of looks) {
     if (!ids.includes(look)) throw Error('Unknown look ' + look)
     const before = Date.now()
@@ -70,7 +81,9 @@ try {
       const peak=checkFrame()
       const gaps=times.slice(1).map((x,i)=>x-times[i]).sort((a,b)=>a-b)
       // One full frame including every pass: independent of machine load, unlike fps.
+      // Shadows only redraw when something changed; keep them out of the count.
       const info=s.renderer.info
+      s.renderer.shadowMap.needsUpdate=false
       info.autoReset=false
       info.reset()
       s.render()
