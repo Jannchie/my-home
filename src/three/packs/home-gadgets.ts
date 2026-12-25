@@ -815,7 +815,7 @@ function draftingTable(p: string[]) {
   for (const sx of [-1, 1]) {
     const x = sx * 49
     for (const z of [34, -34]) g.add(strutBox([x, 1.5, z], [x, pivot[1], pivot[2]], 3, 3, metal, 0.6))
-    g.add(rbox(4, 2, 78, metal, { x }, 0.6))
+    g.add(rbox(4, 3, 78, metal, { x }, 0.6))
     g.add(cylX(1.8, 4.8, STEEL, x, pivot[1], pivot[2], 12))
     g.add(cylX(2.4, 1.4, GRILLE, sx * 52.1, pivot[1], pivot[2], 14))
   }
