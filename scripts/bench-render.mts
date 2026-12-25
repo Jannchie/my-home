@@ -69,7 +69,14 @@ try {
       if(times.length<2) throw new Error('Not enough rendered frames')
       const peak=checkFrame()
       const gaps=times.slice(1).map((x,i)=>x-times[i]).sort((a,b)=>a-b)
-      return {fps:1000*gaps.length/(times.at(-1)-times[0]),p95:gaps[Math.floor(gaps.length*.95)],ratio:s.renderer.getPixelRatio(),rendered:times.length,peak}
+      // One full frame including every pass: independent of machine load, unlike fps.
+      const info=s.renderer.info
+      info.autoReset=false
+      info.reset()
+      s.render()
+      const {calls,triangles}=info.render
+      info.autoReset=true
+      return {calls,triangles,fps:1000*gaps.length/(times.at(-1)-times[0]),p95:gaps[Math.floor(gaps.length*.95)],ratio:s.renderer.getPixelRatio(),rendered:times.length,peak}
     })()`))
   }
 } finally {
