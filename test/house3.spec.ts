@@ -241,23 +241,26 @@ describe('楼梯寻路', () => {
         if (!starts.length) out.push('1F 没有可达点')
         const exit = nav.grid(hi).nearest('pet', nav.links[0].exit, 12, 60)
         if (!exit) return [...out, '出梯口站不下']
-        let goals = 0
-        for (const r of floorView(plan, hi).rooms.filter((x) => bedroom(x.kind))) {
+        const up = floorView(plan, hi)
+        const beds = up.rooms.filter((x) => bedroom(x.kind))
+        if (!beds.length) out.push('2F 没有卧室')
+        for (const r of beds) {
           // 卧室门内侧 35cm（门开在走廊那边的也算）
-          const door = plan.openings.map((o) => (o.kind === 'window' ? null : openingGeom(plan.rooms, o))).find((g) => !!g && pointInPolygon(add(g.center, mul(g.e.out, 35)), r.points) !== pointInPolygon(add(g.center, mul(g.e.out, -35)), r.points) && (pointInPolygon(add(g.center, mul(g.e.out, 35)), r.points) || pointInPolygon(add(g.center, mul(g.e.out, -35)), r.points)))
+          // 只在 2F 的门里找：各层的平面坐标是叠着的，1F 的大门可能正好落在 2F 卧室边上
+          const door = up.openings.map((o) => (o.kind === 'window' ? null : openingGeom(up.rooms, o))).find((g) => !!g && pointInPolygon(add(g.center, mul(g.e.out, 35)), r.points) !== pointInPolygon(add(g.center, mul(g.e.out, -35)), r.points) && (pointInPolygon(add(g.center, mul(g.e.out, 35)), r.points) || pointInPolygon(add(g.center, mul(g.e.out, -35)), r.points)))
           const inside = door ? (pointInPolygon(add(door.center, mul(door.e.out, 35)), r.points) ? add(door.center, mul(door.e.out, 35)) : add(door.center, mul(door.e.out, -35))) : null
           const c = bbox(r.points)
           const goal = nav.grid(hi).nearest('pet', inside ?? { x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 }, 12, 60)
-          // 卧室里被家具堵住、本层从出梯口也走不进去的不算（那是布置的问题，不是楼梯寻路的）
-          if (!goal || !nav.grid(hi).path('pet', exit, goal, 12)) continue
-          goals++
+          if (!goal || !nav.grid(hi).path('pet', exit, goal, 12)) {
+            out.push('2F 有卧室走不进去')
+            continue
+          }
           for (const p of starts) {
             const legs = nav.route('pet', { floor: lo, p }, { floor: hi, p: goal }, 12)
             if (!legs) out.push(`到不了 2F 卧室`)
             else if (!legs.some((l) => l.t === 'stairs' && l.up)) out.push('没经过楼梯')
           }
         }
-        if (!goals) out.push('2F 没有走得进去的卧室')
         return [...new Set(out)]
       }),
     ).toEqual([])

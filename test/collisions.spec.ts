@@ -60,7 +60,8 @@ interface Item {
 function itemOf(f: Furniture): Item {
   const d = ASSET_MAP.get(f.asset)!
   const b = lbox(f.asset)
-  const role: Role = d.mount !== undefined || d.stick ? 'wall' : d.form === 'hanging' ? 'hang' : (f.z ?? 0) > 0.5 ? 'prop' : d.h <= 3 || b.max.y - b.min.y <= 3.5 ? 'flat' : 'floor'
+  // 0.1：高脚床底下的可摆层离地只有 0.2cm，收在那儿的东西也是摆件（由床托着），不是另一件落地家具
+  const role: Role = d.mount !== undefined || d.stick ? 'wall' : d.form === 'hanging' ? 'hang' : (f.z ?? 0) > 0.1 ? 'prop' : d.h <= 3 || b.max.y - b.min.y <= 3.5 ? 'flat' : 'floor'
   const poly = [
     [b.min.x, b.min.z],
     [b.max.x, b.min.z],
