@@ -19,6 +19,12 @@ export type DimsTable = Record<string, readonly [number, number, number, number]
 /** 校正前的原始尺寸与 build（applyDims 时记下，过期检查要拿原始数据重新测） */
 const ORIGINAL = new Map<string, { w: number; d: number; h: number; build: AssetDef['build'] }>()
 
+/** 校正给占地加了多少 [宽, 深]（把手、扶手伸出柜体的那点）；没校正过的是 0。柜体按尺寸重搭时要扣掉，不然把手又伸到占地外面 */
+export function dimsGrowth(d: AssetDef): [number, number] {
+  const o = ORIGINAL.get(d.id)
+  return o ? [d.w - o.w, d.d - o.d] : [0, 0]
+}
+
 /** 是否参与尺寸校正 */
 export const dimsApplicable = (d: AssetDef) => !d.mount && !d.stick && d.form !== 'hanging' && !d.fixture
 

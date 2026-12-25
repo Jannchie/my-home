@@ -10,6 +10,7 @@
 //      （挂着的衣服）整块平移。会动的部件（柜门、抽屉）的转轴也跟着边缘走，推拉门的行程按拉伸比例缩放。
 
 import * as THREE from 'three'
+import { dimsGrowth } from './dims'
 import type { AssetDef } from './kit'
 import { deriveResizedWith, resizedMeta, type AxisMap } from './resizeMeta'
 
@@ -28,7 +29,11 @@ export function deriveResized(id: string, lookup: (id: string) => AssetDef | und
 function makeResized(base: AssetDef, id: string, w: number, d: number): AssetDef {
   const { out, mx, mz } = resizedMeta(base, id, w, d)
   delete out.resize
-  if (base.resize) return { ...out, surfaceShape: base.surfaceShape, surfaces: base.surfaces, ...base.resize(w, d) }
+  if (base.resize) {
+    // resize 要的是柜体尺寸，w / d 是连把手在内的占地
+    const [gw, gd] = dimsGrowth(base)
+    return { ...out, surfaceShape: base.surfaceShape, surfaces: base.surfaces, ...base.resize(w - gw, d - gd) }
+  }
   out.build = (p) => stretchModel(base.build(p), mx, mz)
   return out
 }
