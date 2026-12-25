@@ -927,7 +927,8 @@ function bust(p: string[]) {
     ),
   )
   // 胸（往下收窄）、肩、脖子
-  const chest = cyl(8, 4.6, 6.6, plaster, { y: 9.2 }, 20)
+  // 胸一直伸进肩里：以前顶面齐在肩的圆角底下，前面露出一圈平沿，看着像断开的
+  const chest = lathe([[0, 9.2], [4.6, 9.2], [6.9, 14], [7.4, 15.6], [7.4, 19], [0, 19]], plaster, 24)
   chest.scale.z = 0.72
   g.add(chest)
   g.add(P(rbox(22, 9.5, 11.5, plaster, {}, 4.2), 0, 19.6, -0.3))
@@ -1266,11 +1267,13 @@ function hemisphere(ocean: string, land: string, lining: string, lands: number[]
       32,
     ),
   )
-  // 陆地：比球面高出 0.3 的球冠，边上一圈往里折、底面封口（实心的一片，压进球壳里，不是浮在球面外的薄片）
+  // 陆地：比球面高出 0.3 的球冠，边上一圈往里折、底面封口（实心的一片，压进球壳里，不是浮在球面外的薄片）。
+  // 底面也跟着球面弯：平的底面在大块陆地正中会穿过 1cm 厚的球壳，从里衬上露出来
   for (const [lat, lon, ang] of lands) {
     const geo = cached(`dm-cap${R},${ang}`, () => {
-      // 轮廓从底面中心往外、再沿球面收到极点（车削轮廓要由下往上走，面才朝外）
-      const pts = [new THREE.Vector2(0, (R - 0.4) * Math.cos(ang)), new THREE.Vector2((R - 0.4) * Math.sin(ang), (R - 0.4) * Math.cos(ang))]
+      // 轮廓从底面中心往外、再沿球面收到极点
+      const pts: THREE.Vector2[] = []
+      for (let i = 0; i <= 3; i++) pts.push(new THREE.Vector2((R - 0.4) * Math.sin((ang * i) / 3), (R - 0.4) * Math.cos((ang * i) / 3)))
       for (let i = 3; i >= 0; i--) pts.push(new THREE.Vector2((R + 0.3) * Math.sin((ang * i) / 3), (R + 0.3) * Math.cos((ang * i) / 3)))
       return new THREE.LatheGeometry(pts, 10)
     })

@@ -127,7 +127,7 @@ function magazineBasket(p: string[]) {
   g.add(tube([[0, BASKET_RIM, -hd], [0, BASKET_H - 4, -hd * 0.55], [0, BASKET_H - 1, 0], [0, BASKET_H - 4, hd * 0.55], [0, BASKET_RIM, hd]], 0.7, wire, { seg: 20 }))
   // 两格里的杂志：左格三本、右格两本，略微歪着
   const mags: [x: number, tilt: number][] = [
-    [-14.5, 0.1],
+    [-12.9, 0.1],
     [-10.5, 0.06],
     [-6, -0.05],
     [5, 0.08],

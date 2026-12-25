@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { ball, cached, cup, cyl, markMirror, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { duvet as duvetMesh, pillowMesh } from '../bedding'
-import { C, SWING_OPEN, flipBin, flipLevel, gridHoles, hangingPipe, holePanel, innards, legs, movable, paintPanel, pipeHook, rectPoly, shell, slab, type AssetDef, type DoorMotion, type FlipBin, type Hole, type Poly, type SurfaceDef } from '../kit'
+import { C, SWING_OPEN, flipBin, flipLevel, gridHoles, hangingPipe, holePanel, innards, legs, movable, paintPanel, paintRound, pipeHook, rectPoly, shell, slab, type AssetDef, type DoorMotion, type FlipBin, type Hole, type Poly, type SurfaceDef } from '../kit'
 import { batten, cylX, cylZ, glassPane, lit, meshWith, rod3, type V3 } from '../geo'
 import { hollow } from '../cabinetKit'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
@@ -710,7 +710,7 @@ function carBed(p: string[]) {
       g.add(cylX(17, 6, TIRE, s * 52, 17, z, 24))
       g.add(cylX(8, 6.6, acc, s * 52, 17, z, 20))
     }
-    g.add(paintPanel(24, 24, 'fm-carbed-num', drawRaceNumber, { x: s * 50.4, y: 18, z: -8, ry: (s * Math.PI) / 2 }))
+    g.add(paintRound(12, 'fm-carbed-num', drawRaceNumber, { x: s * 50.4, y: 30, z: -8, ry: (s * Math.PI) / 2 }))
   }
   g.add(rbox(94.5, 4, 214, shade(body, -0.25), { y: 14 }, 1))
   g.add(rbox(94.5, 54, 3, body, { y: 6, z: -108.5 }, 1))
@@ -727,11 +727,8 @@ function carBed(p: string[]) {
 }
 
 function drawRaceNumber(g: CanvasRenderingContext2D, W: number, H: number) {
-  g.clearRect(0, 0, W, H)
   g.fillStyle = '#ffffff'
-  g.beginPath()
-  g.arc(W / 2, H / 2, W * 0.48, 0, Math.PI * 2)
-  g.fill()
+  g.fillRect(0, 0, W, H)
   g.fillStyle = '#3a3a3c'
   g.font = `bold ${Math.round(H * 0.62)}px sans-serif`
   g.textAlign = 'center'

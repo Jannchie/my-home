@@ -3,7 +3,7 @@
 
 import * as THREE from 'three'
 import { ball, cyl, puck, rbox, shade } from '../toon'
-import { C, rectPoly, slab, type AssetDef, type Poly } from '../kit'
+import { C, G, rectPoly, slab, type AssetDef, type Poly } from '../kit'
 import { P, cylX, rod3 } from '../geo'
 import { CN, F, I, J, M, N, R, define, type Pal } from '../packkit'
 
@@ -212,7 +212,9 @@ function hammock(p: string[]) {
   // 两头的吊绳
   for (const s of [-1, 1])
     for (const k of [-1, 0, 1]) g.add(rod3([s * (span / 2), sag(s > 0 ? 1 : 0), k * 8], [s * (HAM_W / 2 - 6), HAM_H - 7, 0], 0.4, '#e9dfc9'))
-  g.add(puck(13, 9, pillow).translateX(-span * 0.32).translateY(sag(0.18) + 1))
+  // 枕头顺着那一段布的坡度躺着：放平的话一边悬空、另一边从布底下穿出来
+  const tp = 0.18
+  g.add(P(G(puck(13, 9, pillow)), span * (tp - 0.5), sag(tp) + 0.5, 0, 0, 0, Math.atan((104 * (2 * tp - 1)) / span)))
   return g
 }
 /** 支架顶上的挂环 */
