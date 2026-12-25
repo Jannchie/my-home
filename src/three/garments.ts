@@ -305,7 +305,8 @@ const shoulderY = (x: number) => NECK_Y - SLOPE * Math.abs(x) + 1.6
 function hookCurve(mat: THREE.Material, inPlane: boolean, zc: number) {
   if (inPlane) {
     const top = arcPts(0.2, -1.45, 1.2, PI * 1.2, -PI * 0.15, 8, 'xy')
-    return tube([...top, [0.7, -3.2, 0], [0, -4.4, 0], [0, -5.4, 0]], 0.22, mat, 18)
+    // 一整排二十来件，每件都有钩子：段数比单件挂的少几段，半径 1.2 的小钩看不出来
+    return tube([...top, [0.7, -3.2, 0], [0, -4.4, 0], [0, -5.4, 0]], 0.22, mat, 13)
   }
   const top = arcPts(0.2, -1.45, 1.2, PI * 1.2, -PI * 0.15, 8, 'yz')
   return tube([...top, [0, -3.2, (1.4 + zc) / 2], [0, -4.4, zc], [0, -5.4, zc]], 0.22, mat, 18)

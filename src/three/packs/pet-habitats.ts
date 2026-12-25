@@ -8,9 +8,9 @@
 //   - 一键布置：笼子带 limit（全屋各一只），由 household.ts 的 smallpets / birds 兴趣挑出来。
 
 import * as THREE from 'three'
-import { ball, cup, cyl, markWater, puck, rbox, shade, toon, torus, tray } from '../toon'
+import { ball, cached, cup, cyl, markWater, nub, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, G, glow, holePanel, rng, shell, type AssetDef } from '../kit'
-import { P, PI, cappedTube, centerXZInPlace, fitBuild, litDeep, noOutlineDeep, rod3, type TubeOpts, type V3 } from '../geo'
+import { P, PI, UP, cappedTube, centerXZInPlace, fitBuild, litDeep, noOutlineDeep, rod3, type TubeOpts, type V3 } from '../geo'
 import { boxWire, pathWire, rimGlass } from '../clearEdge'
 import { I, J, M, N, R, definer, type Build, type Dims, type Pal } from '../packkit'
 
@@ -53,9 +53,17 @@ function clear<T extends THREE.Object3D>(o: T, color: string, a = 0.25): T {
   return o
 }
 
+/** 细丝的几何（按粗细、长度共用）：两头都插在框里 / 盘底，不做端盖，一根 10 个面 */
+const wireGeo = (r: number, len: number) => cached(`wire${r.toFixed(3)},${len.toFixed(2)}`, () => new THREE.CylinderGeometry(r, r, len, 5, 1, true))
 /** 丝网的一根细丝：不描边。截面 5 段不能再降：3、4 段的杆从斜角看只有 1.4～1.7 倍半径宽，整面网明显变细变淡 */
 const wire = (a: V3, b: V3, r: number, color: string, castShadow = true) => {
-  const m = noOutlineDeep(rod3(a, b, r, color, 5))
+  const from = new THREE.Vector3(...a)
+  const d = new THREE.Vector3(...b).sub(from)
+  const m = noOutlineDeep(new THREE.Mesh(wireGeo(r, d.length()), toon(color)))
+  m.position.copy(from).addScaledVector(d, 0.5)
+  m.quaternion.setFromUnitVectors(UP, d.normalize())
+  m.castShadow = true
+  m.receiveShadow = true
   if (!castShadow) m.castShadow = false
   return m
 }
@@ -74,7 +82,7 @@ function arcBar(r: number, tubeR: number, color: string, arc: number) {
   const key = `${r.toFixed(2)}|${tubeR.toFixed(2)}|${arc.toFixed(3)}`
   let geo = arcCache.get(key)
   if (!geo) {
-    geo = new THREE.TorusGeometry(r, tubeR, 5, Math.max(6, Math.round(arc * 9)), arc)
+    geo = new THREE.TorusGeometry(r, tubeR, 5, Math.max(6, Math.round(arc * 6.4)), arc)
     geo.userData.shared = true
     arcCache.set(key, geo)
   }
@@ -283,7 +291,7 @@ function bowl(rr: number, color: string, food = SEED) {
 function chips(g: THREE.Group, w: number, d: number, y: number, color: string, n: number, seed: number) {
   const rand = rng(seed)
   for (let i = 0; i < n; i++) {
-    const m = rbox(0.9 + rand() * 0.8, 0.3, 0.5 + rand() * 0.4, shade(color, (rand() - 0.5) * 0.08), { x: (rand() - 0.5) * w, y: y - 0.1, z: (rand() - 0.5) * d, ry: rand() * PI }, 0.1)
+    const m = nub(0.9 + rand() * 0.8, 0.3, 0.5 + rand() * 0.4, shade(color, (rand() - 0.5) * 0.08), { x: (rand() - 0.5) * w, y: y - 0.1, z: (rand() - 0.5) * d, ry: rand() * PI })
     g.add(noOutlineDeep(m))
   }
 }
@@ -520,7 +528,7 @@ function hamsterAcrylic(p: string[]) {
   const lid = holePanel(W + 0.6, D + 0.6, 0.9, frame, [
     { kind: 'rect', x: -W / 4 + 0.4, y: 2.2, w: W / 2 - 3.6, h: D - 3.8, r: 0.6 },
     { kind: 'rect', x: W / 4 - 0.4, y: 2.2, w: W / 2 - 3.6, h: D - 3.8, r: 0.6 },
-  ], { y: H - 0.45, z: (D + 0.6) / 2, rx: -PI / 2 }, 1)
+  ], { y: H - 0.45, z: (D + 0.6) / 2, rx: -PI / 2 }, 1, { seg: 4 })
   g.add(lid)
   for (let x = -W / 2 + 3; x <= W / 2 - 3; x += 1.2) g.add(wire([x, H - 0.45, -D / 2 + 2.1], [x, H - 0.45, D / 2 - 2.1], 0.1, STEEL))
   for (let z = -D / 2 + 2.6; z <= D / 2 - 2.6; z += 1.2) g.add(wire([-W / 2 + 2.1, H - 0.45, z], [W / 2 - 2.1, H - 0.45, z], 0.1, STEEL))
@@ -573,7 +581,7 @@ function hamsterCastle(p: string[]) {
   const px = 25
   g.add(cup(8, 8, 6, 1, acc, { x: px }))
   g.add(cyl(7, 7, 0.4, CHIP, { x: px, y: 1 }, 24))
-  const half = new THREE.Mesh(new THREE.SphereGeometry(8, 28, 12, 0, PI * 2, 0, PI / 2), toon(C.glass, { transparent: 0.28 }))
+  const half = new THREE.Mesh(new THREE.SphereGeometry(8, 28, 8, 0, PI * 2, 0, PI / 2), toon(C.glass, { transparent: 0.28 }))
   half.position.set(px, 6, 0)
   g.add(rimGlass(half, C.glass, 0.28))
   g.add(torus(8, 0.5, shade(acc, -0.1), { x: px, y: 6, rx: PI / 2 }))
@@ -585,14 +593,14 @@ function hamsterCastle(p: string[]) {
     [px - 10.5, 9, 3],
     [px - 7.6, 6, 2],
   ]
-  g.add(rimGlass(cappedTube(tubeA, 2.6, C.glass, { ...TUBE, seg: 40, caps: false }), C.glass, 0.3))
+  g.add(rimGlass(cappedTube(tubeA, 2.6, C.glass, { ...TUBE, seg: 28, caps: false }), C.glass, 0.3))
   const tubeB: V3[] = [
     [tx + 7, ty + 9, 0],
     [tx + 13, ty + 12, 0],
     [4, ty + 9, -4],
     [6, ty + 0.4, -6],
   ]
-  g.add(rimGlass(cappedTube(tubeB, 2.6, C.glass, { ...TUBE, seg: 40, caps: false }), C.glass, 0.3))
+  g.add(rimGlass(cappedTube(tubeB, 2.6, C.glass, { ...TUBE, seg: 28, caps: false }), C.glass, 0.3))
   for (const [x, y, z, rx, rz] of [
     [cx + W / 2 + 0.6, 17, 4, 0, PI / 2],
     [px - 7.9, 6.2, 2, 0, PI / 2 + 0.6],
@@ -1045,7 +1053,7 @@ function terrarium(p: string[]) {
     g.add(rbox(0.8, 4, 1.2, lamp, { x: s * 2.2, y: 24, z: D / 2 + 0.2 }, 0.3))
   }
   // 顶：外框 + 细网
-  g.add(holePanel(W, D, 1, frame, [{ kind: 'rect', x: 0, y: 2.4, w: W - 4.8, h: D - 4.8, r: 0.5 }], { y: H - 0.5, z: D / 2, rx: -PI / 2 }, 1))
+  g.add(holePanel(W, D, 1, frame, [{ kind: 'rect', x: 0, y: 2.4, w: W - 4.8, h: D - 4.8, r: 0.5 }], { y: H - 0.5, z: D / 2, rx: -PI / 2 }, 1, { seg: 4 }))
   for (let x = -W / 2 + 3; x <= W / 2 - 3; x += 1.3) g.add(wire([x, H - 0.5, -D / 2 + 2.4], [x, H - 0.5, D / 2 - 2.4], 0.09, '#2a2a2e'))
   for (let z = -D / 2 + 3; z <= D / 2 - 3; z += 1.3) g.add(wire([-W / 2 + 2.4, H - 0.5, z], [W / 2 - 2.4, H - 0.5, z], 0.09, '#2a2a2e'))
   // 加热灯：反光罩倒扣着搁在顶网上，灯泡发光。ly 是罩口高度 = 网面（以前罩口比网高 0.9cm，整盏灯连电线悬在箱顶上方）
@@ -1059,14 +1067,14 @@ function terrarium(p: string[]) {
   // 罩口的光斑：边缘嵌进罩口的圆边里
   g.add(litDeep(cyl(7.3, 7.3, 0.2, '#ffcf8a', { x: lx, y: ly + 0.05, z: -4 }, 32), '#ffcf8a', 0.6))
   // 电线顺着箱顶搭到后角的顶框上
-  g.add(cappedTube([[lx, ly + 8.1, -4], [lx - 6, ly + 9, -8], [-W / 2 + 1.6, H + 0.3, -D / 2 + 1.6]], 0.3, '#2a2a2e', { ...TUBE, seg: 24 }))
+  g.add(cappedTube([[lx, ly + 8.1, -4], [lx - 6, ly + 9, -8], [-W / 2 + 1.6, H + 0.3, -D / 2 + 1.6]], 0.3, '#2a2a2e', { ...TUBE, seg: 20, radial: 6 }))
   // 底砂、软木背景、树枝、躲避石、水盆、多肉
   g.add(rbox(W - 2.4, 4, D - 2.4, '#e3c08a', { y: 5 }, 0.5))
   g.add(rbox(W - 3, H - 12, 1.2, cork, { y: 9, z: -D / 2 + 1.5 }, 0.5))
   const rand = rng(5)
-  for (let i = 0; i < 12; i++) g.add(ball(2 + rand() * 2, shade(cork, (rand() - 0.5) * 0.12), { x: (rand() - 0.5) * (W - 10), y: 12 + rand() * (H - 22), z: -D / 2 + 2 }, [1, 1, 0.35]))
-  g.add(cappedTube([[-W / 2 + 6, 9, -10], [-10, 18, -6], [6, 24, -12], [18, 30, -14]], 1.1, '#8a6a4a', { ...TUBE, seg: 30 }))
-  g.add(ball(6.5, '#9b8f84', { x: -16, y: 9, z: 2 }, [1.35, 0.8, 1]))
+  for (let i = 0; i < 12; i++) g.add(ball(2 + rand() * 2, shade(cork, (rand() - 0.5) * 0.12), { x: (rand() - 0.5) * (W - 10), y: 12 + rand() * (H - 22), z: -D / 2 + 2 }, [1, 1, 0.35], [14, 8]))
+  g.add(cappedTube([[-W / 2 + 6, 9, -10], [-10, 18, -6], [6, 24, -12], [18, 30, -14]], 1.1, '#8a6a4a', { ...TUBE, seg: 24, radial: 8 }))
+  g.add(ball(6.5, '#9b8f84', { x: -16, y: 9, z: 2 }, [1.35, 0.8, 1], [24, 12]))
   g.add(noOutlineDeep(rbox(4, 3.6, 0.4, '#3a3230', { x: -16, y: 9, z: 8.6 }, 1.5)))
   g.add(cup(4.2, 3.6, 1.8, 0.5, '#8d8478', { x: 10, y: 9, z: 9 }, 16))
   g.add(clear(cyl(3.6, 3.6, 0.9, WATER, { x: 10, y: 9.6, z: 9 }, 20), WATER, 0.5))

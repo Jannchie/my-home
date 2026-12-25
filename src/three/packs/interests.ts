@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { ball, cup, cyl, puck, rbox, shade, torus, tray } from '../toon'
 import { C, paintPanel, rng, type AssetDef } from '../kit'
-import { G, P, PI, cylX, cylZ, fitBuild, fitGroup, noOutline, type V2 } from '../geo'
+import { G, P, PI, cylX, cornerRing, cylZ, fitBuild, fitGroup, noOutline, outlineSlab, type V2 } from '../geo'
 import { I, J, M, N, PROP, R, define, type PalFlat } from '../packkit'
 import { BRASS, CARD, DARK, GOLD, IVORY, METAL, PAPER, bead, paintTop, type Draw } from './interests/common'
 import { E_GUITAR_MOUNT, accordion, celloStand, clarinetStand, digitalPiano, djDeck, drumKit, eDrum, eGuitarStand, eGuitarWall, fluteCase, grandPiano, guitarAmp, harmonica, harp, koto, metronome, musicStand, saxStand, shakuhachi, shamisen, smallInstruments, synth, taiko, trumpet, uprightPiano, violinCase, violinStand } from './interests/music'
@@ -1458,6 +1458,8 @@ function mjTable(g: THREE.Group, frame: string, felt: string) {
   g.add(rbox(80, 0.5, 80, felt, { y: 71 }, 0.2))
 }
 /** 洗牌用的散牌：背面朝上随意散在 (cx, cz) 周围半径 rad 的范围里 */
+/** 扣着的牌的牌面那半（上面是牌背、下面贴着桌子）：只有四条竖边看得见，圆角只做竖边 */
+const MJ_FACE = cornerRing(MJ_TW, MJ_TH, 0.25, 0, 0, 2)
 function mjScatter(g: THREE.Group, back: string, y: number, rad: number, n: number, seed: number) {
   const r = rng(seed)
   const step = 3.6
@@ -1466,7 +1468,7 @@ function mjScatter(g: THREE.Group, back: string, y: number, rad: number, n: numb
   for (let k = 0; k < Math.min(n, cells.length); k++) {
     const idx = Math.floor(r() * cells.length)
     const [x, z] = cells.splice(idx, 1)[0]
-    const t = G(rbox(MJ_TW, 1.2, MJ_TH, IVORY, {}, 0.25), rbox(MJ_TW, 0.7, MJ_TH, back, { y: 1.2 }, 0.25))
+    const t = G(outlineSlab(MJ_FACE, 1.2, IVORY, { axis: 'y', bevel: 0 }), rbox(MJ_TW, 0.7, MJ_TH, back, { y: 1.2 }, 0.25))
     g.add(P(t, x + (r() - 0.5) * 0.8, y + (k % 4) * 0.01, z + (r() - 0.5) * 0.8, 0, (r() - 0.5) * 0.7))
   }
 }

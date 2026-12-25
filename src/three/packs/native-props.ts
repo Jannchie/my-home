@@ -2,7 +2,7 @@
 // 这几种风格却一直借用别的风格的款。尺寸和标签照原款，挑款时换得进来。约定见 kit.ts 开头。
 
 import * as THREE from 'three'
-import { ball, box, cyl, puck, rbox, shade, torus } from '../toon'
+import { ball, box, cyl, nub, puck, rbox, shade, torus } from '../toon'
 import { paintPanel, paintPlate, type AssetDef } from '../kit'
 import { PI, at, bakeMeshes, cappedTube, cornerRing, cylZ, ellipseRing, fitBuild, lathe, noOutline, outlineSlab, range, rod3, smooth, softLoft, tube, turn, type V2, type V3 } from '../geo'
 import { bough, dotAt, inCm, leaf, peony, plum, type Bloom } from '../brush'
@@ -201,8 +201,8 @@ function enamelJug(p: string[]) {
   const pos = jug.geometry.getAttribute('position')
   for (let i = 0; i < pos.count; i++) pos.setXYZ(i, ...lip(pos.getX(i), pos.getY(i), pos.getZ(i)))
   jug.geometry.computeVertexNormals()
-  g.add(china(jug), china(tube(range(36).map((i): V3 => { const a = (i / 36) * PI * 2; return lip(Math.cos(a) * 4.32, 15.45, Math.sin(a) * 4.32) }), 0.24, trim, { seg: 48, radial: 5, closed: true })), china(torus(4.62, 0.2, trim, { y: 0.3, rx: PI / 2 }, PI * 2, [6, 40])))
-  g.add(china(cappedTube([[-3.85, 13.4, 0], [-5.6, 14, 0], [-7.3, 12.8, 0], [-7.6, 9.8, 0], [-6.4, 6.6, 0], [-4.7, 5.2, 0]], 0.42, trim, { seg: 24, radial: 8, capSeg: [8, 6] })))
+  g.add(china(jug), china(tube(range(36).map((i): V3 => { const a = (i / 36) * PI * 2; return lip(Math.cos(a) * 4.32, 15.45, Math.sin(a) * 4.32) }), 0.24, trim, { seg: 40, radial: 5, closed: true })), china(torus(4.62, 0.2, trim, { y: 0.3, rx: PI / 2 }, PI * 2, [5, 32])))
+  g.add(china(cappedTube([[-3.85, 13.4, 0], [-5.6, 14, 0], [-7.3, 12.8, 0], [-7.6, 9.8, 0], [-6.4, 6.6, 0], [-4.7, 5.2, 0]], 0.42, trim, { seg: 18, radial: 8, capSeg: [8, 6] })))
   const stalk = (x: number, z: number, X: number, Y: number, Z: number, c = '#6f8f5a') => green(tube([[x * 0.8, 0.6, z * 0.8], [x * 1.1, 15.6, z * 1.1], [(x * 1.1 + X) / 2 + X * 0.12, (15.6 + Y) / 2, (z * 1.1 + Z) / 2 + Z * 0.12], [X, Y, Z]], 0.17, c, { seg: 10, radial: 4 }))
   // 雏菊
   const daisy = (r: number) => at(0, 0, 0, green(bakeMeshes(range(10).map((i) => { const a = (i / 10) * PI * 2; const m = ball(r * 0.5, petal, { x: Math.sin(a) * r * 0.6, y: Math.cos(a) * r * 0.6 }, [0.4, 0.95, 0.2], [6, 4]); m.rotation.z = -a; return m }), petal)), green(ball(r * 0.34, '#e8b23f', { z: 0.12 }, [1, 1, 0.6], [9, 5])))
@@ -219,10 +219,10 @@ function enamelJug(p: string[]) {
     g.add(stalk(x, z, X, Y, Z, '#c2a25e'), green(bakeMeshes(range(6).flatMap((i) => [-1, 1].map((s) => ball(0.42, '#d6b264', { x: X + d.x * (0.6 - i * 0.7) + s * 0.34, y: Y + d.y * (0.6 - i * 0.7), z: Z + d.z * (0.6 - i * 0.7) }, [0.8, 1.35, 0.8], [6, 4]))), '#d6b264')))
   }
   // 壶口里垫的苔藓，花茎和叶子都插在上面；一圈叶子遮住茎的根部
-  g.add(green(cyl(3.65, 3.6, 0.9, '#5f7a4c', { y: 13.5 }, 28)))
+  g.add(green(cyl(3.65, 3.6, 0.9, '#5f7a4c', { y: 13.5 }, 20)))
   for (const i of range(9)) {
     const a = (i / 9) * PI * 2 + 0.2
-    const l = outlineSlab([[0, 0], ...smooth([[0.7, 1.2], [0.95, 2.8], [0.5, 4.4], [0, 5.4]], 8), ...smooth([[0, 5.4], [-0.5, 4.4], [-0.95, 2.8], [-0.7, 1.2]], 8).slice(1)], 0.16, i % 2 ? '#7c9b62' : '#668752', { bevel: 0.04 })
+    const l = outlineSlab([[0, 0], ...smooth([[0.7, 1.2], [0.95, 2.8], [0.5, 4.4], [0, 5.4]], 6), ...smooth([[0, 5.4], [-0.5, 4.4], [-0.95, 2.8], [-0.7, 1.2]], 6).slice(1)], 0.16, i % 2 ? '#7c9b62' : '#668752', { bevel: 0.04 })
     const o = at(Math.sin(a) * 1.8, 14.2, Math.cos(a) * 1.8, turn(green(l), 0.75, 0, 0))
     o.rotation.y = a
     g.add(o)
@@ -257,7 +257,7 @@ function clothTiger(p: string[]) {
   // 腿：四只圆墩，脚掌一圈红布
   for (const sx of [-1, 1]) for (const z of [4.8, -7.6]) {
     g.add(cloth(softLoft([[3, 3.3, 0, 2.2], [3.6, 4, 0.7, 2.2], [3.7, 4, 3, 2.2], [3.5, 3.8, 9.6, 2.2]], body, { bottom: true, top: true, seg: 20 })).translateX(sx * 5.6).translateZ(z), cloth(softLoft([[3.66, 4.06, 0.9, 2.2], [3.86, 4.2, 1.3, 2.2], [3.86, 4.2, 2.5, 2.2], [3.66, 3.98, 2.9, 2.2]], red, { seg: 20 })).translateX(sx * 5.6).translateZ(z))
-    if (z > 0) for (const k of [-1.2, 0, 1.2]) g.add(cloth(rbox(0.35, 1.9, 0.4, ink, { x: sx * 5.6 + k, y: 0.6, z: z + 4 - Math.abs(k) * 0.14 }, 0.12)))
+    if (z > 0) for (const k of [-1.2, 0, 1.2]) g.add(cloth(nub(0.35, 1.9, 0.4, ink, { x: sx * 5.6 + k, y: 0.6, z: z + 4 - Math.abs(k) * 0.14 })))
   }
   // 眼：绿、白、黑三层圆补花；眉毛
   for (const s of [-1, 1]) {
@@ -275,7 +275,7 @@ function clothTiger(p: string[]) {
   g.add(bar(2, 7.4), bar(1.6, 6), bar(2, 4.6), on(head, 2, 1, 0, 6, disc(1.7, ink, 0.3, 1, 0.42)))
   // 鼻、嘴：红布大嘴，一排白牙、两颗獠牙
   g.add(on(head, 2, 1, 0, -0.4, disc(1.75, ink, 1, 0.72, 0.9)), on(head, 2, 1, 0, 1.4, disc(0.6, cream, 1, 2.6, 0.45)))
-  g.add(on(head, 2, 1, 0, -4.1, at(0, 0, 0, disc(4.4, red, 1, 0.5, 0.6), at(0, 0, 0.26, disc(3.5, shade(red, -0.12), 1, 0.4, 0.5)), ...range(5).map((i) => cloth(rbox(0.85, 0.8, 0.4, cream, { x: (i - 2) * 1.05, y: 0.25, z: 0.45 - Math.abs(i - 2) * 0.05 }, 0.12))), ...[-1, 1].map((s) => cloth(cyl(0.45, 0.08, 1.4, cream, { x: s * 2.55, y: -0.95, z: 0.32 }, 10))))))
+  g.add(on(head, 2, 1, 0, -4.1, at(0, 0, 0, disc(4.4, red, 1, 0.5, 0.6), at(0, 0, 0.26, disc(3.5, shade(red, -0.12), 1, 0.4, 0.5)), ...range(5).map((i) => cloth(nub(0.85, 0.8, 0.4, cream, { x: (i - 2) * 1.05, y: 0.25, z: 0.45 - Math.abs(i - 2) * 0.05 }))), ...[-1, 1].map((s) => cloth(cyl(0.45, 0.08, 1.4, cream, { x: s * 2.55, y: -0.95, z: 0.32 }, 10))))))
   // 项圈和铜铃
   const ringPts = range(28).map((i): V3 => { const a = (i / 28) * PI * 2; return [Math.cos(a) * 9.1, 12.4 + Math.sin(a) * 7.3, 1.2 + Math.sin(a) * 0.5] })
   g.add(cloth(tube(ringPts, 0.75, red, { seg: 44, radial: 6, closed: true })))
