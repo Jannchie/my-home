@@ -266,6 +266,8 @@ export const MEASURED: Record<string, readonly number[]> = {
   "innards:lv-tv-retro": [],
   "innards:nf-tv-altar": [],
   "innards:nightstand": [],
+  "innards:nr-kid-desk-bamboo": [],
+  "innards:nr-kid-desk-cabriole": [],
   "innards:oh-file-tower": [],
   "innards:oh-game-cabinet": [],
   "innards:oh-rod-stand": [],

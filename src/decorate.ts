@@ -3142,7 +3142,7 @@ export class Decorator {
     const earlyWardrobe = this.region !== 'jp' && !hasCloset
     const needsDesk = !people.length || people.some((m) => JOBS[m.job].wfh || m.job === 'student' || m.job === 'schoolkid') || this.rand() < 0.4
     const kidDesk = kid && kid.age >= 6 && kid.age < 13 && ASSET_MAP.has('kid-desk')
-    const deskId = kidDesk ? 'kid-desk' : this.vary('desk')
+    const deskId = this.vary(kidDesk ? 'kid-desk' : 'desk')
     const slots: Slot[] = [this.bedSlot(room)]
     // 两个人住：双人床、并排的两张都放不下（或放了会堵门）、只放得下一张单人床时，再找个地方放第二张单人床，各睡各的
     const second = this.sharedRoom(room) ? this.secondBedSlot() : null
@@ -3184,7 +3184,7 @@ export class Decorator {
     if (desk) {
       const gamer = people.some((m) => m.interests.includes('gaming'))
       const gaming = gamer ? this.find('gaming-chair', (a) => !a.prop) : []
-      this.seatAt(room, desk, kidDesk && ASSET_MAP.has('kid-chair') ? 'kid-chair' : gaming.length ? this.pick(gaming).id : this.chairAsset(), 38)
+      this.seatAt(room, desk, kidDesk && ASSET_MAP.has('kid-chair') ? this.vary('kid-chair') : gaming.length ? this.pick(gaming).id : this.chairAsset(), 38)
     }
     const b = bbox(room.points)
     this.freePush(room, 'rug-round', 0, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, 0, true)
