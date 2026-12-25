@@ -273,7 +273,9 @@ function takoyaki(p: string[]) {
       }
     }
   for (const s of [-1, 1]) g.add(rbox(3, 2, 7, acc, { x: s * 13, y: 2.4 }, 0.7))
-  g.add(lamp('#ff6b4a', 8, 2.2, 11.1))
+  // 温控旋钮 + 指示灯：灯是机身的近似色，单独一颗看不出来
+  g.add(knob(1.3, 1.2, acc, 0, 2.2, 10.6))
+  g.add(lamp('#ffd34d', 4, 2.2, 11.1))
   return g
 }
 
@@ -348,7 +350,7 @@ function electricSteamer(p: string[]) {
   }
   const top = 8.8 + 2 * 8.7
   g.add(torus(12.5, 0.45, rim, { y: top + 0.2, rx: PI / 2 }))
-  g.add(clearDeep(dome(12.4, 4, GLASS, { y: top + 0.1 }), GLASS, 0.35))
+  g.add(clearDeep(dome(12.4, 4, GLASS, { y: top + 0.1 }), shade(GLASS, -0.08), 0.5))
   g.add(puck(2, 1.4, rim, { y: top + 3.8 }))
   return g
 }

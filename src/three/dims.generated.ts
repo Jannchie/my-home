@@ -177,6 +177,7 @@ export const DIMS: DimsTable = {
   "prop-rice-cooker-s": [23, 29, 18, 0],
   "prop-rotary-phone": [25, 22, 14, 0],
   "prop-rubber-duck": [10, 12, 11, 0],
+  "prop-takoyaki": [29, 24, 9, 0],
   "prop-toaster": [32, 19, 20, 0],
   "prop-turntable": [40, 34, 13, 0],
   "pz-luban-apart": [17, 13, 2, 0],

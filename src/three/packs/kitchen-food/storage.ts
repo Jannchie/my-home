@@ -571,8 +571,8 @@ export function gapWagon(p: string[]) {
   g.add(rbox(W - 1, 2, 1.2, body, { y: 73.5, z: D / 2 - 0.8 }, 0.3))
   g.add(rbox(8, 3, 1.4, front, { y: 73, z: D / 2 + 0.2 }, 0.6))
   // 轮子
-  for (const sz of [-1, 1]) g.add(hcyl(1.5, 1.5, 1, M.black, 0, 1.5, sz * (D / 2 - 3), 'x', 14))
-  for (const sz of [-1, 1]) g.add(rbox(3, 2.2, 3, body, { y: 3, z: sz * (D / 2 - 3) }, 0.3))
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(hcyl(1.5, 1.5, 1, M.black, sx * 4.5, 1.5, sz * (D / 2 - 3), 'x', 14))
+  for (const sz of [-1, 1]) g.add(rbox(12, 2.4, 3, body, { y: 2.8, z: sz * (D / 2 - 3) }, 0.3))
   // 各层的瓶子
   const r = rng(11)
   const cols = [SOY, '#d9a441', '#f0d77a', '#c0392b', '#fff3dd', acc, '#7a8b3a']
@@ -589,6 +589,9 @@ export function gapWagon(p: string[]) {
   })
   return g
 }
+
+/** 一排 n 扇门里第 i 扇的把手在哪边：两两对开；落单的末扇铰链在柜子外侧，不和邻门抢同一条缝 */
+const handleSide = (i: number, n: number) => (i % 2 || (i > 0 && i === n - 1) ? -1 : 1)
 
 /** 可开合部件：把一组部件收进以 at 为原点的 Group（部件位置不变），标上开合动作 */
 function pivot(parts: THREE.Object3D[], at: [number, number, number], m: DoorMotion) {
@@ -634,9 +637,10 @@ export function cupboard(p: string[], W: number) {
   // 抽屉上沿到台面之间的前横档（挡住柜内）
   g.add(rbox(W - 4, k.lowTop - 2 - 77.2, 1, body, { y: 77.2, z: D / 2 - 0.9 }, 0.3))
   // 下柜正面：上排抽屉 + 下排门（把手在哪边，铰链就在另一边）
-  for (const { x, cw, i } of cupboardCols(W)) {
+  const cols = cupboardCols(W)
+  for (const { x, cw, i } of cols) {
     g.add(pullOut([rbox(cw - 1, 14, 0.8, door, { x, y: k.drawerY, z: D / 2 }, 0.5), rbox(6, 1.2, 1.2, knob, { x, y: 69, z: D / 2 + 0.7 }, 0.4), tray(cw - 4, 10, 38, 0.8, inner, { x, y: k.drawerY + 0.3, z: D / 2 - 0.4 - 19 })], 23))
-    const ks = i % 2 ? -1 : 1
+    const ks = handleSide(i, cols.length)
     g.add(swingAt([rbox(cw - 1, 52, 0.8, door, { x, y: 9, z: D / 2 }, 0.5), rbox(1.2, 8, 1.2, knob, { x: x + ks * (cw / 2 - 4), y: 50, z: D / 2 + 0.7 }, 0.4)], x - ks * (cw / 2 - 0.5), D / 2 - 0.4, ks > 0))
   }
   // 开放台面的背板
@@ -658,7 +662,7 @@ export function cupboard(p: string[], W: number) {
     const x = -W / 2 + 2 + dw * (i + 0.5)
     const zz = z1 + 0.5
     const hh = k.top - k.upBottom - 2
-    const ks = i % 2 ? -1 : 1
+    const ks = handleSide(i, nd)
     const parts: THREE.Object3D[] = [rbox(dw - 0.6, 2.4, 1, door, { x, y: k.upBottom, z: zz }, 0.3), rbox(dw - 0.6, 2.4, 1, door, { x, y: k.upBottom + hh - 2.4, z: zz }, 0.3)]
     for (const s of [-1, 1]) parts.push(rbox(2.4, hh, 1, door, { x: x + s * (dw / 2 - 1.5), y: k.upBottom, z: zz }, 0.3))
     parts.push(glassGhost(rbox(dw - 5, hh - 4.6, 0.3, GLASS, { x, y: k.upBottom + 2.3, z: zz }, 0.1), GLASS, 0.25))
