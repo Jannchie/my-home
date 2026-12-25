@@ -1200,15 +1200,15 @@ function clapper(p: string[]) {
 // 爆米花
 // ======================================================================
 
-/** 一堆爆米花：在 w × d 的范围里堆成小丘 */
+/** 一堆爆米花：w × d 的椭圆小丘（丘身下半截埋在台面里），爆米花半陷在丘面上，不会散在台面上露底、也不会悬空 */
 function popcornPile(g: THREE.Group, cx: number, cz: number, w: number, d: number, y0: number, peak: number, n: number, seed: number) {
   const r = rng(seed)
+  g.add(ball(1, '#fff4d6', { x: cx, y: y0, z: cz }, [w / 2, peak, d / 2], [24, 12]))
   for (let i = 0; i < n; i++) {
-    const u = r() * 2 - 1
-    const v = r() * 2 - 1
-    const k = 1 - Math.max(Math.abs(u), Math.abs(v))
+    const a = r() * Math.PI * 2
+    const k = Math.sqrt(r()) * 0.96
     const rad = 1 + r() * 0.5
-    g.add(ball(rad, r() < 0.75 ? '#fff4d6' : '#ffe08f', { x: cx + (u * w) / 2, y: y0 + rad * 0.8 + r() * peak * k, z: cz + (v * d) / 2 }, [1, 0.85, 1]))
+    g.add(ball(rad, r() < 0.75 ? '#fff4d6' : '#ffe08f', { x: cx + (Math.cos(a) * k * w) / 2, y: y0 + peak * Math.sqrt(1 - k * k) + rad * 0.3, z: cz + (Math.sin(a) * k * d) / 2 }, [1, 0.85, 1], [8, 6]))
   }
 }
 
@@ -1234,7 +1234,7 @@ function popcornCart(p: string[]) {
   // 玻璃柜
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rbox(2.5, 46, 2.5, red, { x: sx * 28.75, y: 62, z: sz * 18.75 }, 0.6))
   g.add(ghost(rbox(55, 45.6, 35.5, C.glass, { y: 62.2 }, 0.3), C.glass, 0.22))
-  popcornPile(g, 0, 0, 48, 28, 62, 5, 80, 31)
+  popcornPile(g, 0, 0, 52, 32, 62, 7, 230, 31)
   g.add(cyl(0.6, 0.6, 12, '#c3c7cc', { y: 96 }, 8))
   g.add(cyl(8, 6.5, 8, '#c3c7cc', { y: 88 }, 24))
   g.add(cyl(8.4, 8.4, 0.8, '#a9adb3', { y: 95.6 }, 24))
@@ -1268,7 +1268,7 @@ function popcornMachine(p: string[]) {
   g.add(cylZ(0.9, 0.8, gold, 10, 7.5, 14.4, 12))
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(rbox(2, 32, 2, red, { x: sx * 20, y: 13.5, z: sz * 13 }, 0.5))
   g.add(ghost(rbox(38.5, 31.6, 24.5, C.glass, { y: 13.7 }, 0.3), C.glass, 0.22))
-  popcornPile(g, 0, 0, 33, 19, 13.5, 3, 40, 37)
+  popcornPile(g, 0, 0, 36, 22, 13.5, 4, 95, 37)
   g.add(cyl(0.5, 0.5, 8, '#c3c7cc', { y: 37.5 }, 8))
   g.add(cyl(5.5, 4.5, 6, '#c3c7cc', { y: 32 }, 20))
   g.add(rbox(44, 3, 30, red, { y: 45.5 }, 1))

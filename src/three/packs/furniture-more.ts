@@ -998,7 +998,7 @@ function locker(tall: boolean, p: string[]) {
           [
             holePanel(dw, dh, 1, door, holes, { x, y, z: 22.6 }, 1),
             rbox(2, 8, 1.4, handle, { x: x + dw / 2 - 4, y: y + (tall ? 85 : dh / 2 - 4), z: 23.6 }, 0.5),
-            paintPanel(5, 2.6, `fm-locker-${no}`, drawLockerNo(no), { x, y: y + dh - (tall ? 22 : 14), z: 23.15 }),
+            paintPanel(5, 2.6, `fm-locker-${no}`, drawLockerNo(no), { x, y: y + dh - (tall ? 22 : 18), z: 23.15 }),
           ],
           x - dw / 2,
           22.1,

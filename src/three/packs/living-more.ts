@@ -2658,10 +2658,10 @@ function ballPit(p: string[]) {
   const D = 6.7
   const floor = 9 + 3.6 - 0.3
   const balls: { x: number; y: number; z: number; col: string }[] = []
-  for (let i = 0; i < 138; i++) {
+  for (let i = 0; i < 152; i++) {
     let at = { x: 0, y: Infinity, z: 0 }
     for (let k = 0; k < 4; k++) {
-      const rr = Math.sqrt(r()) * 35
+      const rr = Math.sqrt(r()) * 36.5
       const t = r() * Math.PI * 2
       const x = Math.cos(t) * rr
       const z = Math.sin(t) * rr
@@ -2674,7 +2674,7 @@ function ballPit(p: string[]) {
     }
     balls.push({ ...at, col: cols[Math.floor(r() * cols.length)] })
   }
-  // 最上面的 46 个用细一档的球，压在下面的只从球缝里露一点，用粗一档（138 个球全按 16×12 段要近 5 万个三角面）
+  // 最上面的 46 个用细一档的球，压在下面的只从球缝里露一点，用粗一档（152 个球全按 16×12 段要近 5 万个三角面）
   const fine = new Set([...balls].sort((p, q) => q.y - p.y).slice(0, 46))
   for (const q of balls) g.add(fine.has(q) ? ball(3.6, q.col, q) : P(mesh(pitBall(), q.col), q.x, q.y, q.z))
   return g
