@@ -409,11 +409,13 @@ export function fitOnSurface(plan: Plan, ownerId: string, z: number, asset: stri
   return { x, y }
 }
 
-/** 摆件整个占地都在台面内 */
+/** 摆件整个占地都在台面内，高度也不超过那一格的净高 */
 export function fitsOnSurface(owner: Furniture, z: number, asset: string, x: number, y: number, rot: number) {
-  // 同一高度可能有好几格（多宝格左右两列的底层、被竖隔板隔开的两小格）：整件落在其中任意一格里就行，不能横跨隔板
+  // 同一高度可能有好几格（多宝格左右两列的底层、被竖隔板隔开的两小格）：整件落在其中任意一格里就行，不能横跨隔板。
+  // 各格净高可能不一样（书桌桌面上方敞开，后面上架底下的格子只有十几厘米高），要按落进去的那一格算放不放得下
   const cs = corners(asset, x, y, rot)
-  return levels(owner.asset, !!owner.open).some((l) => Math.abs((owner.z ?? 0) + l.y - z) < 0.5 && allInOnePoly(owner, l.polys, cs))
+  const h = ASSET_MAP.get(asset)?.h ?? 0
+  return levels(owner.asset, !!owner.open).some((l) => Math.abs((owner.z ?? 0) + l.y - z) < 0.5 && h <= l.h && allInOnePoly(owner, l.polys, cs))
 }
 
 /**

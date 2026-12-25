@@ -1446,7 +1446,8 @@ export const ROOMS: AssetDef[] = [
 
   // ---- 卧室 ----
   withPals({ id: 'bd-bunk', name: '双层床', category: 'bedroom', w: 210, d: 105, h: 152, build: bunkBed }, BEDS3),
-  withPals({ id: 'bd-loft', name: '阁楼床（下有书桌）', category: 'bedroom', w: 210, d: 105, h: 188, surface: 73, surfaceShape: [rectPoly(-97, -45, 46, 7)], build: loftBed }, BEDS3),
+  // 桌面里侧上方 35cm 是书架板，两头是书架侧板：里侧那一条单独算一格，只放矮的
+  withPals({ id: 'bd-loft', name: '阁楼床（下有书桌）', category: 'bedroom', w: 210, d: 105, h: 188, surface: 73, surfaceShape: [rectPoly(-94.6, -26.5, 44.6, 7)], surfaces: [{ y: 73, h: 34, shape: [rectPoly(-94.6, -45, 44.6, -27)] }], build: loftBed }, BEDS3),
   withPals({ id: 'bd-foot-bench', name: '床尾凳', category: 'bedroom', w: 120, d: 40, h: 45, surface: 45, build: footBench }, [
     ['cute', C.woodL, C.pink, C.white],
     ['cute', C.white, C.sky, C.lemon],

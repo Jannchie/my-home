@@ -118,7 +118,8 @@ export type Layer = 'floor' | 'flat' | 'prop' | 'wall' | 'hang'
 export function layerOf(d: AssetMeta, z?: number): Layer {
   if (d.mount !== undefined || d.stick) return 'wall'
   if (d.form === 'hanging') return 'hang'
-  if ((z ?? 0) > 0.5) return 'prop'
+  // 高脚床的床底层只有 0.2 高：z 只要大于 0 就是摆在别的东西上的，当成落地的话互相叠着也查不出来
+  if ((z ?? 0) > 0) return 'prop'
   return d.h <= 3 ? 'flat' : 'floor'
 }
 /** 高处那一层（壁挂物 + 挂件）：和地上的东西、台面上的东西交错 */
