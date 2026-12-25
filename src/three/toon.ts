@@ -569,8 +569,7 @@ export function cup(rTop: number, rBottom: number, h: number, t: number, color: 
     const innerBottom = rBottom - t + ((rTop - rBottom) * t) / h
     const pts: THREE.Vector2[] = [new THREE.Vector2(0, 0)]
     // 外底的小倒角
-    pts.push(new THREE.Vector2(rBottom - k, 0), new THREE.Vector2(rBottom, k))
-    pts.push(new THREE.Vector2(rTop, h - t / 2))
+    pts.push(new THREE.Vector2(rBottom - k, 0), ...cupOuter(rTop, rBottom, h, t).map(([r, y]) => new THREE.Vector2(r, y)))
     // 口沿：半圆
     for (let i = 1; i < 6; i++) {
       const a = (i / 6) * Math.PI
@@ -583,6 +582,9 @@ export function cup(rTop: number, rBottom: number, h: number, t: number, color: 
   })
   return place(new THREE.Mesh(g, toon(color)), at)
 }
+
+/** cup 的外壁轮廓 [半径, 高]，从下到上（往杯身上贴画用） */
+export const cupOuter = (rTop: number, rBottom: number, h: number, t: number): [number, number][] => [[rBottom, Math.min(t * 0.6, rBottom * 0.2)], [rTop, h - t / 2]]
 
 /** cup() 的内壁在高度 y（从杯底算）处的半径：和上面 cup 的轮廓一致（改 cup 的轮廓要一起改），内壁是 (内底, t + k) 到 (rTop - t, h - t / 2) 的一条直线 */
 export function cupInner(rTop: number, rBottom: number, h: number, t: number, y: number) {

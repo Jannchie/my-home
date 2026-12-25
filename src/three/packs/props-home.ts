@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, capsule, cup, cyl, face, leaf, markMirror, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, glow, holePanel, rng, rod, shell, type AssetDef, type Fx } from '../kit'
-import { PI, clearDeep, hcyl, noOutlineDeep } from '../geo'
+import { P, PI, clearDeep, hcyl, noOutlineDeep } from '../geo'
 import { I, J, M, N, R, type Pal3 } from '../packkit'
 
 // 食物 / 液体的固定色
@@ -64,12 +64,6 @@ function tri(R0: number, thick: number, color: string) {
   const g = new THREE.Group()
   g.add(m)
   return g
-}
-
-function posed<T extends THREE.Object3D>(o: T, x: number, y: number, z: number, ry = 0): T {
-  o.position.set(x, y, z)
-  o.rotation.y = ry
-  return o
 }
 
 /** 平底盘：浅 cup */
@@ -307,8 +301,8 @@ function keyTray(p: string[]) {
     for (const x of [1.2, 2.2]) k.add(rbox(0.6, 0.4, 0.6, color, { x, y: 0.25, z: -0.7 }, 0.15))
     return k
   }
-  g.add(posed(key(C.steel), -1, 0.6, 0.8, 0.3))
-  g.add(posed(key(BRASS), 1.2, 0.6, -1.2, -0.5))
+  g.add(P(key(C.steel), -1, 0.6, 0.8, 0, 0.3))
+  g.add(P(key(BRASS), 1.2, 0.6, -1.2, 0, -0.5))
   g.add(torus(1.4, 0.18, M.silver, { x: -4, y: 0.85, z: 0, rx: PI / 2 }))
   g.add(rbox(3, 0.5, 1.8, acc, { x: 4.6, y: 0.6, z: 1.2, ry: 0.4 }, 0.25))
   return g
@@ -473,7 +467,7 @@ function onigiri(p: string[]) {
   ]) {
     const o = tri(3.4, 3.4, RICE)
     o.add(rbox(3.4, 2.6, 3.8, NORI, { y: -0.05 }, 0.4))
-    g.add(posed(o, x, 1, z, ry))
+    g.add(P(o, x, 1, z, 0, ry))
   }
   return g
 }
@@ -995,7 +989,7 @@ function blocks(p: string[]) {
   cube(-4.6, 0, 0, a, 0.1)
   cube(1, 0, 0.3, b, -0.1)
   cube(-1.8, 5, 0, c, 0.35)
-  g.add(posed(tri(3.2, 5, a), -1.8, 10, 0, 0.35))
+  g.add(P(tri(3.2, 5, a), -1.8, 10, 0, 0, 0.35))
   g.add(cyl(1.8, 1.8, 5, b, { x: 5.9, z: -2.5 }, 20))
   g.add(rbox(3, 3, 3, c, { x: 6, z: 2.6, ry: 0.5 }, 0.6))
   return g

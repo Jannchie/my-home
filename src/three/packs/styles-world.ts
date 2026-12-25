@@ -6,7 +6,8 @@
 import * as THREE from 'three'
 import { ball, cup, cyl, markMirror, puck, rbox, toon, torus, tray } from '../toon'
 import { artFace } from '../artwork'
-import { bough, dotAt, mixHex, pinePad, plum, through, type Bloom } from '../brush'
+import { bough, dotAt, pinePad, plum, through, type Bloom } from '../brush'
+import { mix } from '../shade'
 import { C, ellipsePoly, gridHoles, hangingPipe, holePanel, paintPanel, pipeHook, rectPoly, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { batten, cappedTube, centerGroup, cylX, cylZ, glassPane, latheAt, lit, mesh, noOutlineDeep, rod3, type V2, type V3 } from '../geo'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
@@ -22,19 +23,16 @@ const r = rectPoly
 // 画面
 // =====================================================================
 
-/**
- * 水墨山水长卷：parts 幅拼成一整幅，part 是第几幅（屏风每扇画一段，合起来是连续的画面）。
- */
-function paintShanshui(ground: string, accent: string, part = 0, parts = 1) {
+/** 青绿山水：横幅是屏风的整幅长卷，竖幅是挂轴 */
+function paintShanshui(ground: string, accent: string) {
   return (g: CanvasRenderingContext2D, W: number, H: number) => {
-    const VW = W * parts
-    const X = (t: number) => t * VW - part * W
+    const X = (t: number) => t * W
     const ink = '#2f3a3c'
     g.lineCap = 'round'
     g.lineJoin = 'round'
     g.fillStyle = ground
     g.fillRect(0, 0, W, H)
-    dotAt(g, X(parts > 1 ? 0.86 : 0.78), H * 0.16, H * 0.045, accent)
+    dotAt(g, X(W > H ? 0.86 : 0.78), H * 0.16, H * 0.045, accent)
     /** 一重山：峰是 [位置, 高度, 半宽]，上青下绿渐淡到云里，山体上几笔皴 */
     const range = (base: number, peaks: [number, number, number][], top: string, foot: string) => {
       const y = (t: number) => base - Math.max(0.012, ...peaks.map(([c, h, w]) => h * Math.max(0, 1 - (Math.abs(t - c) / w) ** 1.35))) - 0.007 * Math.sin(t * 90) - 0.004 * Math.sin(t * 211)
@@ -49,7 +47,7 @@ function paintShanshui(ground: string, accent: string, part = 0, parts = 1) {
       g.closePath()
       g.fillStyle = grad
       g.fill()
-      g.strokeStyle = mixHex(top, ink, 0.45)
+      g.strokeStyle = mix(top, ink, 0.45)
       g.lineWidth = H * 0.0028
       g.beginPath()
       for (let i = 0; i <= 160; i++) {
@@ -67,7 +65,7 @@ function paintShanshui(ground: string, accent: string, part = 0, parts = 1) {
           g.stroke()
         }
     }
-    range(0.52, [[0.1, 0.18, 0.13], [0.3, 0.28, 0.1], [0.42, 0.2, 0.1], [0.66, 0.24, 0.12], [0.92, 0.16, 0.14]], '#a9bcc0', mixHex('#c9d4d0', ground, 0.4))
+    range(0.52, [[0.1, 0.18, 0.13], [0.3, 0.28, 0.1], [0.42, 0.2, 0.1], [0.66, 0.24, 0.12], [0.92, 0.16, 0.14]], '#a9bcc0', mix('#c9d4d0', ground, 0.4))
     range(0.68, [[0.02, 0.2, 0.16], [0.2, 0.3, 0.11], [0.52, 0.17, 0.11], [0.78, 0.33, 0.11], [0.9, 0.22, 0.12]], '#4f7f8c', '#8fb09a')
     // 飞瀑
     g.strokeStyle = '#f4f6f2'
@@ -76,7 +74,7 @@ function paintShanshui(ground: string, accent: string, part = 0, parts = 1) {
     g.stroke()
     range(0.86, [[0.06, 0.2, 0.17], [0.33, 0.12, 0.13], [0.97, 0.17, 0.18]], '#3f7868', '#86a678')
     // 江面几道水纹
-    g.strokeStyle = mixHex(ink, ground, 0.62)
+    g.strokeStyle = mix(ink, ground, 0.62)
     g.lineWidth = H * 0.002
     for (let k = 0; k < 9; k++) {
       const t = 0.42 + ((k * 0.17) % 0.42)
@@ -132,19 +130,17 @@ function dash(g: CanvasRenderingContext2D, x: number, y: number, s: number, colo
 }
 
 /** 黑漆描金梅花喜鹊：parts 幅连续 */
-function paintPlum(ground: string, branch: string, blossom: string, part = 0, parts = 1) {
+function paintPlum(ground: string, branch: string, blossom: string) {
   return (g: CanvasRenderingContext2D, W: number, H: number) => {
     g.fillStyle = ground
     g.fillRect(0, 0, W, H)
     g.save()
-    // 整幅高 100，宽按扇数铺开
+    // 整幅高 100
     g.scale(H / 100, H / 100)
-    const VW = (W * parts * 100) / H
-    g.translate((-part * W * 100) / H, 0)
     g.lineCap = 'round'
-    const X = (t: number) => t * VW
-    dotAt(g, X(0.8), 20, 9, mixHex(branch, ground, 0.45))
-    const gold: Bloom = { petal: branch, deep: mixHex(branch, ground, 0.4), line: mixHex(branch, ground, 0.55), core: blossom }
+    const X = (t: number) => (t * W * 100) / H
+    dotAt(g, X(0.8), 20, 9, mix(branch, ground, 0.45))
+    const gold: Bloom = { petal: branch, deep: mix(branch, ground, 0.4), line: mix(branch, ground, 0.55), core: blossom }
     const ivory: Bloom = { petal: blossom, deep: branch, line: branch, core: branch }
     const limbs: [V2[], number, number][] = [
       [[[X(-0.02), 97], [X(0.1), 78], [X(0.2), 73], [X(0.3), 55], [X(0.45), 50], [X(0.6), 36], [X(0.78), 38], [X(0.98), 20]], 4, 0.8],
@@ -154,7 +150,7 @@ function paintPlum(ground: string, branch: string, blossom: string, part = 0, pa
       [[[X(0.68), 37], [X(0.78), 54], [X(0.92), 58]], 1.7, 0.4],
       [[[X(0.1), 78], [X(0.06), 58], [X(0.1), 44]], 1.6, 0.4],
     ]
-    for (const [pts, a, b] of limbs) bough(g, pts, a, b, mixHex(branch, ground, 0.25))
+    for (const [pts, a, b] of limbs) bough(g, pts, a, b, mix(branch, ground, 0.25))
     // 花沿枝疏密相间：开的、半开的、花蕾
     limbs.forEach(([pts], l) =>
       pts.slice(1).forEach(([x, y], i) => {
@@ -516,8 +512,8 @@ function screen4(p: string[]) {
     for (const y of [4, 40, 150, PH + 1]) panel.add(rbox(PW - 6 + 0.4, 3, 2.4, frame, { y }, 0.6))
     panel.add(holePanel(PW - 5.8, 34, 1.2, frame, gridHoles(PW - 5.8, 34, 3, 3, 1.8, 1.8), { y: 6.6 }))
     panel.add(rbox(PW - 5.8, 107, 0.8, tone(ground, -0.05), { y: 43 }, 0.2))
-    const key = `sw-screen-${darkGround ? 'plum' : 'ink'}-${ground}-${accent}-${i}`
-    panel.add(paintPanel(PW - 6, 106.6, key, darkGround ? paintPlum(ground, accent, '#f3e2c8', i, 4) : paintShanshui(ground, accent, i, 4), { y: 43.2, z: 0.45 }, 0, 1024))
+    const key = `sw-screen-${darkGround ? 'plum' : 'ink'}-${ground}-${accent}`
+    panel.add(paintPanel(PW - 6, 106.6, key, darkGround ? paintPlum(ground, accent, '#f3e2c8') : paintShanshui(ground, accent), { y: 43.2, z: 0.45, hd: 1024, part: [i, 4] }))
     panel.add(holePanel(PW - 5.8, 20, 1.2, frame, gridHoles(PW - 5.8, 20, 4, 2, 1.6, 1.6), { y: 153 }))
     // 站牙小脚
     for (const s of [-1, 1]) panel.add(rbox(5, 4, 9, frame, { x: s * (PW / 2 - 2.5) }, 0.8))

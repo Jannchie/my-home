@@ -9,7 +9,7 @@
 import * as THREE from 'three'
 import { edgesOf, fixtureBox, pointInPolygon, projectToSegment, uid, type Fixture, type Furniture, type Plan, type Room } from './model'
 import { propsOn, toWorld } from './surface'
-import { poseDoors, type SurfaceDef } from './three/kit'
+import { geometryOnly, poseDoors, type SurfaceDef } from './three/kit'
 import { isIndoor } from './walls'
 import { offThickWall } from './place'
 import { DOOR_ZONES, STAIR_ZONES, type Occupancy } from './occupancy'
@@ -343,7 +343,7 @@ function boxesOf(asset: string) {
   let b = openBoxes.get(asset)
   if (!b) {
     const def = ASSET_MAP.get(asset)!
-    const g = def.build(def.palettes[0] ?? [])
+    const g = geometryOnly(() => def.build(def.palettes[0] ?? []))
     g.updateMatrixWorld(true)
     const closed = new THREE.Box3().setFromObject(g, true)
     poseDoors(g, true)

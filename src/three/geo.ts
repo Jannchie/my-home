@@ -642,3 +642,16 @@ export function outlineSlab(pts: V2[], t: number, color: string, o: { at?: numbe
   else geo.translate(0, 0, (o.at ?? 0) - t / 2 + bevel)
   return mesh(geo, color)
 }
+
+/** 立着的板：轮廓 [x, y]，厚 t，厚度中心在 z */
+export const faceSlab = (pts: V2[], t: number, color: string, z = 0, holes: V2[][] = [], bevel?: number) => outlineSlab(pts, t, color, { at: z, holes, bevel })
+
+/** 圆 / 椭圆轮廓 */
+export const ellipseRing = (rx: number, ry: number, cx = 0, cy = 0, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
+
+/** 右半边轮廓镜像成整圈（从底边中间走到顶边中间），中线上的点不重复 */
+export const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().filter(([x]) => x > 0.001).map(([x, y]): V2 => [-x, y])]
+
+/** 壸门牙板的轮廓：上沿平，下沿两头垂、中间起尖；半宽 hw，上沿 y，垂下 h */
+export const kunmen = (hw: number, y: number, h: number): V2[] =>
+  mirrorHalf([[0, y - h * 0.42], ...smooth([[hw * 0.08, y - h * 0.5], [hw * 0.45, y - h * 0.36], [hw * 0.72, y - h * 0.55], [hw * 0.9, y - h * 0.8], [hw, y - h]], 12), [hw, y]])

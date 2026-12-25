@@ -4,20 +4,20 @@
 
 import * as THREE from 'three'
 import { ASSET_MAP } from './assets'
-import { poseDoors } from './kit'
+import { geometryOnly, poseDoors } from './kit'
 import type { Furniture } from '../model'
 
 /** 一串三角面：9 个数一片 */
 export type Soup = Float32Array
 
-/** 一棵模型的三角面（root 所在的坐标系：root 自己的位移算在内）；skip：不算的网格 */
+/** 一棵模型的三角面（root 所在的坐标系：root 自己的位移算在内）；skip：不算的网格（贴着器身的画皮 userData.skin 总是不算） */
 export function soupOfObject(root: THREE.Object3D, skip?: (m: THREE.Mesh) => boolean): Soup {
   root.updateMatrixWorld(true)
   const v = new THREE.Vector3()
   const out: number[] = []
   root.traverse((o) => {
     const m = o as THREE.Mesh
-    if (!m.isMesh || !m.visible || skip?.(m)) return
+    if (!m.isMesh || !m.visible || m.userData.skin || skip?.(m)) return
     const p = m.geometry.getAttribute('position')
     const ix = m.geometry.index
     const n = ix ? ix.count : p.count
@@ -36,7 +36,7 @@ export function soupOf(asset: string, open = false, firm = false): Soup {
   let s = soups.get(key)
   if (s) return s
   const def = ASSET_MAP.get(asset)!
-  const g = def.build(def.palettes[0] ?? [])
+  const g = geometryOnly(() => def.build(def.palettes[0] ?? []))
   if (open) poseDoors(g, true)
   soups.set(key, (s = soupOfObject(g, firm ? (m) => !!m.userData.duvet : undefined)))
   return s

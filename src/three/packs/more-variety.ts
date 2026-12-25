@@ -10,7 +10,7 @@ import { fnv1a } from '../../hash'
 import * as THREE from 'three'
 import { ball, cup, cyl, rbox, shade, torus, tray } from '../toon'
 import { artFace } from '../artwork'
-import { C, G, holePanel, paintAbstract, paintFlower, paintLandscape, paintPanel, rng, shell, type AssetDef, type StyleTag } from '../kit'
+import { C, G, holePanel, paintAbstract, paintFlower, paintLandscape, paintPanel, paintRound, rng, shell, type AssetDef, type StyleTag } from '../kit'
 import { PI, clearDeep, cylZFrom, fitBuild, mesh, noOutlineDeep, soft, tube, type SoftFn, type TubeOpts, type V3 } from '../geo'
 import { I, J, M, N, R, definer, type Pal } from '../packkit'
 
@@ -61,12 +61,7 @@ function flat(pts: [number, number][], t: number, color: string, z0 = 0) {
 }
 /** 圆形画面：圆心 (x, y)，正面朝 +z */
 function paintDisc(r: number, key: string, draw: Draw, x: number, y: number, z: number) {
-  const src = paintPanel(r * 2, r * 2, key, draw)
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), src.material)
-  m.position.set(x, y, z)
-  m.userData.noOutline = true
-  m.receiveShadow = true
-  return m
+  return paintRound(r, key, draw, { x, y, z })
 }
 /** 空心旋转体（陶瓷筒、铸铁筒）：外轮廓 [r, y]（自下而上），壁厚 t，口沿圆润 */
 function vessel(outer: [number, number][], t: number, color: string, seg = 32) {

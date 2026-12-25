@@ -7,8 +7,8 @@ import * as THREE from 'three'
 import { ParametricGeometry } from 'three/addons/geometries/ParametricGeometry.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, cached, cyl, puck, rbox, shade, toon, torus, tray } from '../toon'
-import { C, legs, paintPanel, paintPlate, rectPoly, rng, rod, type AssetDef, type Poly } from '../kit'
-import { bough, dotAt, inCm, kiku, leaf, peony, pinePad, plum, through, type Bloom, type Ctx, type Draw } from '../brush'
+import { C, legs, paintPanel, paintPlate, rectPoly, rng, rod, type AssetDef, type Poly, type Draw } from '../kit'
+import { bough, dotAt, inCm, kiku, leaf, peony, pinePad, plum, through, type Bloom, type Ctx } from '../brush'
 import { swingDoor } from '../cabinetKit'
 import { edgeWire, rimWire } from '../clearEdge'
 import { G, P, PI, UP, bakeMeshes, fitBuild, fitGroup, ghost, lit, mesh, noOutline, type V2, type V3 } from '../geo'
@@ -166,7 +166,7 @@ function band(v: Vessel, y: number, color: string, tube = 0.2) {
 
 /**
  * 纹样贴片用的扁球：两极朝 z（压扁的方向），轮廓 12 边、厚度方向只留 4 段。
- * 只要朝外的半个（里半个埋在瓶身里）。压到 0.16 厚以后厚度方向的细分看不出来；一只青花罐有四五十片，用 ball 的 12 × 8 段光贴片就八千多个三角面
+ * 只要朝外的半个（里半个埋在瓶身里）。压到 0.16 厚以后厚度方向的细分看不出来
  */
 const patchGeo = () => cached('col-patch', () => new THREE.SphereGeometry(1, 12, 2, 0, PI * 2, 0, PI / 2).rotateX(PI / 2))
 
@@ -472,7 +472,6 @@ const BW_PALS: PalFlat[] = [
 function drawImari(ground: string, blue: string, red: string, gold: string): Draw {
   const redB: Bloom = { petal: red, deep: shade(red, -0.12), line: gold, core: gold }
   const paleB: Bloom = { petal: ground, deep: red, line: blue, core: gold }
-  const leafC: [string, string] = [blue, gold]
   return inCm(30, (g) => {
     g.fillStyle = ground
     g.fillRect(0, 0, 30, 30)
@@ -526,7 +525,7 @@ function drawImari(ground: string, blue: string, red: string, gold: string): Dra
       g.stroke()
     }
     bough(g, [[-3.6, 6], [-2.2, 3], [0.4, 1], [2.8, -2.4], [3.6, -5.4]], 0.6, 0.2, blue)
-    for (const [x, y, a, l] of [[-2.2, 3, 2.9, 3.2], [-2.4, 3.4, 0.7, 3.4], [0.4, 1, 0.5, 4.2], [0.6, 1.2, 1.2, 3.6], [2.6, -2, 0.1, 2.8], [3, -3.4, -2.7, 3], [-1.5, 1.6, -2.7, 4]] as const) leaf(g, x, y, a, l, leafC[0], leafC[1])
+    for (const [x, y, a, l] of [[-2.2, 3, 2.9, 3.2], [-2.4, 3.4, 0.7, 3.4], [0.4, 1, 0.5, 4.2], [0.6, 1.2, 1.2, 3.6], [2.6, -2, 0.1, 2.8], [3, -3.4, -2.7, 3], [-1.5, 1.6, -2.7, 4]] as const) leaf(g, x, y, a, l, blue, gold)
     peony(g, -1.2, -1.4, 3.1, redB)
     peony(g, 3.4, 2.7, 1.9, paleB, 0.3)
     plum(g, 3.5, -5, 1, redB)
@@ -560,7 +559,7 @@ function imariPlate(Rp: number) {
     plate.add(noOutline(torus(14.85 * s, 0.22 * s, GOLD, { y: 3.4 * s, rx: PI / 2 })))
     // 画面铺满整个盘面，一直到描金的口沿
     const face: V2[] = [[14.7, 3.62], [13.6, 3.06], [10.5, 1.96], [0.01, 1.86]]
-    plate.add(paintPlate(face.map(([r, y]): V2 => [r * s, y * s]), `col-imari-${ground}-${blue}-${red}`, drawImari(ground, blue, red, GOLD), 48))
+    plate.add(paintPlate(face.map(([r, y]): V2 => [r * s, y * s]), `col-imari-${ground}-${blue}-${red}`, drawImari(ground, blue, red, GOLD), 704, 48))
     const a = PI / 2 - 0.26
     const yBot = 1 * s * Math.cos(a) - Rp * Math.sin(a)
     const zFront = 1 * s * Math.sin(a) + Rp * Math.cos(a)
@@ -747,7 +746,7 @@ function kutaniSet(p: string[]) {
       c.translate(4.7, 4.7)
       KUTANI[i](c)
     })
-    d.add(paintPlate([[4.68, 1.61], [4.3, 1.16], [3.4, 0.86], [0.01, 0.81]], `col-kutani-${i}`, art))
+    d.add(paintPlate([[4.68, 1.61], [4.3, 1.16], [3.4, 0.86], [0.01, 0.81]], `col-kutani-${i}`, art, 224))
     g.add(P(d, x, 1, z, 0, i * 0.5))
   })
   return g

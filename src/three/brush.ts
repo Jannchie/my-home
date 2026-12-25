@@ -1,9 +1,9 @@
 // 贴图上的花鸟笔法：牡丹、菊、梅、叶、枝、松、鹤、金鱼、青海波、金云。
 // 屏风、和服、瓷盘、团扇这类「整面都是画」的素材共用；每个函数在画布的当前坐标系里画，大小用同一单位给（一般先按 cm 缩放）。
 import { PI, type V2 } from './geo'
+import type { Draw } from './kit'
 
 export type Ctx = CanvasRenderingContext2D
-export type Draw = (g: Ctx, W: number, H: number) => void
 
 /** 一朵花的用色：花瓣、花瓣根部的深色、勾线、花心 */
 export interface Bloom {
@@ -24,12 +24,6 @@ export const inCm =
     draw(g, w, (H * w) / W)
     g.restore()
   }
-
-/** 两色混合（画布按 sRGB 直接混） */
-export function mixHex(a: string, b: string, t: number) {
-  const p = (c: string, k: number) => Number.parseInt(c.slice(1 + k * 2, 3 + k * 2), 16)
-  return `#${[0, 1, 2].map((k) => Math.round(p(a, k) + (p(b, k) - p(a, k)) * t).toString(16).padStart(2, '0')).join('')}`
-}
 
 export function dotAt(g: Ctx, x: number, y: number, r: number, color: string) {
   g.fillStyle = color
@@ -210,7 +204,8 @@ export function pinePad(g: Ctx, x: number, y: number, R: number, dark: string, l
 }
 
 /** 展翅的鹤：头朝 dir（±1），翼展约 2s */
-export function crane(g: Ctx, x: number, y: number, s: number, dir: 1 | -1, white = '#fbf8f0', ink = '#2b2a2e', crown = '#c8382c') {
+export function crane(g: Ctx, x: number, y: number, s: number, dir: 1 | -1) {
+  const [white, ink, crown] = ['#fbf8f0', '#2b2a2e', '#c8382c']
   g.save()
   g.translate(x, y)
   g.scale(dir * s, s)

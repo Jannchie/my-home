@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cyl, markMirror, puck, rbox, shade, torus } from '../toon'
 import { C, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
-import { PI, at, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, fitWall, lathe, litOutlined, mesh, noOutline, range, rod3, sideSlab, smooth, tube, type V2, type V3 } from '../geo'
+import { PI, faceSlab, mirrorHalf, ellipseRing, at, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, fitWall, lathe, litOutlined, mesh, noOutline, range, rod3, sideSlab, smooth, tube, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { CL, CN, F, define, type Build, type Pal } from '../packkit'
 
@@ -15,18 +15,6 @@ const GLASS = '#b9d6dc'
 /** 壁挂件：背面贴到 -d/2，最低点落在 mount */
 const wall = (build: (p: string[]) => THREE.Object3D, mount: number, d: number): Build => (p) => fitWall(build(p), mount, d)
 
-/** 正面轮廓 [x, y] 挤出的板：厚 t，厚度中心在 z，可以带洞；倒角往里收 */
-function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = [], bevel = Math.min(0.4, t * 0.2)) {
-  const v = (q: V2[]) => q.map(([x, y]) => new THREE.Vector2(x, y))
-  const s = new THREE.Shape(v(pts))
-  for (const h of holes) s.holes.push(new THREE.Path(v(h)))
-  const geo = new THREE.ExtrudeGeometry(s, { depth: t - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 })
-  return mesh(geo.translate(0, 0, z - t / 2 + bevel), color)
-}
-/** 圆 / 椭圆轮廓 */
-const oval = (rx: number, ry: number, cx: number, cy: number, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
-/** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
-const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
 /** 一片叶子：从 (x, y) 往角度 a（弧度，0 朝上、顺时针）伸出长 l */
 const leaf = (x: number, y: number, z: number, a: number, l: number, w: number, color: string) =>
   at(x, y, z, ball(1, color, { y: l * 0.5 }, [w, l * 0.56, 0.9], [8, 6]), box(w * 0.3, l * 0.7, 0.4, shade(color, -0.1), { y: l * 0.14, z: 0.75 })).rotateZ(-a)
@@ -93,7 +81,7 @@ function crystalWall(p: string[]) {
   const [gold, panel, candle] = p
   const g = new THREE.Group()
   const cr: THREE.Mesh[] = []
-  g.add(faceSlab(oval(5, 9, 0, 14, 36), 1.6, gold, 0, [], 0.4), faceSlab(oval(3.6, 7.4, 0, 14, 36), 0.8, panel, 0.9, [], 0.2), ball(1.5, gold, { y: 14, z: 1.8 }, [1, 1, 0.8]))
+  g.add(faceSlab(ellipseRing(5, 9, 0, 14, 36), 1.6, gold, 0, [], 0.4), faceSlab(ellipseRing(3.6, 7.4, 0, 14, 36), 0.8, panel, 0.9, [], 0.2), ball(1.5, gold, { y: 14, z: 1.8 }, [1, 1, 0.8]))
   g.add(...[-1, 0, 1].map((i) => leaf(i * 1.2, 21.6, 0.4, i * 0.75, 6.4 - Math.abs(i) * 1.2, 1.2, gold)), ...[-1, 1].map((s) => leaf(s * 1.4, 6, 0.4, PI - s * 0.6, 4.4, 1.1, gold)))
   for (const s of [-1, 1]) {
     const [x, y, z] = [s * 11, 16, 9.6]
@@ -133,7 +121,7 @@ function tinWall(p: string[]) {
   // 玻璃筒：有厚度，上口一圈磨边
   g.add(tagMat(clearMat(lathe([[3, 0], [3.3, 0], [4, 5], [3.2, 12], [3.2, 18.6], [2.9, 18.6], [2.9, 12], [3.7, 5], [3, 0]], GLASS, 28).translateY(3.5).translateZ(z), GLASS, 0.4), 'glass'), torus(3.05, 0.2, shade(GLASS, 0.08), { y: 22.1, z, rx: PI / 2 }, PI * 2, [6, 28]), torus(3.4, 0.35, rim, { y: 4.1, z, rx: PI / 2 }, PI * 2, [6, 28]))
   // 顶上的挂孔片：背后一根铁条连到盘背
-  g.add(rbox(2, 9, 0.8, tin, { y: cy + 2.6 }, 0.2), faceSlab(oval(1.8, 1.8, 0, cy + 12.2, 18), 0.8, tin, 0, [oval(0.6, 0.6, 0, cy + 12.8, 12)], 0.15))
+  g.add(rbox(2, 9, 0.8, tin, { y: cy + 2.6 }, 0.2), faceSlab(ellipseRing(1.8, 1.8, 0, cy + 12.2, 18), 0.8, tin, 0, [ellipseRing(0.6, 0.6, 0, cy + 12.8, 12)], 0.15))
   return g
 }
 
@@ -236,11 +224,11 @@ function begoniaMirror(p: string[]) {
   const cy = 31
   g.add(faceSlab(begonia(0, cy), 3, wood, 0, [begonia(3, cy)], 0.5), faceSlab(begonia(3.9, cy), 1.4, dark, 0.2, [begonia(4.7, cy)], 0.2), faceSlab(begonia(2.8, cy), 1, wood, 0.2, [begonia(4.1, cy)], 0.2))
   // 圆镜：背板、镜面、外圈
-  g.add(cylZ(18, 1, dark, 0, cy, -0.6, 48), looking(oval(16.6, 16.6, 0, cy, 48), 0.1), faceSlab(oval(19, 19, 0, cy, 56), 2.6, wood, 0, [oval(16.2, 16.2, 0, cy, 48)], 0.5), at(0, cy, 1.3, torus(16.6, 0.35, brass, {}, PI * 2, [6, 48])))
+  g.add(cylZ(18, 1, dark, 0, cy, -0.6, 48), looking(ellipseRing(16.6, 16.6, 0, cy, 48), 0.1), faceSlab(ellipseRing(19, 19, 0, cy, 56), 2.6, wood, 0, [ellipseRing(16.2, 16.2, 0, cy, 48)], 0.5), at(0, cy, 1.3, torus(16.6, 0.35, brass, {}, PI * 2, [6, 48])))
   // 棂条：四瓣正中各一枚铜钱圈，两边两根直档；四个凹角各一根短档
   for (const q of range(4)) {
     const s = at(0, cy, 0)
-    s.add(faceSlab(oval(3.3, 3.3, 0, 22.7, 24), 1.4, wood, 0, [oval(2.2, 2.2, 0, 22.7, 24)], 0.2), rbox(1.2, 2.4, 1.4, wood, { y: 25.6 }, 0.2), ...[-1, 1].flatMap((k) => [rbox(1.2, 9.6, 1.4, wood, { x: k * 8.2, y: 16.6 }, 0.2), rbox(5.4, 1.2, 1.4, wood, { x: k * 5.5, y: 22.1 }, 0.2)]))
+    s.add(faceSlab(ellipseRing(3.3, 3.3, 0, 22.7, 24), 1.4, wood, 0, [ellipseRing(2.2, 2.2, 0, 22.7, 24)], 0.2), rbox(1.2, 2.4, 1.4, wood, { y: 25.6 }, 0.2), ...[-1, 1].flatMap((k) => [rbox(1.2, 9.6, 1.4, wood, { x: k * 8.2, y: 16.6 }, 0.2), rbox(5.4, 1.2, 1.4, wood, { x: k * 5.5, y: 22.1 }, 0.2)]))
     s.rotation.z = (q * PI) / 2
     const c = at(0, cy, 0, rbox(1.2, 3.6, 1.4, wood, { y: 18.4 }, 0.2), rbox(3, 3, 0.5, brass, { y: 22, z: 1.6 }, 0.2))
     c.rotation.z = ((q + 0.5) * PI) / 2
@@ -256,8 +244,8 @@ function crownMirror(p: string[]) {
   const g = new THREE.Group()
   const cy = 38
   const dk = shade(gold, -0.09)
-  g.add(faceSlab(oval(22, 30, 0, cy, 60), 1, dk, -1.05, [], 0.2), looking(oval(20, 28, 0, cy, 60), -0.4))
-  g.add(faceSlab(oval(25, 33, 0, cy, 64), 3, gold, -0.2, [oval(19.6, 27.6, 0, cy, 60)], 0.7), faceSlab(oval(22.9, 30.9, 0, cy, 60), 0.8, inner, 1.2, [oval(20.9, 28.9, 0, cy, 60)], 0.15), bead(oval(24, 32, 0, cy, 60), 0.75, 1.3, gold))
+  g.add(faceSlab(ellipseRing(22, 30, 0, cy, 60), 1, dk, -1.05, [], 0.2), looking(ellipseRing(20, 28, 0, cy, 60), -0.4))
+  g.add(faceSlab(ellipseRing(25, 33, 0, cy, 64), 3, gold, -0.2, [ellipseRing(19.6, 27.6, 0, cy, 60)], 0.7), faceSlab(ellipseRing(22.9, 30.9, 0, cy, 60), 0.8, inner, 1.2, [ellipseRing(20.9, 28.9, 0, cy, 60)], 0.15), bead(ellipseRing(24, 32, 0, cy, 60), 0.75, 1.3, gold))
   g.add(bakeMeshes(range(58).map((i) => { const a = (i / 58) * PI * 2; return ball(0.72, gold, { x: Math.cos(a) * 20.3, y: cy + Math.sin(a) * 28.3, z: 1.2 }, undefined, [7, 4]) }), gold))
   // 花冠：贝壳 + 两边卷草
   const shell = at(0, 70, 0.6)
@@ -304,14 +292,14 @@ function moonShelf(p: string[]) {
   const [wood, inner, brass] = p
   const g = new THREE.Group()
   const cy = MD.R
-  g.add(faceSlab(oval(MD.R, MD.R, 0, cy, 72), MD.d - 0.6, wood, 0, [oval(MD.r, MD.r, 0, cy, 72)], 0.5), cylZ(MD.r + 0.6, 0.8, inner, 0, cy, -MD_ZF + 1, 64))
+  g.add(faceSlab(ellipseRing(MD.R, MD.R, 0, cy, 72), MD.d - 0.6, wood, 0, [ellipseRing(MD.r, MD.r, 0, cy, 72)], 0.5), cylZ(MD.r + 0.6, 0.8, inner, 0, cy, -MD_ZF + 1, 64))
   g.add(at(0, cy, MD_ZF - 0.35, torus(MD.R - 1.2, 0.45, brass, {}, PI * 2, [6, 72])))
   // 隔板：[底, 从 x0 到 x1]，顶面在写的高度
   const board = (y: number, x0: number, x1: number) => rbox(x1 - x0, 1.6, 13.4, wood, { x: (x0 + x1) / 2, y: cy + y - 1.6, z: 0.4 }, 0.3)
   const post = (x: number, a: number, b: number) => rbox(1.6, b - a, 13.2, wood, { x, y: cy + a, z: 0.4 }, 0.3)
   g.add(board(-16, -chord(17.6) - 0.4, chord(17.6) + 0.4), board(2, -chord(2) - 0.6, 8.6), board(12, 7.4, chord(12) + 0.6), post(8, -16.2, 12), post(-10, 1.8, Math.sqrt(MD.r ** 2 - 121) + 0.4))
   // 下沿花格：三只圈、四根直档
-  for (const x of [-14, 0, 14]) { const h = chord(x) - 17.6; const r = h / 2 - 0.2; g.add(faceSlab(oval(r + 0.6, r + 0.6, x, cy - 17.6 - h / 2, 28), 1.2, wood, 5, [oval(r - 0.6, r - 0.6, x, cy - 17.6 - h / 2, 28)], 0.2)) }
+  for (const x of [-14, 0, 14]) { const h = chord(x) - 17.6; const r = h / 2 - 0.2; g.add(faceSlab(ellipseRing(r + 0.6, r + 0.6, x, cy - 17.6 - h / 2, 28), 1.2, wood, 5, [ellipseRing(r - 0.6, r - 0.6, x, cy - 17.6 - h / 2, 28)], 0.2)) }
   for (const x of [-21.6, -7, 7, 21.6]) g.add(rbox(1.1, chord(x) - 17, 1.2, wood, { x, y: cy - chord(x) - 0.3, z: 5 }, 0.2))
   // 隔板头上的铜包角
   for (const [x, y] of [[8, 11.4], [-10, 1.4], [8, -16.6]]) g.add(rbox(3, 2.2, 0.5, brass, { x, y: cy + y - 1.6, z: 7.1 }, 0.15))

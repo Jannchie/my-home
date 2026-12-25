@@ -6,8 +6,9 @@ import { ball, capsule, cyl, markMirror, puck, rbox, shade, toon, torus, tray } 
 import { C, G, SWING_OPEN, holePanel, legs, lPoly, movable, paintPanel, rectPoly, rng, rod, shell, slab, type AssetDef, type DoorMotion, type SurfaceDef } from '../kit'
 import { trayBoxLevel, trayDrawer } from '../cabinetKit'
 import { soft, type SoftFn } from '../geo'
-import { P, PI, glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
-import { flowerBough, inCm, leaf, mixHex, peony, plum, type Bloom } from '../brush'
+import { PI, glassPane, noOutlineDeep, rod3, type V3 } from '../geo'
+import { flowerBough, inCm, leaf, peony, plum, type Bloom } from '../brush'
+import { mix } from '../shade'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
 
 // ---------- 小工具 ----------
@@ -784,15 +785,13 @@ function tallChest(p: string[]) {
   return g
 }
 
-/** 四折屏风 */
-/** 折屏的画：花枝从左下爬到右上，几只蝴蝶似的落瓣 */
-function screenArt(ground: string, acc: string, part: number) {
-  return inCm(35, (g, w, h) => {
+/** 折屏的画：四扇连着的一幅，花枝从左下爬到右上，散着几片落瓣 */
+function screenArt(ground: string, acc: string) {
+  return inCm(140, (g, w, h) => {
     g.fillStyle = ground
     g.fillRect(0, 0, w, h)
-    g.translate(-part * w, 0)
-    const bloom: Bloom = { petal: mixHex(acc, '#ffffff', 0.55), deep: acc, line: shade(acc, -0.14), core: '#e6b84a' }
-    const pale: Bloom = { petal: '#fffaf4', deep: mixHex(acc, '#ffffff', 0.3), line: shade(acc, -0.1), core: '#e6b84a' }
+    const bloom: Bloom = { petal: mix(acc, '#ffffff', 0.55), deep: acc, line: shade(acc, -0.14), core: '#e6b84a' }
+    const pale: Bloom = { petal: '#fffaf4', deep: mix(acc, '#ffffff', 0.3), line: shade(acc, -0.1), core: '#e6b84a' }
     const leafC: [string, string] = ['#8aa67c', '#5f7d56']
     const wood = '#8a6a52'
     const put = (x: number, y: number, r: number, i: number) => (i % 3 === 1 ? plum(g, x, y, r * 0.8, pale, i) : peony(g, x, y, r, i % 2 ? pale : bloom, i))
@@ -803,6 +802,7 @@ function screenArt(ground: string, acc: string, part: number) {
   })
 }
 
+/** 四折屏风 */
 function screen(p: string[]) {
   const [frame, fabric, acc] = p
   const n = 4
@@ -823,8 +823,8 @@ function screen(p: string[]) {
     pg.add(rbox(pw - 3, 3, 2.6, frame, { y: 14 }, 0.8))
     pg.add(rbox(pw - 5, ph - 17, 1.2, fabric, { y: 17 }, 0.4))
     for (const y of [60, 100, 140]) pg.add(rbox(pw - 5, 1.2, 2.2, frame, { y }, 0.4))
-    // 四扇连成一幅折枝花，正反两面都有
-    for (const s of [1, -1]) pg.add(P(G(paintPanel(pw - 5, ph - 17, `bd-screen-${fabric}-${acc}-${s > 0 ? i : n - 1 - i}`, screenArt(fabric, acc, s > 0 ? i : n - 1 - i), {}, 0, 1024)), 0, 17, s * 0.64, 0, s > 0 ? 0 : PI))
+    // 四扇连成一幅折枝花，正反两面都有；矮的那扇，画的上沿藏在横档后面
+    for (const s of [1, -1]) pg.add(paintPanel(pw - 5, 143, `bd-screen-${fabric}-${acc}`, screenArt(fabric, acc), { y: 17, z: s * 0.64, ry: s > 0 ? 0 : PI, hd: 1024, part: [s > 0 ? i : n - 1 - i, n] }))
     pg.position.x = -(step * n) / 2 + step * (i + 0.5)
     pg.rotation.y = odd ? -th : th
     g.add(pg)

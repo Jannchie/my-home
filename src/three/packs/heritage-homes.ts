@@ -7,31 +7,13 @@ import { ball, box, cyl, markMirror, rbox, shade, torus } from '../toon'
 import { C, ellipsePoly, gridHoles, holePanel, paintPanel, rectPoly, type AssetDef, type Hole, type Poly, type SurfaceDef } from '../kit'
 import { duvet, pillowMesh } from '../bedding'
 import { drawerLv, drawerOf, hollow, slideDoor, swingDoor } from '../cabinetKit'
-import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, lathe, mesh, noOutline, range, sideSlab, smooth, type V2, type V3 } from '../geo'
+import { PI, faceSlab, kunmen, mirrorHalf, ellipseRing, at, bakeMeshes, cappedTube, cylX, cylZ, fitBuild, lathe, mesh, noOutline, range, sideSlab, smooth, type V2, type V3 } from '../geo'
 import { qinghua } from '../porcelain'
 import { tagMat } from '../mats'
 import { CL, CN, F, J, M, N, define, fronted, hookRing, type Pal } from '../packkit'
 
-
-
-/** 正面轮廓 [x, y] 挤出的板：厚 t，厚度中心在 z，可以带洞；倒角往里收 */
-function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = [], bevel = Math.min(0.4, t * 0.2)) {
-  const v = (q: V2[]) => q.map(([x, y]) => new THREE.Vector2(x, y))
-  const s = new THREE.Shape(v(pts))
-  for (const h of holes) s.holes.push(new THREE.Path(v(h)))
-  const geo = new THREE.ExtrudeGeometry(s, { depth: t - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 })
-  return mesh(geo.translate(0, 0, z - t / 2 + bevel), color)
-}
-/** 圆 / 椭圆轮廓 */
-const oval = (rx: number, ry: number, cx: number, cy: number, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
-/** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
-const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
 /** 镜面：薄片（开反射时换成真实倒影） */
 const looking = (pts: V2[], z: number) => markMirror(noOutline(faceSlab(pts, 0.3, C.glass, z, [], 0.05)))
-
-/** 壸门牙板的轮廓：上沿平，下沿两头垂、中间起尖；半宽 hw，上沿 y，垂下 h */
-const kunmen = (hw: number, y: number, h: number): V2[] =>
-  mirrorHalf([[0, y - h * 0.42], ...smooth([[hw * 0.08, y - h * 0.5], [hw * 0.45, y - h * 0.36], [hw * 0.72, y - h * 0.55], [hw * 0.9, y - h * 0.8], [hw, y - h]], 12), [hw, y]])
 
 /** 铜面叶 + 吊环：贴在 z 面上 */
 function ringPull(x: number, y: number, z: number, r: number, brass: string) {
@@ -78,8 +60,8 @@ function moonVanity(p: string[]) {
   }
   g.add(cappedTube([[-42, 149, z], [-37, 146.8, z], [-28, 146, z], [-10, 147.4, z], [0, 148.4, z], [10, 147.4, z], [28, 146, z], [37, 146.8, z], [42, 149, z]], 1.5, wood, { seg: 44, radial: 12 }))
   // 圆镜：木圈里外两道线，顶上一朵云头顶着搭脑
-  g.add(faceSlab(oval(27.4, 27.4, 0, YV.cy, 56), 2.4, wood, z, [oval(24.4, 24.4, 0, YV.cy, 56)], 0.5), torus(25.4, 0.45, brass, { y: YV.cy, z: z + 1.2 }, PI * 2, [6, 56]))
-  g.add(looking(oval(24.6, 24.6, 0, YV.cy, 56), z + 0.5), faceSlab(oval(24.8, 24.8, 0, YV.cy, 56), 0.7, dark, z - 0.4, [], 0.1))
+  g.add(faceSlab(ellipseRing(27.4, 27.4, 0, YV.cy, 56), 2.4, wood, z, [ellipseRing(24.4, 24.4, 0, YV.cy, 56)], 0.5), torus(25.4, 0.45, brass, { y: YV.cy, z: z + 1.2 }, PI * 2, [6, 56]))
+  g.add(looking(ellipseRing(24.6, 24.6, 0, YV.cy, 56), z + 0.5), faceSlab(ellipseRing(24.8, 24.8, 0, YV.cy, 56), 0.7, dark, z - 0.4, [], 0.1))
   g.add(faceSlab(mirrorHalf([[0, 141.6], [3, 141.8], ...smooth([[7.6, 142.4], [6.4, 144.6], [4, 144.4], [3, 146.6], [0, 147.8]], 12)]), 1.6, wood, z))
   return g
 }
@@ -114,7 +96,7 @@ function screenMirror(p: string[]) {
   }
   // 下段：两根横枨夹绦环板，板上海棠形开光
   g.add(rbox(42.6, 3, 3, wood, { y: 9 }, 0.5), rbox(42.6, 3, 3, wood, { y: 26 }, 0.5))
-  g.add(faceSlab([[-21.2, 11.6], [21.2, 11.6], [21.2, 26.4], [-21.2, 26.4]], 1.4, dark, 0, [oval(13, 3.4, 0, 19, 32)]))
+  g.add(faceSlab([[-21.2, 11.6], [21.2, 11.6], [21.2, 26.4], [-21.2, 26.4]], 1.4, dark, 0, [ellipseRing(13, 3.4, 0, 19, 32)]))
   for (const s of [-1, 1]) g.add(faceSlab(kunmen(21.1, 9.4, 5.4), 1.2, wood, s * 0.7))
   // 镜框
   const [y0, y1] = [28.8, 150]
@@ -335,10 +317,10 @@ function qinghuaJar(p: string[]) {
   g.add(cyl(13.2, 13.2, 2, wood, { y: 6 }, 36), cyl(11.6, 12, 1.4, shade(wood, -0.08), { y: 4.8 }, 32), torus(11.4, 1.3, wood, { y: 4.2, rx: PI / 2 }, PI * 2, [8, 36]))
   for (const i of range(4)) g.add(at(0, 0, 0, sideSlab([[8, 5], [12.6, 5], [13, 3], [12, 1.6], [12.4, 0], [9.2, 0], [9.6, 2]], 3.6, wood)).rotateY((i * PI) / 2 + PI / 4))
   const y0 = 7.8
-  const prof: V2[] = [[0.001, 0], [9.6, 0], [10.2, 1], [11.6, 8], [12.3, 20], [12.3, 32], [11.8, 40], [12.6, 44], [13, 45.6], [12.6, 46.6], [11.4, 46.4], [10.8, 44], [10.6, 40], [11.1, 32], [11.1, 20], [10.4, 8], [9, 2], [0.001, 1.6]]
+  const skin: V2[] = [[9.6, 0], [10.2, 1], [11.6, 8], [12.3, 20], [12.3, 32], [11.8, 40], [12.6, 44], [13, 45.6]]
+  const prof: V2[] = [[0.001, 0], ...skin, [12.6, 46.6], [11.4, 46.4], [10.8, 44], [10.6, 40], [11.1, 32], [11.1, 20], [10.4, 8], [9, 2], [0.001, 1.6]]
   g.add(lathe(prof, glaze, 40).translateY(y0))
-  // 青花：外皮是轮廓的第 2～8 点（折线，和缸身的折面对齐）
-  g.add(qinghua(prof.slice(1, 9), [1.2, 44.6], glaze, blue, [
+  g.add(qinghua(skin, [1.2, 44.6], glaze, blue, [
     { kind: 'petals', y0: 1.6, y1: 8.6, n: 14 },
     { kind: 'curl', y0: 9.2, y1: 12, n: 10 },
     { kind: 'lotus', y0: 12.6, y1: 33.4, n: 4 },

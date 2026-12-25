@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { ball, cup, cyl, nub, puck, rbox, shade, torus, tray } from '../toon'
 import { C, holePanel, paintPanel, rectPoly, rng, type AssetDef, type Hole } from '../kit'
-import { G, P, PI, batten, cylX, cylZ, fitGroup, fitWall, lathe, lit, mesh, noOutline, rod3, sideSlab, taperRod3, tiltFrame, tube, type V2, type V3 } from '../geo'
+import { mirrorHalf, G, P, PI, batten, cylX, cylZ, fitGroup, fitWall, lathe, lit, mesh, noOutline, rod3, sideSlab, taperRod3, tiltFrame, tube, type V2, type V3 } from '../geo'
 import { CL, CN, F, I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
 const STEEL = '#c9ced4'
@@ -34,8 +34,6 @@ const thread = (a: V3, b: V3, r = 0.07, color = STRING) => noOutline(taperRod3(a
 const LOW: [number, number] = [8, 6]
 const TINY: [number, number] = [6, 4]
 
-/** 右半边轮廓（从底部中线到顶部中线）镜像成完整的闭合轮廓 */
-const mirrorHalf = (right: V2[]): V2[] => [...right, ...right.slice(1, -1).reverse().map(([x, y]): V2 => [-x, y])]
 
 /** 平面轮廓挤出成板（琴身、琴头）：轮廓在 xy 平面（smooth 时用闭合样条磨圆，每个控制点之间取 3 段），厚度沿 z 居中 */
 function contour(pts: V2[], depth: number, color: string, smooth = true, bevel = 0.5) {

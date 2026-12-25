@@ -3,6 +3,9 @@
 // 画种的风格（styles）和用途（kinds）决定一键布置时挂到哪里；label 是中文名（ui.ts 里有三语对照）。
 
 import type { StyleTag } from './kit'
+import { mix } from './shade'
+
+export { mix }
 
 export type ArtKind = 'painting' | 'photo' | 'poster' | 'scroll' | 'kids'
 export type Rand = () => number
@@ -43,17 +46,6 @@ function shuffle<T>(r: Rand, a: T[]): T[] {
   return o
 }
 
-function rgb(c: string): [number, number, number] {
-  const n = parseInt(c.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-/** 两色线性混合（#rrggbb） */
-export function mix(a: string, b: string, t: number) {
-  const x = rgb(a)
-  const y = rgb(b)
-  const h = (v: number) => Math.round(v).toString(16).padStart(2, '0')
-  return `#${h(x[0] + (y[0] - x[0]) * t)}${h(x[1] + (y[1] - x[1]) * t)}${h(x[2] + (y[2] - x[2]) * t)}`
-}
 const light = (c: string, k: number) => mix(c, '#ffffff', k)
 const dark = (c: string, k: number) => mix(c, '#000000', k)
 

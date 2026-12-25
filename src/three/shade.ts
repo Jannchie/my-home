@@ -86,3 +86,15 @@ export const shadeColor = (color: string, dl: number, ds = 0) => {
   const out = shadeHex(color, dl, ds)
   return out ? '#' + out : color
 }
+
+function rgb(c: string): [number, number, number] {
+  const n = parseInt(c.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+/** 两色按 sRGB 分量线性混合（#rrggbb） */
+export function mix(a: string, b: string, t: number) {
+  const x = rgb(a)
+  const y = rgb(b)
+  const h = (v: number) => Math.round(v).toString(16).padStart(2, '0')
+  return `#${h(x[0] + (y[0] - x[0]) * t)}${h(x[1] + (y[1] - x[1]) * t)}${h(x[2] + (y[2] - x[2]) * t)}`
+}

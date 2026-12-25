@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { ball, box, cup, cyl, puck, rbox, shade, torus } from '../toon'
 import { C, type AssetDef } from '../kit'
-import { PI, at, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, outlineSlab, range, rod3, cornerRing, smooth, strutBox, tube, type V2, type V3 } from '../geo'
+import { mirrorHalf, PI, at, bakeMeshes, cappedTube, clearMat, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, outlineSlab, range, rod3, cornerRing, smooth, strutBox, tube, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { I, J, M, N, PROP, R, define, type Pal } from '../packkit'
 
@@ -19,7 +19,6 @@ function shrink(poly: V2[], k: number): V2[] {
   const [cx, cy, kx, ky] = [(x0 + x1) / 2, (y0 + y1) / 2, 1 - (2 * k) / (x1 - x0), 1 - (2 * k) / (y1 - y0)]
   return poly.map(([x, y]): V2 => [cx + (x - cx) * kx, cy + (y - cy) * ky])
 }
-const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
 
 // ---------- 洗发水：竹节纹圆瓶，木领口，弯嘴按压头 ----------
 

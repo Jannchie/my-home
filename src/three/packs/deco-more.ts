@@ -5,8 +5,9 @@
 
 import * as THREE from 'three'
 import { ball, box, cached, cup, cyl, face, markMirror, nub, rbox, shade, toon, torus, tray } from '../toon'
-import { C, ellipsePoly, paintPanel, type AssetDef } from '../kit'
-import { dotAt, inCm, leaf, mixHex, peony, type Bloom } from '../brush'
+import { C, ellipsePoly, paintMat, paintOn, projectUV, type AssetDef } from '../kit'
+import { dotAt, inCm, leaf, peony, type Bloom } from '../brush'
+import { mix } from '../shade'
 import { G, P, PI, UP, bakeMeshes, cylX, cylZ, fitGroup, fitWall, ghost, lathe, lit, mesh, noOutline, rod3, soft, taperRod3, tube, type V2, type V3 } from '../geo'
 import { rimGlass } from '../clearEdge'
 import { CL, CN, F, I, J, M, N, PROP, R, define, type Pal } from '../packkit'
@@ -437,7 +438,7 @@ function apronArt(ground: string, flower: string, edge: string) {
     g.fillStyle = ground
     g.fillRect(0, 0, 10, 10)
     g.translate(5, 5)
-    const col: Bloom = { petal: mixHex(flower, '#ffffff', 0.3), deep: flower, line: shade(flower, -0.16), core: '#ffd24a' }
+    const col: Bloom = { petal: mix(flower, '#ffffff', 0.3), deep: flower, line: shade(flower, -0.16), core: '#ffd24a' }
     for (let k = 0; k < 24; k++) dotAt(g, Math.cos((k / 24) * PI * 2) * 4.35, Math.sin((k / 24) * PI * 2) * 4.35, 0.2, edge)
     for (const a of [0.4, 1.1, 2, 2.75, 3.6, 4.4, 5, 5.8]) leaf(g, Math.cos(a) * 1.2, Math.sin(a) * 1.2, a, 2.7, '#4f8f4a', '#2f6233', 0.3)
     peony(g, -1.7, 1.9, 1.35, col, 0.4)
@@ -467,18 +468,14 @@ function nestingDoll(h: number, body: string, apron: string, flower: string) {
   g.add(dot(0.013 * h, t, '#d8483f', 0, fy - 0.048 * h, onFace(0, 0.048 * h)))
   // 下巴底下的头巾结
   g.add(ball(0.035 * h, flower, { y: 0.655 * h, z: 0.19 * h }, undefined, [6, 4]))
-  // 花肚兜：鼓出肚子表面的一块椭圆，上面一朵五瓣花
+  // 花肚兜：鼓出肚子表面的一块椭圆，上面画一大两小三朵玫瑰
   const A: V3 = [0.19 * h, 0.24 * h, 0.18 * h]
   g.add(ball(1, apron, { y: 0.3 * h, z: 0.115 * h }, A))
-  const art = paintPanel(40, 40, `dm-apron-${apron}-${flower}`, apronArt(apron, flower, shade(body, -0.04)), { y: 0.3 * h, z: 0.115 * h })
+  const edge = shade(body, -0.04)
   // 肚兜朝前的那一半椭球面，画从正前方投影上去
-  art.geometry = cached('dm-apron-cap', () => {
-    const cap = new THREE.SphereGeometry(1.015, 16, 8, 0, PI * 2, 0, PI * 0.42).rotateX(PI / 2)
-    const q = cap.getAttribute('position')
-    const uv = cap.getAttribute('uv')
-    for (let i = 0; i < q.count; i++) uv.setXY(i, 0.5 + q.getX(i) / 2.04, 0.5 + q.getY(i) / 2.04)
-    return cap
-  }) as THREE.BufferGeometry as THREE.PlaneGeometry
+  const cap = cached('dm-apron-cap', () => projectUV(new THREE.SphereGeometry(1.015, 16, 8, 0, PI * 2, 0, PI * 0.42).rotateX(PI / 2), 1.02, 'z'))
+  const art = paintOn(cap, paintMat(`dm-apron-${apron}-${flower}-${edge}`, 480, 480, apronArt(apron, flower, edge)))
+  art.position.set(0, 0.3 * h, 0.115 * h)
   art.scale.set(...A)
   g.add(art)
   return g

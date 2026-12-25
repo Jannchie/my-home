@@ -2,7 +2,8 @@
 // 层次照元明青花的常见布局：口沿回纹 / 海水、颈部蕉叶（中梗留白）、肩部如意云肩或卷草、腹部缠枝莲、近底变形莲瓣，层与层之间用双弦纹隔开。
 // 三种深浅模仿分水：线是浓料，花叶是中间色，花瓣根部是淡水；花瓣外缘留一道白边。
 import * as THREE from 'three'
-import { cached, gradientMap, useAnisotropy } from './toon'
+import { cached } from './toon'
+import { paintMat, paintOn } from './kit'
 import { PI, type V2 } from './geo'
 import { leaf as greenLeaf, peony, type Ctx } from './brush'
 
@@ -307,7 +308,7 @@ const DRAW: Record<Motif, (c: Ctx, W: number, h: number, n: number, ink: Ink) =>
       peony(c, x + w * 0.5, h * 0.5, h * 0.17, col, 0.4)
     }
   },
-  petals: (c, W, h, n, ink) => petals(c, W, h, n, ink),
+  petals,
   'petals-down'(c, W, h, n, ink) {
     c.save()
     c.translate(0, h)
@@ -355,8 +356,6 @@ function petals(c: Ctx, W: number, h: number, n: number, ink: Ink) {
   }
 }
 
-const mats = new Map<string, THREE.MeshToonMaterial>()
-
 /**
  * 给车削的器身套上一圈青花。outer 是外轮廓 [半径, 高]（从下到上，和器身的车削点一致，段数 seg 也要一致，两层的折面才对得上），
  * 只取 span 这一段；纹样画在比器身大 0.08 的薄壳上。rings 是单独的弦纹高度，每层纹样的上下边自带一道。
@@ -377,22 +376,17 @@ export function qinghua(outer: V2[], span: V2, ground: string, blue: string, zon
     return len[i - 1] + ((len[i] - len[i - 1]) * (y - pts[i - 1][1])) / (pts[i][1] - pts[i - 1][1] || 1)
   }
   const key = JSON.stringify([pts.map((q) => q.map((v) => +v.toFixed(2))), ground, blue, zones, rings, seg])
-  let mat = mats.get(key)
-  if (!mat) {
-    const rMax = Math.max(...pts.map((q) => q[0]))
-    const px = Math.min(28, 1536 / (PI * 2 * rMax))
-    const cv = document.createElement('canvas')
-    cv.width = Math.round(PI * 2 * rMax * px)
-    cv.height = Math.round(total * px)
-    const c = cv.getContext('2d')!
+  const rMax = Math.max(...pts.map((q) => q[0]))
+  const px = Math.min(28, 1536 / (PI * 2 * rMax))
+  const mat = paintMat(key, Math.round(PI * 2 * rMax * px), Math.round(total * px), (c, cw, ch) => {
     const ink: Ink = { ground, line: tone(blue, -0.08), mid: tone(blue, 0.09), pale: tone(blue, 0.32) }
     c.fillStyle = ground
-    c.fillRect(0, 0, cv.width, cv.height)
+    c.fillRect(0, 0, cw, ch)
     c.lineCap = 'round'
     c.lineJoin = 'round'
     const ring = (y: number, w: number) => {
       c.fillStyle = ink.line
-      c.fillRect(0, (total - s(y) - w / 2) * px, cv.width, w * px)
+      c.fillRect(0, (total - s(y) - w / 2) * px, cw, w * px)
     }
     for (const z of zones) {
       const top = total - s(z.y1)
@@ -401,22 +395,16 @@ export function qinghua(outer: V2[], span: V2, ground: string, blue: string, zon
       const W = PI * 2 * at((z.y0 + z.y1) / 2)[0]
       c.save()
       c.beginPath()
-      c.rect(0, top * px, cv.width, h * px)
+      c.rect(0, top * px, cw, h * px)
       c.clip()
       c.translate(0, top * px)
-      c.scale(cv.width / W, px)
+      c.scale(cw / W, px)
       DRAW[z.kind](c, W, h, z.n, ink)
       c.restore()
       for (const y of [z.y0, z.y1]) ring(y, 0.16)
     }
     for (const y of rings) ring(y, 0.3)
-    const tex = new THREE.CanvasTexture(cv)
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.wrapS = THREE.RepeatWrapping
-    useAnisotropy(tex)
-    mat = new THREE.MeshToonMaterial({ map: tex, color: '#ffffff', gradientMap: gradientMap() })
-    mats.set(key, mat)
-  }
+  }, { loop: true })
   const geo = cached(`qinghua|${key}`, () => {
     const shell = pts.map(([r, y], i) => {
       const a = pts[Math.max(0, i - 1)]
@@ -430,8 +418,9 @@ export function qinghua(outer: V2[], span: V2, ground: string, blue: string, zon
     for (let i = 0; i < uv.count; i++) uv.setY(i, len[i % pts.length] / total)
     return g
   })
-  const m = new THREE.Mesh(geo, mat)
-  m.receiveShadow = true
-  m.userData.noOutline = true
+  const m = paintOn(geo, mat)
+  // 釉面：贴图的底色是白的，认不出配色槽，直接标上；贴着器身的一层皮，查穿模时不算
+  m.userData.mat = 'ceramic'
+  m.userData.skin = true
   return m
 }

@@ -6,18 +6,12 @@ import * as THREE from 'three'
 import { ball, box, cyl, rbox, shade, torus } from '../toon'
 import { hangingPipe, pipeHook, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
-import { PI, at, bakeMeshes, cappedTube, cylX, cylZ, lathe, mesh, outlineSlab, range, cornerRing, sideSlab, smooth, softLoft, strutBox, taperRod3, type LoftRing, type V2, type V3 } from '../geo'
+import { PI, at, kunmen, mirrorHalf, ellipseRing, bakeMeshes, cappedTube, cylX, cylZ, lathe, mesh, outlineSlab, range, cornerRing, sideSlab, smooth, softLoft, strutBox, taperRod3, type LoftRing, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { CL, CN, F, J, M, N, define, fronted, type Pal } from '../packkit'
 
 const SWING = (96 * PI) / 180
 
-/** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
-const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().filter(([x]) => x > 0.001).map(([x, y]): V2 => [-x, y])]
-const disc = (rx: number, ry: number, cx = 0, cy = 0, n = 36): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
-/** 壸门牙板的轮廓：上沿平，下沿两头垂、中间起尖；半宽 hw，上沿 y，垂下 h */
-const kunmen = (hw: number, y: number, h: number): V2[] =>
-  mirrorHalf([[0, y - h * 0.42], ...smooth([[hw * 0.08, y - h * 0.5], [hw * 0.45, y - h * 0.36], [hw * 0.72, y - h * 0.55], [hw * 0.9, y - h * 0.8], [hw, y - h]], 12), [hw, y]])
 /** 四个角各来一件 */
 const corners = (x: number, z: number, f: (sx: number, sz: number) => THREE.Object3D[]) => [-1, 1].flatMap((a) => [-1, 1].flatMap((b) => f(a * x, b * z)))
 /** 小圆拉手：底托 + 圆头，贴在 z 面上 */
@@ -116,7 +110,7 @@ function ringNight(p: string[]) {
   const half: V2[] = [[0, 13.6], [12.6, 13.6], ...smooth([[13.6, 14.4], [15.4, 16.2], [15.8, 21], [15.8, 27], [14.6, 30.2], [11.8, 31], [9.6, 30.6], [6, 32], [2.2, 32.2], [0, 33.4]], 26)]
   g.add(outlineSlab(cornerRing(36.4, 24.6, 0, 0, 23.1), 1.2, wood, { at: 14.9, holes: [mirrorHalf(half)], bevel: 0.25 }))
   // 抽屉
-  g.add(drawerOf([rbox(35.6, 11.2, 1.4, wood, { y: 36.4, z: 15.4 }, 0.4), rbox(31, 7.4, 0.5, panel, { y: 38.3, z: 16.1 }, 0.2), tagMat(at(0, 42, 16.3, outlineSlab(disc(2.6, 1.5, 0, 0, 24), 0.4, brass, { at: 0.15 }), torus(1.2, 0.22, brass, { y: -0.5, z: 0.7 }, PI * 2, [6, 20]), ball(0.42, brass, { y: 0.7, z: 0.6 }, undefined, [8, 6])), 'metal')], -18, 18, 36.2, 11.4, 14.7, 27, inner))
+  g.add(drawerOf([rbox(35.6, 11.2, 1.4, wood, { y: 36.4, z: 15.4 }, 0.4), rbox(31, 7.4, 0.5, panel, { y: 38.3, z: 16.1 }, 0.2), tagMat(at(0, 42, 16.3, outlineSlab(ellipseRing(2.6, 1.5, 0, 0, 24), 0.4, brass, { at: 0.15 }), torus(1.2, 0.22, brass, { y: -0.5, z: 0.7 }, PI * 2, [6, 20]), ball(0.42, brass, { y: 0.7, z: 0.6 }, undefined, [8, 6])), 'metal')], -18, 18, 36.2, 11.4, 14.7, 27, inner))
   return g
 }
 
@@ -367,7 +361,7 @@ function caneWardrobe(p: string[]) {
   g.add(outlineSlab(cornerRing(w, H, r, 0, cy, 8), CW.d, wood, { holes: [cornerRing(w - t * 2, H - t * 2, r - t, 0, cy, 8)], bevel: 0.6, seg: 2 }))
   g.add(outlineSlab(cornerRing(w - t * 2 + 0.6, H - t * 2 + 0.6, r - t + 0.3, 0, cy, 8), 1.4, inner, { at: -26.6 }))
   g.add(rbox(w - 7, 2.4, 4, wood, { y: y0 - 2.2, z: 18 }, 0.6), rbox(w - 7, 2.4, 4, wood, { y: y0 - 2.2, z: -18 }, 0.6))
-  g.add(...corners(40, 18, (a, b) => [strutLeg([a, y0 - 0.8, b], [a * 1.1, 0.46, b * 1.24], 2.5, 1.4, wood)]))
+  g.add(...corners(40, 18, (a, b) => [taperRod3([a, y0 - 0.8, b], [a * 1.1, 0.46, b * 1.24], 2.5, 1.4, wood, 14)]))
   g.add(rbox(w - t * 2 + 0.4, 1.8, 48, inner, { y: 158, z: -1.6 }, 0.3), hangingPipe(-47, 47, 151, -1, metal))
   // 门：嵌在框里，外侧上下角跟着框圆过去
   const oh = H - t * 2 - 0.8
@@ -386,16 +380,6 @@ function caneWardrobe(p: string[]) {
       tagMat(at(s * 2.8, 84, zc + 0.9, cylZ(0.45, 1.6, metal, 0, 5, 0.7, 10), cylZ(0.45, 1.6, metal, 0, -5, 0.7, 10), cappedTube([[0, -7, 1.6], [0, 0, 1.6], [0, 7, 1.6]], 0.6, metal, { seg: 4, radial: 10 })), 'metal'),
     ], s * (0.2 + dw), zc + 0.9, s > 0 ? 'right' : 'left', SWING))
   }
-  return g
-}
-/** 上粗下细的斜圆腿：a 顶端、b 落地 */
-function strutLeg(a: V3, b: V3, r0: number, r1: number, color: string) {
-  const [va, vb] = [new THREE.Vector3(...a), new THREE.Vector3(...b)]
-  const m = cyl(r1, r0, va.distanceTo(vb), color, {}, 14)
-  const g = new THREE.Group()
-  g.add(m)
-  g.position.copy(va)
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize())
   return g
 }
 const CW_SURFS: SurfaceDef[] = [
@@ -436,8 +420,8 @@ function classicShoe(p: string[]) {
     const cy = 44.6
     const parts: THREE.Object3D[] = [
       rbox(33, 62.6, 1.6, body, { x: cx, y: 13.4, z: zf + 0.8 }, 0.4),
-      outlineSlab(disc(12.4, 25, cx, cy, 44), 0.8, body, { at: zf + 1.8, holes: [disc(11, 23.6, cx, cy, 44)], bevel: 0.25 }),
-      outlineSlab(disc(10.9, 23.5, cx, cy, 44), 0.5, gold, { at: zf + 1.75, holes: [disc(10.3, 22.9, cx, cy, 44)], bevel: 0.12 }),
+      outlineSlab(ellipseRing(12.4, 25, cx, cy, 44), 0.8, body, { at: zf + 1.8, holes: [ellipseRing(11, 23.6, cx, cy, 44)], bevel: 0.25 }),
+      outlineSlab(ellipseRing(10.9, 23.5, cx, cy, 44), 0.5, gold, { at: zf + 1.75, holes: [ellipseRing(10.3, 22.9, cx, cy, 44)], bevel: 0.12 }),
       ...[-1, 1].flatMap((a) => [-1, 1].map((b) => tagMat(outlineSlab(smooth([[0, 0], [5, 0.6], [2.4, 2.2], [0.6, 6], [0, 0]], 14).map(([u, v]): V2 => [cx - a * (14 - u), cy - b * (28.6 - v)]), 0.5, gold, { at: zf + 1.75, bevel: 0.12 }), 'metal'))),
       knob(s * 2.4, cy, zf + 1.6, 0.95, gold),
     ]
@@ -515,7 +499,7 @@ export const CALM_CORNERS: AssetDef[] = [
   define('cz-rack-brass', '黄铜石板层架', 'storage', [BR.w, BR.d, BR.h], BRASS_PALS, brassRack, { ...RACK, sizeLabel: '60×32 · 3 层', mats: ['metal', 'stone'], surface: BR.sh[2], surfaceShape: [rectPoly(-26.4, -12, 26.4, 14.4)], surfaces: BR.sh.slice(0, 2).map((y) => ({ y, h: 30, shape: [rectPoly(-26.4, -12, 26.4, 14.4)] })) }),
   define('cz-rack-barn', '谷仓木板层架', 'storage', [FR.w, FR.d, FR.h], BARN_PALS, barnRack, { ...RACK, sizeLabel: '60×34 · 3 层', mats: ['wood', 'wood', 'metal'], surface: FR.h, surfaces: FR.sh.map((y, i) => ({ y, h: i ? 32 : 30, shape: [rectPoly(-25, -11.6, 25, 14.4)] })) }),
   fronted(1.6, 'cz-ns-ring', '床头柜', 'bedroom', [RN.w, RN.d, RN.h], CN_PALS, ringNight, { ...NIGHT, sizeLabel: '圈口亮格', mats: ['wood', 'wood', 'metal'], surface: RN.h, surfaces: [{ y: 11.4, h: 19, shape: [rectPoly(-13.6, -13, 13.6, 13.4)] }, drawerLv(-18, 18, 36.2, 11.4, 14.7, 27)] }),
-  define('cz-ns-column', '床头柜', 'bedroom', [40.6, 40.6, CO.h], CLASSIC_PALS, columnNight, { ...NIGHT, sizeLabel: '凹槽圆柱', mats: ['paint', 'stone', 'metal'], surface: CO.h, surfaceShape: [disc(19.4, 19.4)], surfaces: [{ y: 7.4, h: 17.6, inside: true, shape: [rectPoly(-11.6, -11.4, 11.6, 11.4)] }, { y: 27.2, h: 18.6, inside: true, shape: [rectPoly(-11.6, -11.4, 11.6, 11.4)] }] }),
+  define('cz-ns-column', '床头柜', 'bedroom', [40.6, 40.6, CO.h], CLASSIC_PALS, columnNight, { ...NIGHT, sizeLabel: '凹槽圆柱', mats: ['paint', 'stone', 'metal'], surface: CO.h, surfaceShape: [ellipseRing(19.4, 19.4, 0, 0, 36)], surfaces: [{ y: 7.4, h: 17.6, inside: true, shape: [rectPoly(-11.6, -11.4, 11.6, 11.4)] }, { y: 27.2, h: 18.6, inside: true, shape: [rectPoly(-11.6, -11.4, 11.6, 11.4)] }] }),
   fronted(1.4, 'cz-ns-turned', '床头柜', 'bedroom', [TN.w, TN.d, TN.h], FARM_PALS, turnedNight, { ...NIGHT, sizeLabel: '旋木腿', mats: ['paint', 'wood', 'metal'], surface: TN.h, surfaces: [{ y: 12.7, h: 25, shape: [rectPoly(-15.4, -12, 15.4, 12)] }, drawerLv(-16.6, 16.6, 41, 10.2, 14.3, 27)] }),
   define('cz-ns-cane', '床头柜', 'bedroom', [KN.w, KN.d, 47.4], CANE_PALS, caneNight, { ...NIGHT, sizeLabel: '藤门圆角', mats: ['wood', 'fabric', 'metal'], surface: 47.4, surfaceShape: [cornerRing(43, 35, 8.6)], surfaces: [{ y: 15.4, h: 18.4, inside: true, shape: [rectPoly(-12, -14.4, 12, 14)] }, { y: 36, h: 9, shape: [rectPoly(-12.6, -14.4, 12.6, 14.6)] }] }),
   define('cz-planter-stone', '花箱', 'outdoor', [SP.w, SP.d, 44.6], TROUGH_PALS, stoneTrough, { ...PLANTER, sizeLabel: '石花槽', mats: ['stone', 'plant', 'plant'] }),

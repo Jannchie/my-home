@@ -14,8 +14,9 @@
 import * as THREE from 'three'
 import { ball, box, cached, capsule, cup, cyl, face, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { artFace } from '../artwork'
-import { bough, goldfish, inCm, leaf, mixHex } from '../brush'
-import { C, G, glow, paintAbstract, paintFlower, paintLandscape, paintPanel, paintRound, rectPoly, rng, shell, type AssetDef, type Fx } from '../kit'
+import { bough, goldfish, inCm, leaf } from '../brush'
+import { mix } from '../shade'
+import { C, G, glow, paintAbstract, paintFlower, paintLandscape, paintPanel, paintRound, rectPoly, rng, shell, type AssetDef, type Draw, type Fx } from '../kit'
 import { PI, clearDeep, lathe, noOutlineDeep, rod3, tube, type TubeOpts, type V3 } from '../geo'
 import { I, J, M, N, R, definer, type Build, type Pal } from '../packkit'
 import { say, signLang, signSans } from '../signLang'
@@ -81,11 +82,7 @@ function disc(r: number, color: string, x: number, y: number, z: number, t = 0.4
   return cyl(r, r, t, color, { x, y, z: z - t / 2, rx: PI / 2 }, seg)
 }
 /** 圆形画面（表盘）：圆心 (x, y)，正面朝 +z */
-function paintDisc(r: number, key: string, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, x: number, y: number, z: number) {
-  const m = paintRound(r, key, draw, 48)
-  m.position.set(x, y, z)
-  return m
-}
+const paintDisc = (r: number, key: string, draw: Draw, x: number, y: number, z: number) => paintRound(r, key, draw, { x, y, z }, 48)
 /** 五角星轮廓 */
 function starPts(R0: number, r0: number): [number, number][] {
   return Array.from({ length: 10 }, (_, i): [number, number] => {
@@ -637,7 +634,7 @@ function furinStand(p: string[]) {
   return g
 }
 
-/** 团扇：圆扇面（花样）+ 竹柄，柄底在原点，扇面顶在 y = 36 */
+/** 团扇的画：两条金鱼、水草和水纹，方画布，圆形裁边 */
 function uchiwaArt(face: string, pattern: string) {
   return inCm(23.6, (g, w, h) => {
     g.fillStyle = face
@@ -662,13 +659,14 @@ function uchiwaArt(face: string, pattern: string) {
       bough(g, [[x, y], [x + Math.cos(a) * 4, y + Math.sin(a) * 4], [x + Math.cos(a + 0.3) * 8, y + Math.sin(a + 0.3) * 8]], 0.35, 0.12, '#5f8f6a')
       for (let k = 1; k < 7; k++) for (const s of [-1, 1]) leaf(g, x + Math.cos(a + k * 0.03) * k * 1.2, y + Math.sin(a + k * 0.03) * k * 1.2, a + s * 0.8, 1.5, '#7fae80', '#5f8f6a', 0.16)
     }
-    const fin = mixHex(pattern, face, 0.45)
+    const fin = mix(pattern, face, 0.45)
     const line = shade(pattern, -0.2)
     goldfish(g, 9.4, 8.2, 10.5, -0.6, pattern, fin, line)
     goldfish(g, 13.2, 16.2, 8.4, 2.7, pattern, fin, line)
   })
 }
 
+/** 团扇：圆扇面（花样）+ 竹柄，柄底在原点，扇面顶在 y = 36 */
 function uchiwaBody(p: string[]) {
   const [faceC, pattern, handle] = p
   const g = new THREE.Group()
@@ -676,10 +674,7 @@ function uchiwaBody(p: string[]) {
   g.add(torus(12, 0.28, shade(faceC, -0.25), { y: 24 }))
   // 扇面正反两面都画：两条金鱼、水草和水纹
   for (const s of [1, -1]) {
-    const art = paintRound(11.8, `uchiwa-${faceC}-${pattern}`, uchiwaArt(faceC, pattern))
-    art.position.set(0, 24.25, s * 0.3)
-    art.rotation.y = s > 0 ? 0 : PI
-    g.add(art)
+    g.add(paintRound(11.8, `uchiwa-${faceC}-${pattern}`, uchiwaArt(faceC, pattern), { y: 24.25, z: s * 0.3, ry: s > 0 ? 0 : PI, hd: 1024 }))
   }
   g.add(cyl(0.7, 0.9, 13.5, handle, {}, 10))
   return g

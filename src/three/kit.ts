@@ -236,78 +236,123 @@ export function shell(
 
 // ---------- 画面：相框里的照片、挂画、屏幕画面 ----------
 
-const paintCache = new Map<string, THREE.CanvasTexture>()
-const paintMats = new Map<string, THREE.MeshToonMaterial>()
+export type Draw = (g: CanvasRenderingContext2D, W: number, H: number) => void
 
 /**
- * 画布面板：在 w × h（cm）的竖直面板上用 Canvas 作画，正面朝 +z，at.y 为底边。
- * 画面天然被裁在面板范围内，不会像拼贴小网格那样溢出画框。key 相同的画面共用贴图。
- * emissive > 0 时自发光（屏幕）。不描边。
- * 材质（按贴图 + 自发光）和几何（按尺寸）都是全局共用的：要改材质属性（抠形、polygonOffset…）先 clone 再改。
+ * 画好的材质，按最近使用排（Map 的插入顺序）。键里有颜色，拖着调色盘走一遍就是上百张，所以按总像素设上限，
+ * 超了从最久没用的开始释放；还摆在场景里的不受影响，three 下次画到它会重新上传。
  */
-export function paintPanel(
-  w: number,
-  h: number,
-  key: string,
-  draw: (g: CanvasRenderingContext2D, W: number, H: number) => void,
-  at: { x?: number; y?: number; z?: number; rx?: number; ry?: number } = {},
-  emissive = 0,
-  /** 画布长边的像素上限：满幅的大画（屏风）给 1024 */
-  maxPx = 512,
-) {
-  const pxPerCm = Math.min(maxPx > 512 ? 24 : 12, maxPx / Math.max(w, h))
-  const W = Math.max(16, Math.round(w * pxPerCm))
-  const H = Math.max(16, Math.round(h * pxPerCm))
-  const k = `${key}|${W}x${H}`
-  let tex = paintCache.get(k)
-  if (!tex) {
-    const cv = document.createElement('canvas')
-    cv.width = W
-    cv.height = H
-    draw(cv.getContext('2d')!, W, H)
-    tex = new THREE.CanvasTexture(cv)
-    tex.colorSpace = THREE.SRGBColorSpace
-    useAnisotropy(tex)
-    paintCache.set(k, tex)
+const painted = new Map<string, { mat: THREE.MeshToonMaterial; px: number }>()
+const PAINT_BUDGET = 48e6
+let paintedPx = 0
+
+let blank: THREE.MeshToonMaterial | null = null
+/** 只要几何（查穿模、量包围盒）时用它包住 build：画面不真的画，全给同一张空白材质 */
+export function geometryOnly<T>(build: () => T): T {
+  if (blank) return build()
+  blank = new THREE.MeshToonMaterial({ color: '#ffffff' })
+  try {
+    return build()
+  } finally {
+    blank = null
   }
-  const geo = cached(`pp${w},${h}`, () => new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0))
-  const mk = `${k}|${emissive}`
-  let mat = paintMats.get(mk)
-  if (!mat) {
-    mat = new THREE.MeshToonMaterial({ map: tex, color: '#ffffff', gradientMap: gradientMap() })
-    if (emissive > 0) {
-      mat.emissive = new THREE.Color('#ffffff')
-      mat.emissiveMap = tex
-      mat.emissiveIntensity = emissive
-    }
-    paintMats.set(mk, mat)
+}
+
+/** 在 W × H 像素的画布上作画，得到贴图材质；key 和尺寸相同的共用。emissive > 0 时自发光；loop：横向首尾相接（绕一圈的瓶身） */
+export function paintMat(key: string, W: number, H: number, draw: Draw, { emissive = 0, loop = false } = {}) {
+  if (blank) return blank
+  const k = `${key}|${W}x${H}|${emissive}`
+  const hit = painted.get(k)
+  if (hit) {
+    painted.delete(k)
+    painted.set(k, hit)
+    return hit.mat
   }
+  const cv = document.createElement('canvas')
+  cv.width = W
+  cv.height = H
+  draw(cv.getContext('2d')!, W, H)
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  if (loop) tex.wrapS = THREE.RepeatWrapping
+  useAnisotropy(tex)
+  const mat = new THREE.MeshToonMaterial({ map: tex, color: '#ffffff', gradientMap: gradientMap() })
+  if (emissive > 0) {
+    mat.emissive = new THREE.Color('#ffffff')
+    mat.emissiveMap = tex
+    mat.emissiveIntensity = emissive
+  }
+  painted.set(k, { mat, px: W * H })
+  paintedPx += W * H
+  for (const [old, e] of painted) {
+    if (paintedPx <= PAINT_BUDGET || old === k) break
+    painted.delete(old)
+    paintedPx -= e.px
+    e.mat.map!.dispose()
+    e.mat.dispose()
+  }
+  return mat
+}
+
+/** 把画贴到任意形状上：不描边、接收阴影 */
+export function paintOn(geo: THREE.BufferGeometry, mat: THREE.MeshToonMaterial): THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial> {
   const m = new THREE.Mesh(geo, mat)
-  m.position.set(at.x ?? 0, at.y ?? 0, at.z ?? 0)
-  m.rotation.set(at.rx ?? 0, at.ry ?? 0, 0)
   m.userData.noOutline = true
   m.receiveShadow = true
   return m
 }
 
-/** 圆形的画面（团扇、圆盘）：半径 r，朝 +z，圆心在 (0, 0)；画的时候当成 2r × 2r 的方画布 */
-export function paintRound(r: number, key: string, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, seg = 40) {
-  const m = paintPanel(r * 2, r * 2, key, draw, {}, 0, 1024)
-  m.geometry = cached(`pd${r},${seg}`, () => new THREE.CircleGeometry(r, seg)) as THREE.BufferGeometry as THREE.PlaneGeometry
+/** 贴图从正前方（'z'）或正上方（'y'）平着投到面上，画布盖住 ±half 的方形 */
+export function projectUV(geo: THREE.BufferGeometry, half: number, from: 'y' | 'z') {
+  const p = geo.getAttribute('position')
+  const uv = geo.getAttribute('uv')
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (2 * half), 0.5 + (from === 'y' ? -p.getZ(i) : p.getY(i)) / (2 * half))
+  return geo
+}
+
+/**
+ * 画布面板：在 w × h（cm）的竖直面板上用 Canvas 作画，正面朝 +z，at.y 为底边。
+ * 画面天然被裁在面板范围内，不会像拼贴小网格那样溢出画框。key 相同的画面共用贴图。
+ * 默认每厘米 12 像素、长边不超过 512；满幅的大画给 at.hd（长边像素上限），密度放到每厘米 24。
+ * at.part = [i, n]：n 扇连成一幅的画（屏风），这块是第 i 扇；draw 画的是 n × w 宽的整幅，各扇共用一张贴图。
+ * emissive > 0 时自发光（屏幕）。不描边。
+ * 材质（按画面 + 自发光）和几何（按尺寸）都是全局共用的：要改材质属性（抠形、polygonOffset…）先 clone 再改。
+ */
+export function paintPanel(
+  w: number,
+  h: number,
+  key: string,
+  draw: Draw,
+  at: { x?: number; y?: number; z?: number; rx?: number; ry?: number; hd?: number; part?: [i: number, n: number] } = {},
+  emissive = 0,
+) {
+  const pxPerCm = Math.min(at.hd ? 24 : 12, (at.hd ?? 512) / Math.max(w, h))
+  const [i, n] = at.part ?? [0, 1]
+  const px = (cm: number) => Math.max(16, Math.round(cm * pxPerCm))
+  const geo = cached(`pp${w},${h},${i}/${n}`, () => {
+    const g = new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0)
+    const uv = g.getAttribute('uv')
+    for (let j = 0; j < uv.count; j++) uv.setX(j, (i + uv.getX(j)) / n)
+    return g
+  })
+  const m = paintOn(geo, paintMat(key, px(w * n), px(h), draw, { emissive }))
+  m.position.set(at.x ?? 0, at.y ?? 0, at.z ?? 0)
+  m.rotation.set(at.rx ?? 0, at.ry ?? 0, 0)
   return m
 }
 
-/** 盘面的画：沿盘子内面的轮廓 [半径, 高]（从口沿到圆心）铺一层，从正上方投影，画布顶边朝后（-z） */
-export function paintPlate(profile: [number, number][], key: string, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, seg = 32) {
-  const R = profile[0][0]
-  const m = paintPanel(R * 2, R * 2, key, draw, {}, 0, 768)
-  m.geometry = cached(`ppl${JSON.stringify(profile)},${seg}`, () => {
-    const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg)
-    const p = g.getAttribute('position')
-    const uv = g.getAttribute('uv')
-    for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (2 * R), 0.5 - p.getZ(i) / (2 * R))
-    return g
-  }) as THREE.BufferGeometry as THREE.PlaneGeometry
+/** 圆形的画面（团扇、表盘）：半径 r，朝 +z，圆心在 (at.x, at.y)；画的时候当成 2r × 2r 的方画布 */
+export function paintRound(r: number, key: string, draw: Draw, at: Omit<NonNullable<Parameters<typeof paintPanel>[4]>, 'part'> = {}, seg = 40) {
+  const m = paintPanel(r * 2, r * 2, key, draw, at)
+  m.geometry = cached(`pd${r},${seg}`, () => new THREE.CircleGeometry(r, seg))
+  return m
+}
+
+/** 瓷盘盘面的画：沿盘子内面的轮廓 [半径, 高]（从口沿到圆心）铺一层，从正上方投影，画布（px 见方）顶边朝后（-z） */
+export function paintPlate(profile: [number, number][], key: string, draw: Draw, px: number, seg = 32) {
+  const geo = cached(`ppl${JSON.stringify(profile)},${seg}`, () => projectUV(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg), profile[0][0], 'y'))
+  const m = paintOn(geo, paintMat(key, px, px, draw))
+  m.userData.mat = 'ceramic'
   return m
 }
 

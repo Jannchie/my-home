@@ -7,7 +7,8 @@ import { artFace, artOverride } from '../artwork'
 import { C, G, S, ellipsePoly, glow, holePanel, legs, rectPoly, rng, shell, type AssetDef, type Fx, type StyleTag, paintPanel, paintLandscape, paintFlower, paintAbstract } from '../kit'
 import { drawerLv, drawerOf, hollow, slideDoor, swingDoor } from '../cabinetKit'
 import { PI, clearMat, lit, mesh, noOutline, rod3, type V3 } from '../geo'
-import { bough, crane, dotAt, haze, inCm, mixHex, pinePad, through } from '../brush'
+import { bough, crane, dotAt, haze, inCm, pinePad, through } from '../brush'
+import { mix } from '../shade'
 
 const { nordic: N, modern: M, japanese: J, industrial: I, retro: R } = S
 
@@ -123,14 +124,14 @@ function chaTansu(p: string[]) {
   return g
 }
 
-/** 六曲一隻的金地松鹤图：每扇画自己那一段，展开是连着的一幅 */
-function byobuArt(paper: string, gold: string, part: number, parts: number) {
-  return inCm(26, (g, w, h) => {
-    const leafGold = mixHex(gold, paper, 0.35)
+/** 六曲一隻的金地松鹤图：六扇连着的一幅，每扇宽 26 */
+function byobuArt(paper: string, gold: string) {
+  return inCm(156, (g, w, h) => {
+    const leafGold = mix(gold, paper, 0.35)
     g.fillStyle = leafGold
     g.fillRect(0, 0, w, h)
     // 金箔一张张贴出来的接缝
-    g.strokeStyle = mixHex(gold, paper, 0.62)
+    g.strokeStyle = mix(gold, paper, 0.62)
     g.lineWidth = 0.18
     for (let y = 11.5; y < h; y += 11.5) {
       g.beginPath()
@@ -138,27 +139,25 @@ function byobuArt(paper: string, gold: string, part: number, parts: number) {
       g.lineTo(w, y)
       g.stroke()
     }
-    for (const x of [8.7, 17.4]) {
+    for (let x = 8.7; x < w; x += 8.7) {
       g.beginPath()
       g.moveTo(x, 0)
       g.lineTo(x, h)
       g.stroke()
     }
-    g.translate(-part * w, 0)
-    const VW = w * parts
     dotAt(g, 124, 25, 8.5, J.shu)
     // 水面和岸
     g.fillStyle = '#3f6a8c'
     g.beginPath()
     g.moveTo(58, h)
     g.bezierCurveTo(74, 116, 96, 126, 112, 116)
-    g.bezierCurveTo(126, 108, 144, 114, VW, 106)
-    g.lineTo(VW, h)
+    g.bezierCurveTo(126, 108, 144, 114, w, 106)
+    g.lineTo(w, h)
     g.fill()
     g.strokeStyle = '#dfe9ea'
     g.lineWidth = 0.5
     for (let k = 0; k < 6; k++) {
-      through(g, [[72 + k * 3, 122 + k * 3], [92, 125 + k * 2.6], [110, 121 + k * 3], [130, 118 + k * 3.4], [VW, 113 + k * 4]])
+      through(g, [[72 + k * 3, 122 + k * 3], [92, 125 + k * 2.6], [110, 121 + k * 3], [130, 118 + k * 3.4], [w, 113 + k * 4]])
       g.stroke()
     }
     g.fillStyle = '#5f7a4a'
@@ -167,8 +166,8 @@ function byobuArt(paper: string, gold: string, part: number, parts: number) {
     g.bezierCurveTo(24, 108, 46, 116, 66, h)
     g.lineTo(0, h)
     g.fill()
-    haze(g, 34, 14, 60, 7, mixHex(gold, '#ffffff', 0.35))
-    haze(g, 118, 96, 56, 6, mixHex(gold, '#ffffff', 0.35))
+    haze(g, 34, 14, 60, 7, mix(gold, '#ffffff', 0.35))
+    haze(g, 118, 96, 56, 6, mix(gold, '#ffffff', 0.35))
     // 老松：主干从左下斜着拧上去，横枝探到右边
     const bark = '#5a4030'
     bough(g, [[18, 128], [26, 100], [16, 78], [34, 58], [30, 36], [44, 22]], 9, 3, bark)
@@ -193,7 +192,7 @@ function byobu(p: string[]) {
   for (let i = 0; i < n; i++) {
     // 框底着地（以前整扇屏风离地 2cm 悬空）
     const pg = G(rbox(seg, 148, 2, frame, {}, 0.8), rbox(seg - 4, 138, 2.8, paper, { y: 5 }, 0.4))
-    pg.add(paintPanel(seg - 4, 138, `jp-byobu-${paper}-${acc}-${i}`, byobuArt(paper, acc, i, n), { y: 5, z: 1.45 }, 0, 1024))
+    pg.add(paintPanel(seg - 4, 138, `jp-byobu-${paper}-${acc}`, byobuArt(paper, acc), { y: 5, z: 1.45, hd: 1024, part: [i, n] }))
     pg.position.set((xs[i] + xs[i + 1]) / 2, 0, (zs[i] + zs[i + 1]) / 2)
     pg.rotation.y = Math.atan2(-(zs[i + 1] - zs[i]), dx)
     g.add(pg)

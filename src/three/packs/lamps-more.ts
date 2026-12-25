@@ -9,7 +9,7 @@
 import * as THREE from 'three'
 import { ball, cup, cyl, faceOn, puck, rbox, toon, torus } from '../toon'
 import { C, type AssetDef } from '../kit'
-import { G, P, fitGroup, lit, litOutlined, rod3, tube, type TubeOpts, type V2, type V3 } from '../geo'
+import { G, P, fitGroup, lit, litOutlined, rod3, tube, type TubeOpts, type V3 } from '../geo'
 import { qinghua } from '../porcelain'
 import { CL, CN, F, I, J, M, N, R, pal, type PalFlat } from '../packkit'
 
@@ -1302,7 +1302,7 @@ function vaseTable(p: string[]) {
   g.add(cyl(5.5, 6, 1.6, CN.rosewood, {}, 24))
   const prof = soften([[5, 0], [6, 2], [8.5, 12], [9, 16], [6.5, 20], [3, 22], [2.4, 24], [3.2, 25]], 3)
   g.add(latheGlow([[0, 0], ...prof, [0, 25]], vase, { y: 1.6 }, 32))
-  g.add(qinghua(prof as V2[], [0.4, 22.4], vase, pattern, [
+  g.add(qinghua(prof, [0.4, 22.4], vase, pattern, [
     { kind: 'petals', y0: 0.8, y1: 4.6, n: 12 },
     { kind: 'lotus', y0: 5.2, y1: 15.8, n: 6 },
     { kind: 'ruyi', y0: 16.4, y1: 21, n: 8 },

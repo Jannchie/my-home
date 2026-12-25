@@ -3,10 +3,11 @@
 // 约定见 kit.ts 开头；id 前缀 vb-。
 
 import * as THREE from 'three'
-import { ball, cached, cup, cyl, puck, rbox, shade, toon, torus, tray, useAnisotropy } from '../toon'
-import { C, G, SWING_OPEN, ellipsePoly, movable, rectPoly, rng, slab, type AssetCategory, type AssetDef, type DoorMotion, type Poly, type SurfaceDef } from '../kit'
+import { ball, cached, cup, cyl, puck, rbox, shade, torus, tray } from '../toon'
+import { C, G, SWING_OPEN, ellipsePoly, movable, rectPoly, rng, slab, type AssetCategory, type AssetDef, type DoorMotion, type Poly, type SurfaceDef, paintRound, type Draw } from '../kit'
 import { trayBoxLevel, trayDrawer, type Tray } from '../cabinetKit'
-import { PI, clearDeep, fitChildrenBuild, lathe, lit, mesh, noOutlineDeep, rod3, tube, type TubeOpts, type V3 } from '../geo'
+import { P, PI, clearDeep, fitChildrenBuild, lathe, lit, mesh, noOutlineDeep, rod3, tube, type TubeOpts, type V3 } from '../geo'
+import { tagMat } from '../mats'
 import { I, J, M, N, R, type Build, type Pal3 } from '../packkit'
 
 /** 本包弯管的默认参数（段数、截面段数、球帽 / 外包 Group 的约定） */
@@ -94,29 +95,8 @@ function flatBooks(g: THREE.Group, x: number, y: number, z: number, n: number, s
   return yy
 }
 
-/** 圆形画布贴片：平铺在 y 高度，朝上；key 相同的共用贴图 */
-const discCache = new Map<string, THREE.CanvasTexture>()
-function paintDisc(r: number, key: string, draw: (g: CanvasRenderingContext2D, s: number) => void, y: number) {
-  const s = 512
-  let tex = discCache.get(key)
-  if (!tex) {
-    const cv = document.createElement('canvas')
-    cv.width = s
-    cv.height = s
-    draw(cv.getContext('2d')!, s)
-    tex = new THREE.CanvasTexture(cv)
-    tex.colorSpace = THREE.SRGBColorSpace
-    useAnisotropy(tex)
-    discCache.set(key, tex)
-  }
-  const geo = new THREE.CircleGeometry(r, 64).rotateX(-PI / 2)
-  const mat = new THREE.MeshToonMaterial({ map: tex, color: '#ffffff', gradientMap: (toon('#fff') as THREE.MeshToonMaterial).gradientMap })
-  const m = new THREE.Mesh(geo, mat)
-  m.position.y = y
-  m.userData.noOutline = true
-  m.receiveShadow = true
-  return m
-}
+/** 圆形画布贴片：平铺在 y 高度，朝上 */
+const paintDisc = (r: number, key: string, draw: Draw, y: number) => paintRound(r, key, draw, { y, rx: -PI / 2 }, 64)
 
 // ---------- 可开合：门、抽屉 ----------
 
@@ -465,8 +445,9 @@ function rugJute(p: string[]) {
 function rugRush(p: string[]) {
   const [rush, edge, acc] = p
   const g = G(flat(cyl(69.5, 69.5, 1.2, shade(rush, -0.1), {}, 64), true))
+  // 蔺草面标成布：贴图底色是白的，认不出配色槽，会被当成长绒压薄，沉到底板下面
   g.add(
-    paintDisc(
+    tagMat(paintDisc(
       69.5,
       `vb-rush-${rush}-${acc}`,
       (c, s) => {
@@ -496,7 +477,7 @@ function rugRush(p: string[]) {
         }
       },
       1.5,
-    ),
+    ), 'fabric'),
   )
   const e = torus(70, 1.8, edge, { y: 1.3, rx: PI / 2 })
   e.scale.z = 0.62
@@ -1261,11 +1242,6 @@ function key(color: string) {
   for (const x of [1.2, 2.2]) k.add(rbox(0.6, 0.4, 0.6, color, { x, y: 0.25, z: -0.7 }, 0.15))
   return k
 }
-function posed<T extends THREE.Object3D>(o: T, x: number, y: number, z: number, ry = 0): T {
-  o.position.set(x, y, z)
-  o.rotation.y = ry
-  return o
-}
 /** 平面轮廓的浅托盘：底板 + 一圈立边（轮廓向内收 rim 当内壁） */
 function shapeTray(outline: Poly, innerScale: number, h: number, color: string) {
   const sh = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)))
@@ -1550,8 +1526,8 @@ function keyLeather(p: string[]) {
   for (const sz of [-1, 1]) g.add(rbox(15, 2.6, 0.4, leather, { z: sz * 5.5, rx: sz * 0.35 }, 0.15))
   for (const sx of [-1, 1]) g.add(rbox(0.4, 2.6, 11, leather, { x: sx * 7.5, rz: -sx * 0.35 }, 0.15))
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(cyl(0.6, 0.6, 0.8, snap, { x: sx * 7.9, y: 1.6, z: sz * 5.9, rz: (-sx * PI) / 2 }, 12))
-  g.add(posed(key(STEEL), -1.4, 0.4, 1.2, 0.3))
-  g.add(posed(key(BRASS), 2, 0.4, -1.4, -0.6))
+  g.add(P(key(STEEL), -1.4, 0.4, 1.2, 0, 0.3))
+  g.add(P(key(BRASS), 2, 0.4, -1.4, 0, -0.6))
   g.add(rbox(3.2, 0.5, 2, acc, { x: 3.6, y: 0.4, z: 2.2, ry: 0.3 }, 0.25))
   return g
 }
@@ -1566,7 +1542,7 @@ function keyBean(p: string[]) {
   })
   const g = G(shapeTray(outline, 0.86, 1.6, ceramic))
   g.add(noOutlineDeep(rbox(4, 0.2, 0.5, acc, { x: -4, y: 1.4, z: -4.1, ry: 0.4 }, 0.1)))
-  g.add(posed(key(STEEL), -1.2, 0.6, -0.8, 0.2))
+  g.add(P(key(STEEL), -1.2, 0.6, -0.8, 0, 0.2))
   g.add(torus(1, 0.3, ringC, { x: 3.4, y: 0.9, z: 1.2, rx: PI / 2 }))
   g.add(cyl(1.2, 1.2, 0.3, BRASS, { x: 4.2, y: 0.6, z: -2 }, 16))
   return g
@@ -1577,8 +1553,8 @@ function keyWood(p: string[]) {
   const [wood, pod, acc] = p
   const g = G(tray(19, 2.4, 12, 0.9, wood))
   g.add(rbox(0.9, 2, 10.4, wood, { x: 2.5 }, 0.3))
-  g.add(posed(key(STEEL), -3.5, 0.9, 1.4, 0.2))
-  g.add(posed(key(BRASS), -3, 0.9, -2, -0.4))
+  g.add(P(key(STEEL), -3.5, 0.9, 1.4, 0, 0.2))
+  g.add(P(key(BRASS), -3, 0.9, -2, 0, -0.4))
   g.add(rbox(5, 2.2, 4, pod, { x: 6, y: 0.9, z: 1.6 }, 1.6))
   g.add(cyl(1.1, 1.1, 0.3, acc, { x: 6, y: 0.9, z: -3 }, 16))
   g.add(cyl(1.1, 1.1, 0.3, acc, { x: 6.4, y: 1.2, z: -2.6 }, 16))
@@ -1596,7 +1572,7 @@ function keyCat(p: string[]) {
     g.add(noOutlineDeep(prism([[sx * 6.5, -2.6], [sx * 6.3, -5.2], [sx * 4.4, -3.7]], 0.3, ear, 1.6)))
     g.add(noOutlineDeep(ball(1.1, ear, { x: sx * 4.6, y: 0.7, z: 3.4 }, [1, 0.2, 0.7])))
   }
-  g.add(posed(key(STEEL), -1, 0.6, 0.6, 0.3))
+  g.add(P(key(STEEL), -1, 0.6, 0.6, 0, 0.3))
   g.add(ball(0.9, bell, { x: -4.4, y: 1.5, z: 1.2 }))
   return g
 }

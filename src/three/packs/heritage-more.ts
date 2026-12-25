@@ -5,27 +5,10 @@ import * as THREE from 'three'
 import { ball, box, cyl, puck, rbox, shade, torus } from '../toon'
 import { rectPoly, type AssetDef, type Poly, type SurfaceDef } from '../kit'
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
-import { PI, at, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, noOutline, range, rod3, sideSlab, smooth, tube, type V2, type V3 } from '../geo'
+import { PI, faceSlab, kunmen, mirrorHalf, ellipseRing, at, bakeMeshes, bentPipe, cappedTube, cylX, cylZ, fitBuild, lathe, litOutlined, mesh, noOutline, range, rod3, sideSlab, smooth, tube, type V2, type V3 } from '../geo'
 import { tagMat } from '../mats'
 import { CL, CN, F, J, define, fronted, type Pal } from '../packkit'
 
-
-
-/** 正面轮廓 [x, y] 挤出的板：厚 t，厚度中心在 z，可以带洞；倒角往里收 */
-function faceSlab(pts: V2[], t: number, color: string, z = 0, holes: V2[][] = [], bevel = Math.min(0.4, t * 0.2)) {
-  const v = (q: V2[]) => q.map(([x, y]) => new THREE.Vector2(x, y))
-  const s = new THREE.Shape(v(pts))
-  for (const h of holes) s.holes.push(new THREE.Path(v(h)))
-  const geo = new THREE.ExtrudeGeometry(s, { depth: t - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 })
-  return mesh(geo.translate(0, 0, z - t / 2 + bevel), color)
-}
-/** 圆 / 椭圆轮廓 */
-const oval = (rx: number, ry: number, cx: number, cy: number, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
-/** 右半边轮廓镜像成整圈（从底边中间走到顶边中间） */
-const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().map(([x, y]): V2 => [-x, y])]
-/** 壸门牙板的轮廓：上沿平，下沿两头垂、中间起尖；半宽 hw，上沿 y，垂下 h */
-const kunmen = (hw: number, y: number, h: number): V2[] =>
-  mirrorHalf([[0, y - h * 0.42], ...smooth([[hw * 0.08, y - h * 0.5], [hw * 0.45, y - h * 0.36], [hw * 0.72, y - h * 0.55], [hw * 0.9, y - h * 0.8], [hw, y - h]], 12), [hw, y]])
 /** 铜面叶 + 吊环：贴在 z 面上 */
 function ringPull(x: number, y: number, z: number, r: number, brass: string) {
   return at(x, y, z, cylZ(r, 0.4, brass, 0, 0, 0.15, 24), ball(r * 0.24, brass, { y: r * 0.32, z: 0.6 }, undefined, [10, 8]), torus(r * 0.44, 0.22, brass, { y: -r * 0.16, z: 0.75 }, PI * 2, [6, 20]))
@@ -375,7 +358,7 @@ function cartelClock(p: string[]) {
   m.add(cylZ(12.2, 3.4, gold, 0, KC.cy, 0.6, 44), at(0, KC.cy, 2.4, torus(11.4, 0.9, gold, {}, PI * 2, [10, 48]), torus(9.9, 0.3, dk, { z: 0.2 }, PI * 2, [6, 44])), cylZ(10.8, 0.6, face, 0, KC.cy, 2.3, 44))
   m.add(romanRing(6.6, 2.5, 0.27, '#33302d', 2.7, 0.3, KC.cy), hand(5.2, 0.7, 308, 3.05, '#33302d', KC.cy), hand(8, 0.55, 54, 3.4, '#33302d', KC.cy), cylZ(0.8, 1.6, gold, 0, KC.cy, 3.1, 14))
   // 摆锤窗：深色椭圆、一圈金线、吊着的摆
-  m.add(faceSlab(oval(4.4, 6, 0, 19.4, 32), 0.6, '#3a322c', 0.75, [], 0.1), tube(oval(4.6, 6.2, 0, 19.4, 32).map(([x, y]): V3 => [x, y, 1.2]), 0.55, gold, { seg: 48, radial: 8, closed: true }), rod3([0, 25, 1.4], [0, 18.6, 1.4], 0.25, gold, 6), cylZ(2, 0.7, gold, 0, 17.6, 1.5, 22))
+  m.add(faceSlab(ellipseRing(4.4, 6, 0, 19.4, 32), 0.6, '#3a322c', 0.75, [], 0.1), tube(ellipseRing(4.6, 6.2, 0, 19.4, 32).map(([x, y]): V3 => [x, y, 1.2]), 0.55, gold, { seg: 48, radial: 8, closed: true }), rod3([0, 25, 1.4], [0, 18.6, 1.4], 0.25, gold, 6), cylZ(2, 0.7, gold, 0, 17.6, 1.5, 22))
   // 卷叶：两边各一串，越往上越收
   for (const s of [-1, 1]) {
     m.add(cappedTube([[s * 6, 12, 0.6], [s * 9.6, 17, 1], [s * 11.6, 23, 1], [s * 9.4, 26.4, 1.2], [s * 7.8, 24.4, 1.2]], 0.9, gold, { seg: 26, radial: 8 }))
@@ -458,7 +441,7 @@ function bowSideboard(p: string[]) {
   for (const s of [-1, 1]) {
     const [cx, w, y, h] = [s * 22.3, 43, 19.2, 50.4]
     const parts: THREE.Object3D[] = [rbox(w, h, 1.4, wood, { x: cx, y, z: z + 0.75 }, 0.4), rbox(w - 9, h - 9, 0.9, shade(wood, 0.03), { x: cx, y: y + 4.5, z: z + 1.5 }, 0.4)]
-    parts.push(rectLine(w - 8, h - 8, cx, y + h / 2, z + 1.6, gold), tube(oval(9, 13, cx, y + h / 2, 32).map(([a, b]): V3 => [a, b, z + 2]), 0.45, gold, { seg: 36, radial: 6, closed: true }))
+    parts.push(rectLine(w - 8, h - 8, cx, y + h / 2, z + 1.6, gold), tube(ellipseRing(9, 13, cx, y + h / 2, 32).map(([a, b]): V3 => [a, b, z + 2]), 0.45, gold, { seg: 36, radial: 6, closed: true }))
     parts.push(...range(5).map((i) => leaf(cx, y + h / 2 - 3.4, z + 2, (i - 2) * 0.5, 6.4 - Math.abs(i - 2) * 0.6, 1.1, gold)), cylZ(0.6, 1, gold, cx - s * 18.8, y + h / 2, z + 1.8, 10), ball(1.1, gold, { x: cx - s * 18.8, y: y + h / 2, z: z + 2.8 }, undefined, [12, 8]))
     g.add(swingDoor(parts, s * 43.8, z + 1.45, s > 0 ? 'right' : 'left', (96 * PI) / 180))
   }
@@ -505,7 +488,7 @@ function shieldChair(p: string[]) {
   for (const s of [-1, 1]) back.add(cappedTube([[s * 17, -4, 0], [s * 16.4, 3, 0], [s * 14.4, 9, 0], [s * 13.6, 14, 0], [s * 14.6, 18.4, 0]], 1.5, wood, { seg: 20, radial: 10 }))
   // 肋：五根，从盾尖散开再收进上沿
   for (const [x, top] of [[-11.6, 45.4], [-5.8, 47.8], [0, 49.4], [5.8, 47.8], [11.6, 45.4]]) back.add(cappedTube([[x * 0.12, 8, 0], [x * 0.5, 17, 0], [x * 1.06, 28, 0], [x * 1.04, 38, 0], [x, top, 0]], 0.8, wood, { seg: 22, radial: 8 }))
-  back.add(lathe([[0.001, 0], [1.6, 0], [0.9, 1.4], [2.6, 4.4], [2.8, 6.4], [1.6, 8], [2, 8.8], [0.001, 9.4]], gold, 18).translateY(24.6).translateZ(0), faceSlab(oval(3.4, 2.2, 0, 10.6, 24), 2.2, wood, 0.1, [], 0.4))
+  back.add(lathe([[0.001, 0], [1.6, 0], [0.9, 1.4], [2.6, 4.4], [2.8, 6.4], [1.6, 8], [2, 8.8], [0.001, 9.4]], gold, 18).translateY(24.6).translateZ(0), faceSlab(ellipseRing(3.4, 2.2, 0, 10.6, 24), 2.2, wood, 0.1, [], 0.4))
   for (const s of [-1, 1]) back.add(leaf(s * 1.4, 47.6, 1.2, s * 1.1, 5, 1.1, gold))
   back.add(ball(1.2, gold, { y: 48.6, z: 1.6 }, undefined, [10, 8]))
   g.add(back)
@@ -519,7 +502,7 @@ function ironClock(p: string[]) {
   const [iron, hands, wood] = p
   const g = new THREE.Group()
   const cy = IC.mount + IC.r
-  const hoop = (r0: number, r1: number, t: number, c: string, z: number) => faceSlab(oval(r1, r1, 0, cy, 72), t, c, z, [oval(r0, r0, 0, cy, 72)], 0.2)
+  const hoop = (r0: number, r1: number, t: number, c: string, z: number) => faceSlab(ellipseRing(r1, r1, 0, cy, 72), t, c, z, [ellipseRing(r0, r0, 0, cy, 72)], 0.2)
   g.add(hoop(29.6, IC.r, 1.4, iron, 0.4), hoop(18.4, 20, 1.2, iron, 0.4), hoop(7, 8.4, 1, iron, 0.4))
   g.add(romanRing(19.8, 10, 1.05, iron, 0.4, 0.8, cy))
   // 分钟刻：外圈上六十枚小铆钉

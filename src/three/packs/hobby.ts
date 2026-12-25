@@ -2,7 +2,7 @@
 // 镜面统一用浅蓝灰 + 少量自发光，加一两道斜向高光条表现反光，不做真实反射。
 
 import * as THREE from 'three'
-import { ball, cached, capsule, cup, cyl, markMirror, puck, rbox, shade, toon, torus, tray } from '../toon'
+import { ball, cached, capsule, cup, cupOuter, cyl, markMirror, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { C, ellipsePoly, glow, paintPanel, rectPoly, rng, shell, slab, type AssetDef, type Poly } from '../kit'
 import { artOverride } from '../artwork'
 import { hollow, swingDoor } from '../cabinetKit'
@@ -968,7 +968,7 @@ function teacupSaucer(p: string[]) {
   g.add(cup(4.6, 2.6, 5.2, 0.35, porc, { y: y0 }))
   g.add(torus(rAt(4.6, 2.6, 5.2, 4.7) + 0.05, 0.12, rim, { y: y0 + 4.7, rx: PI / 2 }))
   // 杯身一圈玫瑰花环
-  g.add(qinghua([[2.6, 0.2], [4.6, 5.02]], [0.5, 4.5], porc, dot, [{ kind: 'rose', y0: 1.2, y1: 4.1, n: 5 }], 32).translateY(y0))
+  g.add(qinghua(cupOuter(4.6, 2.6, 5.2, 0.35), [0.5, 4.5], porc, dot, [{ kind: 'rose', y0: 1.2, y1: 4.1, n: 5 }], 32).translateY(y0))
   g.add(cyl(rAt(4.6, 2.6, 5.2, 4.3) - 0.42, rAt(4.6, 2.6, 5.2, 4.3) - 0.42, 0.3, BLACK_TEA, { y: y0 + 4.0 }, 28))
   g.add(torus(1.4, 0.35, porc, { x: rAt(4.6, 2.6, 5.2, 3.4) + 0.95, y: y0 + 3.3 }))
   return g
@@ -994,7 +994,7 @@ function gaiwan(p: string[]) {
   g.add(cyl(2.0, 2.2, 0.55, porc, { y: 0.3 }, 24))
   g.add(cup(4.8, 2.3, 4.2, 0.3, porc, { y: 0.8 }))
   g.add(
-    qinghua([[2.3, 0.18], [4.8, 4.05]], [0.3, 3.95], porc, pat, [
+    qinghua(cupOuter(4.8, 2.3, 4.2, 0.3), [0.3, 3.95], porc, pat, [
       { kind: 'petals', y0: 0.4, y1: 1.2, n: 14 },
       { kind: 'lotus', y0: 1.4, y1: 3.8, n: 8 },
     ], 32).translateY(0.8),
