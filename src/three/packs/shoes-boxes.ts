@@ -9,8 +9,8 @@
 
 import * as THREE from 'three'
 import { ball, cached, capsule, cyl, nub, puck, rbox, shade, toon, torus } from '../toon'
-import { C, SWING_OPEN, holePanel, movable, paintPanel, rectPoly, rng, shell, slab, type AssetCategory, type AssetDef, type Poly } from '../kit'
-import { G, P, PI, batten, cappedTube, clearDeep, cylX, rod3, type TubeOpts, type V3 } from '../geo'
+import { C, SWING_OPEN, flipBin, flipLevel, holePanel, movable, paintPanel, rectPoly, rng, shell, slab, type AssetCategory, type AssetDef, type FlipBin, type Poly } from '../kit'
+import { G, P, PI, batten, cappedTube, clearDeep, cylX, range, rod3, type TubeOpts, type V3 } from '../geo'
 import { I, J, M, N, R, define, type Build, type Dims, type Pal } from '../packkit'
 import { say, signLang, signSans } from '../signLang'
 
@@ -29,11 +29,6 @@ const TAPE = '#d9b27c'
 // ---------- 定义 ----------
 
 // ---------- 小工具 ----------
-
-/** 竖直的异形板：poly 是 [z, y] 轮廓，板厚 t 沿 x，放在 x0..x0+t */
-function sidePlate(poly: [number, number][], t: number, color: string, x0: number) {
-  return P(slab(poly.map(([zz, yy]): [number, number] => [yy, zz]), t, color), x0 + t, 0, 0, 0, 0, PI / 2)
-}
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const sstep = (a: number, b: number, x: number) => {
@@ -1280,7 +1275,15 @@ function flipDims(n: number): Dims {
   // 进深 = 柜体 + 斗前板 1.8 + 拉手再凸出 0.7（原来没算拉手，模型比声明深 0.7 且偏前）
   return [FLIP.w, r1(FLIP.d + 2.5), n * FLIP.tier + 6 + FLIP.t]
 }
-const flipFloors = (n: number) => Array.from({ length: n }, (_, i) => 6 + i * FLIP.tier + 1.5)
+/** 第 i 层翻斗：铰链在斗底板的顶面、柜体正面 */
+function flipBinAt(n: number, i: number): FlipBin {
+  const [, D, H] = flipDims(n)
+  const dz = -(D - FLIP.d) / 2
+  const hy = 6 + i * FLIP.tier + 1.5
+  const x = FLIP.w / 2 - FLIP.t - 0.3
+  const hz = dz + FLIP.d / 2
+  return { x0: -x, x1: x, hy, hz, front: hz, back: dz - FLIP.d / 2 + 0.8, y: hy + 1.1, lid: i < n - 1 ? hy + FLIP.tier - 1.5 : H - FLIP.t, a: FLIP.a }
+}
 function flipCab(n: number): Build {
   const [, D, H] = flipDims(n)
   const dz = -(D - FLIP.d) / 2
@@ -1297,39 +1300,15 @@ function flipCab(n: number): Build {
       const yb = 6 + i * FLIP.tier
       // 斗底板
       g.add(rbox(w - 2 * t + 0.2, 1.5, d - 0.6, p[1], { y: yb, z: dz + 0.3 }, 0.3))
-      // 翻斗：前板 + 两侧挡板，绕前板底边往外倾
+      // 翻斗：前板 + 门后的斗，绕前板底边往外倾
       const fp = G(rbox(iw, FLIP.panelH, 1.8, p[0], { z: 0.9 }, 0.5), rbox(14, 1.2, 0.8, p[2], { y: FLIP.panelH - 5, z: 2.1 }, 0.4))
-      for (const s of [-1, 1])
-        fp.add(
-          sidePlate(
-            [
-              [-5, 0],
-              [0, 0],
-              [0, FLIP.panelH * 0.95],
-              [-2.5, FLIP.panelH * 0.95],
-            ],
-            0.8,
-            p[1],
-            s > 0 ? iw / 2 - 0.8 : -iw / 2,
-          ),
-        )
+      fp.add(flipBin(flipBinAt(n, i), p[1]))
       g.add(movable(P(fp, 0, yb + 1.5, pivotZ), { kind: 'flap', angle: FLIP.a }))
     }
     return g
   }
 }
-function flipSurfaces(n: number): Surf[] {
-  const [, D, H] = flipDims(n)
-  const dz = -(D - FLIP.d) / 2
-  const xi = (FLIP.w - 2 * FLIP.t - 0.6) / 2 - 0.8
-  const fl = flipFloors(n)
-  return fl.map((y, i) => ({
-    y,
-    shape: [rectPoly(-xi, dz - FLIP.d / 2 + 0.6, xi, dz + FLIP.d / 2 - 0.3)],
-    h: r1((i < n - 1 ? fl[i + 1] - 1.5 : H - FLIP.t) - y),
-    inside: true,
-  }))
-}
+const flipSurfaces = (n: number): Surf[] => range(n).map((i) => flipLevel(flipBinAt(n, i)))
 
 // --- 玄关开放格 ---
 

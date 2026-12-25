@@ -72,6 +72,7 @@ export function resizedMeta<T extends AssetMeta>(base: T, id: string, w: number,
       ...(s.shape ? { shape: poly(s.shape) } : {}),
       ...(s.slide ? { slide: s.slide * mz.k } : {}),
       ...(s.slideX ? { slideX: s.slideX * mx.k } : {}),
+      ...(s.tilt ? { tilt: { ...s.tilt, z: mz.at(s.tilt.z) } } : {}),
     }))
   return { out, mx, mz }
 }

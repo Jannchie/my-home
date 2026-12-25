@@ -97,7 +97,7 @@ export function shiftDeclared(extra: Partial<AssetDef>, [dx, dy, dz]: [number, n
   const out: Partial<AssetDef> = { ...extra }
   if (extra.surface !== undefined) out.surface = r(extra.surface + dy)
   if (extra.surfaceShape) out.surfaceShape = extra.surfaceShape.map(poly)
-  if (extra.surfaces) out.surfaces = extra.surfaces.map((l) => ({ ...l, y: r(l.y + dy), ...(l.shape ? { shape: l.shape.map(poly) } : {}) }))
+  if (extra.surfaces) out.surfaces = extra.surfaces.map((l) => ({ ...l, y: r(l.y + dy), ...(l.shape ? { shape: l.shape.map(poly) } : {}), ...(l.tilt ? { tilt: { ...l.tilt, y: r(l.tilt.y + dy), z: r(l.tilt.z + dz) } } : {}) }))
   if (extra.screens) out.screens = extra.screens.map((s) => ({ ...s, x: r(s.x + dx), y: r(s.y + dy), z: r(s.z + dz) }))
   return out
 }

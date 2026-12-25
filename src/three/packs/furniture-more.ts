@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { ball, cached, cup, cyl, markMirror, puck, rbox, shade, toon, torus, tray } from '../toon'
 import { duvet as duvetMesh, pillowMesh } from '../bedding'
-import { C, SWING_OPEN, gridHoles, hangingPipe, holePanel, innards, legs, movable, paintPanel, pipeHook, rectPoly, shell, slab, type AssetDef, type DoorMotion, type Hole, type Poly, type SurfaceDef } from '../kit'
+import { C, SWING_OPEN, flipBin, flipLevel, gridHoles, hangingPipe, holePanel, innards, legs, movable, paintPanel, pipeHook, rectPoly, shell, slab, type AssetDef, type DoorMotion, type FlipBin, type Hole, type Poly, type SurfaceDef } from '../kit'
 import { batten, cylX, cylZ, glassPane, lit, meshWith, rod3, type V3 } from '../geo'
 import { hollow } from '../cabinetKit'
 import { I, J, M, N, R, withPals, type Pal3 } from '../packkit'
@@ -1056,7 +1056,12 @@ function hallTree(p: string[]) {
   return g
 }
 
-/** 翻斗鞋柜：超薄，空心柜体，每层一扇底边铰链的翻门 */
+/** 第 i 层翻斗：铰链在这层底板的顶面、翻门背面 */
+const tiltBin = (i: number): FlipBin => {
+  const hy = 11.6 + i * 36
+  return { x0: -38, x1: 38, hy, hz: 10.6, front: 10.6, back: -11.3, y: hy + 1.1, lid: hy + 34.4, a: (32 * Math.PI) / 180 }
+}
+/** 翻斗鞋柜：超薄，空心柜体，每层一扇底边铰链的翻门，门后带斗 */
 function tiltShoe(tiers: number, p: string[]) {
   const [main, sub, acc] = p
   const g = new THREE.Group()
@@ -1071,7 +1076,10 @@ function tiltShoe(tiers: number, p: string[]) {
   for (let i = 0; i < tiers; i++) {
     g.add(rbox(77, 1.6, 22.4, shade(main, 0.04), { y: legH + i * dh, z: -1.2 }, 0.3))
     const y = legH + 1 + i * dh + 0.6
-    g.add(flapAt([rbox(77, dh - 1.2, 1.6, sub, { y, z: 11.4 }, 0.6), rbox(24, 1.5, 1.6, acc, { y: y + dh - 7, z: 12.8 }, 0.6)], y, 10.6, (32 * Math.PI) / 180))
+    const bin = tiltBin(i)
+    const flap = flapAt([rbox(77, dh - 1.2, 1.6, sub, { y, z: 11.4 }, 0.6), rbox(24, 1.5, 1.6, acc, { y: y + dh - 7, z: 12.8 }, 0.6)], bin.hy, bin.hz, bin.a)
+    flap.add(flipBin(bin, shade(main, 0.04)))
+    g.add(flap)
   }
   return g
 }
@@ -1966,7 +1974,7 @@ export const FURNITURE_MORE: AssetDef[] = [
     ['modern', M.char, M.light, M.silver],
   ]),
   ...[2, 3].map((n) =>
-    withPals({ id: `fm-tilt-shoe-${n}`, name: '翻斗鞋柜', sizeLabel: `${n} 层`, category: 'entrance', w: 80, d: 27, h: 12 + n * 36, surface: 12 + n * 36, surfaces: Array.from({ length: n }, (_, i) => ({ y: 11.6 + i * 36, h: 33, inside: true, shape: [r(-38, -11.5, 38, 9.5)] })), openable: true, styles: ['modern', 'nordic', 'cute'], build: (p) => tiltShoe(n, p) }, [
+    withPals({ id: `fm-tilt-shoe-${n}`, name: '翻斗鞋柜', sizeLabel: `${n} 层`, category: 'entrance', w: 80, d: 27, h: 12 + n * 36, surface: 12 + n * 36, surfaces: Array.from({ length: n }, (_, i) => flipLevel(tiltBin(i))), openable: true, styles: ['modern', 'nordic', 'cute'], build: (p) => tiltShoe(n, p) }, [
       ['modern', M.white, M.white, M.black],
       ['modern', M.char, M.gray, M.silver],
       ['nordic', N.white, N.oak, N.oak],

@@ -675,6 +675,7 @@ function levelIssues(def: AssetDef, root: THREE.Object3D, parts: Part[]): LevelI
     inside: boolean
     dx: number
     dz: number
+    tilt?: boolean
   }
   const full: Poly = [
     [-def.w / 2, -def.d / 2],
@@ -685,7 +686,7 @@ function levelIssues(def: AssetDef, root: THREE.Object3D, parts: Part[]): LevelI
   const ls: L[] = []
   if (def.surface && !hasTag(def, 'bed')) ls.push({ id: 'top', y: def.surface, h: Infinity, polys: def.surfaceShape ?? [full], inside: false, dx: 0, dz: 0 })
   def.surfaces?.forEach((s, i) => {
-    if ((s.kind ?? 'shelf') === 'shelf') ls.push({ id: i, y: s.y, h: s.h ?? Infinity, polys: s.shape ?? [full], inside: !!s.inside, dx: s.slideX ?? 0, dz: s.slide ?? 0 })
+    if ((s.kind ?? 'shelf') === 'shelf') ls.push({ id: i, y: s.y, h: s.h ?? Infinity, polys: s.shape ?? [full], inside: !!s.inside, dx: s.slideX ?? 0, dz: s.slide ?? 0, tilt: !!s.tilt })
   })
   if (!ls.length) return []
   const out: LevelIssue[] = []
@@ -791,7 +792,8 @@ function levelIssues(def: AssetDef, root: THREE.Object3D, parts: Part[]): LevelI
     float(l)
   }
   // 最后才摆成打开的样子：别的检查用的是关着的零件
-  const behind = ls.filter((l) => l.inside || l.dx || l.dz)
+  // 翻斗里的层跟着翻斗一起翻，里面的东西和斗不会相对移动（会不会扫到隔板见 test/flip-bins.spec.ts）
+  const behind = ls.filter((l) => !l.tilt && (l.inside || l.dx || l.dz))
   if (def.openable && behind.length) {
     poseDoors(root, true)
     const moved = partsOf(root).filter((p) => p.door)

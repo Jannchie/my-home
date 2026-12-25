@@ -41,7 +41,9 @@ import { disposeUnshared } from '../three/toon'
 import { isWallMounted, poseDoors } from '../three/kit'
 import { triCount } from '../three/geo'
 import { drawerSlots } from '../three/drawers'
-import { Openers, doorIdOf, type OpenKey } from '../three/openers'
+import { binContents, tiltWithBin } from '../three/tilt'
+import type { Tilt } from '../three/assetMeta'
+import { Openers, doorIdOf, furnKey, type OpenKey } from '../three/openers'
 import { takeOverDevices, wallDeviceKey, type WallDeviceKind } from '../three/wallDevices'
 import { drawerContents, slideOffset } from '../cabinet'
 import { useThumbs } from '../three/thumbs'
@@ -388,6 +390,8 @@ const objs = new Map<string, { obj: THREE.Group; key: string; open: boolean }>()
 const openers = new Openers(onDrawerPart)
 /** 跟着拉开的抽屉挪的东西：家具 id → 平面上的偏移、是哪件柜子的抽屉 */
 const drawerShift = new Map<string, { x: number; y: number; owner: string }>()
+/** 跟着翻斗翻的东西：家具 id → 转轴、翻了多少（0..1）、是哪件柜子的翻斗 */
+const binTilt = new Map<string, { tilt: Tilt; k: number; owner: string }>()
 /** 某个抽屉里的东西（家具 id:部件下标 → 那一格里的东西）：拉开 / 推回的动画每帧都要，户型变了（syncFurniture）就清掉 */
 const drawerItems = new Map<string, Furniture[]>()
 /** 收在柜子里的东西：柜子 id → 柜子本身、关着时藏起来的东西（家具 id），户型 / 家具变了（syncFurniture）重算；见 applyShut */
@@ -406,10 +410,21 @@ function onDrawerPart(id: string, part: number, v: number, base: number) {
   if (!f || !o || !def?.surfaces) return
   const i = drawerSlots(f.asset, o.obj.children[0]).get(part)
   if (i === undefined) return
-  const { dx, dy } = slideOffset(f, 0, (v - base) * (def.surfaces[i].slide ?? 0))
   const ik = `${id}:${part}`
   let items = drawerItems.get(ik)
   if (!items) drawerItems.set(ik, (items = drawerContents(raw, f, i)))
+  const { tilt, slide = 0 } = def.surfaces[i]
+  if (tilt) {
+    for (const c of items) {
+      if (v > 0) binTilt.set(c.id, { tilt, k: v, owner: id })
+      else binTilt.delete(c.id)
+      const co = objs.get(c.id)
+      if (co) placeShifted(co.obj, raw, c)
+    }
+    dirty = true
+    return
+  }
+  const { dx, dy } = slideOffset(f, 0, (v - base) * slide)
   for (const c of items) {
     if (Math.abs(dx) + Math.abs(dy) < 1e-3) drawerShift.delete(c.id)
     else drawerShift.set(c.id, { x: dx, y: dy, owner: id })
@@ -425,11 +440,14 @@ function onDrawerPart(id: string, part: number, v: number, base: number) {
  */
 function placeShifted(obj: THREE.Object3D, p: Plan, f: Furniture, onlyIfMoved = false) {
   const sh = drawerShift.get(f.id)
+  const bt = binTilt.get(f.id)
   const sink = bedSink.get(f.id) ?? 0
-  const sig = `${f.x},${f.y},${f.rot},${f.z ?? 0},${f.floor ?? ''},${f.spin ?? 0},${f.asset},${sh?.x ?? 0},${sh?.y ?? 0},${sink}`
+  const sig = `${f.x},${f.y},${f.rot},${f.z ?? 0},${f.floor ?? ''},${f.spin ?? 0},${f.asset},${sh?.x ?? 0},${sh?.y ?? 0},${sink},${bt?.k ?? 0},${bt?.owner ?? ''}`
   if (onlyIfMoved && obj.userData.placedAt === sig) return
   obj.userData.placedAt = sig
   placeFurniture(obj, p, f)
+  const bin = bt && objs.get(bt.owner)
+  if (bin) tiltWithBin(obj, bin.obj, bt.tilt, bt.k)
   if (!sh && !sink) return
   if (sh) {
     obj.position.x += sh.x
@@ -505,6 +523,31 @@ function settleOnBeds(p: Plan) {
       const o = objs.get(id)
       if (f && o) placeShifted(o.obj, p, f)
     }
+}
+
+/** 开着的翻斗柜里的东西按翻斗现在开到多少翻好（家具、开合变了就重算）；不在翻斗里了的放平 */
+function syncBins(p: Plan) {
+  const next: typeof binTilt = new Map()
+  for (const cab of p.furniture) {
+    const o = objs.get(cab.id)
+    if (!o || !openers.anyOpen(cab.id) || !ASSET_MAP.get(cab.asset)?.surfaces?.some((s) => s.tilt)) continue
+    const slots = [...drawerSlots(cab.asset, o.obj.children[0])]
+    for (const [i, tilt, items] of binContents(p, cab)) {
+      const part = slots.find(([, s]) => s === i)?.[0]
+      const k = part === undefined ? 0 : openers.value(furnKey(cab.id, part))
+      if (k) for (const c of items) next.set(c.id, { tilt, k, owner: cab.id })
+    }
+  }
+  const touched = new Set([...binTilt.keys(), ...next.keys()])
+  if (!touched.size) return
+  binTilt.clear()
+  for (const [id, t] of next) binTilt.set(id, t)
+  for (const f of p.furniture) {
+    const o = touched.has(f.id) ? objs.get(f.id) : undefined
+    if (!o) continue
+    // 柜子挪了：东西的签名没变也要跟着新的转轴重摆
+    placeShifted(o.obj, p, f)
+  }
 }
 
 /** 某件柜子的抽屉带着挪的东西，全部放回原处（存档里的位置） */
@@ -920,6 +963,7 @@ function rebuildHouse() {
     const o = objs.get(f.id)
     if (o) placeShifted(o.obj, raw, f)
   }
+  syncBins(raw)
   applyXray()
   syncActors()
   prewarmFloorFade()
@@ -991,6 +1035,7 @@ function syncFurniture() {
       clearShifts(id)
       drawerShift.delete(id)
     }
+  syncBins(p)
   furnSyncVer++
   settleOnBeds(p)
   updateRing()

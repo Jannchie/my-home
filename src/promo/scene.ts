@@ -11,6 +11,7 @@ import { disposeUnshared } from '../three/toon'
 import { ASSET_MAP } from '../three/assets'
 import { bbox, type Furniture, type Plan } from '../model'
 import { floorHeight } from '../floors'
+import { tiltOpenBins } from '../three/tilt'
 
 export const CUT_H = 60
 
@@ -46,6 +47,9 @@ export class HouseSet {
       this.furnRoot.add(obj)
       this.furn.push({ f, obj, base: obj.position.clone() })
     }
+    const byId = new Map(this.furn.map((o) => [o.f.id, o]))
+    tiltOpenBins(plan, (id) => byId.get(id)?.obj)
+    for (const o of this.furn) o.base.copy(o.obj.position)
     this.root.add(this.house, this.furnRoot)
     this.house.traverse((o) => {
       const m = o as THREE.Mesh

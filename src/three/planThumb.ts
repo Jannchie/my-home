@@ -10,6 +10,7 @@ import { buildBuilding } from './building'
 import { disposeUnshared } from './toon'
 import { createStage, fitSun, frameCamera, type Stage } from './stage'
 import { bbox, ROOM_KINDS, type Plan } from '../model'
+import { tiltOpenBins } from './tilt'
 
 export const THUMB_W = 640
 export const THUMB_H = 400
@@ -55,12 +56,15 @@ function renderOffscreen(p: Plan, wallH: number): HTMLCanvasElement | null {
   const { root: house, floors } = buildBuilding(p, wallH)
   root.add(house)
   const furn: THREE.Object3D[] = []
+  const byId = new Map<string, THREE.Object3D>()
   for (const f of p.furniture) {
     const o = furnitureModel(f)
     placeFurniture(o, p, f)
     root.add(o)
     furn.push(o)
+    byId.set(f.id, o)
   }
+  tiltOpenBins(p, (id) => byId.get(id))
   s.scene.add(root)
   try {
     const box = new THREE.Box3().setFromObject(house)

@@ -21,6 +21,8 @@ import { isMultiFloor } from '/src/floors'
 import { isWallMounted } from '/src/three/assetMeta'
 import { clipPoint, solidOf, soupOf, soupOfObject, type Solid, type Soup } from '/src/three/meshclip'
 import { dentDepth, dentDuvets, duvetsIn, restHeight, restPoints } from '/src/three/bedding'
+import { binContents, tiltWithBin } from '/src/three/tilt'
+import type { Tilt } from '/src/three/assetMeta'
 import { layerOf } from '/src/occupancy'
 import { hasTag } from '/src/three/tags'
 import { propsOn, propsOnTop, toLocal, toWorld } from '/src/surface'
@@ -46,6 +48,12 @@ function itemOf(plan: Parameters<typeof placeFurniture>[1], f: Furniture, bed: R
   const o = new THREE.Object3D()
   placeFurniture(o, plan, f)
   o.position.y += bed.sink.get(f.id) ?? 0
+  const bin = bed.bins.get(f.id)
+  if (bin) {
+    const c = new THREE.Object3D()
+    placeFurniture(c, plan, bin[0])
+    tiltWithBin(o, c, bin[1], 1)
+  }
   o.updateMatrixWorld(true)
   // 贴墙的绿植：枝叶越过墙面的部分往房间里弯（沙盘里就是这样画的）
   if (isPlant(f.asset)) {
@@ -97,7 +105,10 @@ function settled(plan: Parameters<typeof placeFurniture>[1]) {
       for (const x of [c, ...propsOn(plan, c)]) sink.set(x.id, y === null ? 0 : Math.max(-12, Math.min(6, y - ref)))
     }
   }
-  return { soups, sink }
+  /** 开着的翻斗柜里的东西跟着翻斗翻：家具 id → [柜子, 转轴] */
+  const bins = new Map<string, [Furniture, Tilt]>()
+  for (const cab of plan.furniture) if (cab.open) for (const [, t, items] of binContents(plan, cab)) for (const c of items) bins.set(c.id, [cab, t])
+  return { soups, sink, bins }
 }
 const duvetful = new Map<string, boolean>()
 function hasDuvet(asset: string) {

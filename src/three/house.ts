@@ -2208,6 +2208,8 @@ const ceilingLift = (plan: Plan, floor: string) => floorHeight(plan, floor) - CE
  * plan 传整份户型或那一层的子户型都行。吸顶灯素材再抬到所在楼层的天花板下（ceilingLift）。
  */
 export function placeFurniture(obj: THREE.Object3D, plan: Plan, fu: Pick<Furniture, 'x' | 'y' | 'rot' | 'z' | 'floor'> & Partial<Pick<Furniture, 'asset' | 'spin'>>) {
+  // 上次可能跟着翻斗翻过（tilt.ts）
+  obj.rotation.set(0, 0, 0)
   if (isMultiFloor(plan)) {
     const room = roomAt(plan, { x: fu.x, y: fu.y }, fu.floor ?? null)
     const elev = floorElevation(plan, floorOf(plan, fu))

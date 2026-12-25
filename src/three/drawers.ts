@@ -1,4 +1,4 @@
-// 抽屉格和抽屉部件的对应：素材的 surfaces 里抽屉格（slide）只记了位置，模型里的抽屉（kit.ts movable 'drawer'）只记了动作，
+// 抽屉格（和翻斗里的格）对应哪个部件：素材的 surfaces 里抽屉格（slide）只记了位置，模型里的抽屉（kit.ts movable 'drawer'）只记了动作，
 // 两边按几何对上——抽屉格（关着时）的中心落在哪个抽屉盒里，就是哪个抽屉的格。
 // 沙盘里单独拉开一个抽屉时（openers.ts），靠它找出要跟着挪的那一格里的东西。
 
@@ -37,13 +37,14 @@ export function drawerSlots(asset: string, model: THREE.Object3D) {
   cache.set(asset, m)
   const def = ASSET_MAP.get(asset)
   if (!def?.surfaces) return m
-  const boxes = doorParts(model).map((o) => ((o.userData.door as DoorMotion).kind === 'drawer' ? closedBox(o, model) : null))
+  const parts = doorParts(model)
+  const boxes = parts.map((o) => (['drawer', 'flap'].includes((o.userData.door as DoorMotion).kind) ? closedBox(o, model) : null))
   def.surfaces.forEach((sf, i) => {
-    if (!sf.slide || !sf.shape?.length) return
+    if ((!sf.slide && !sf.tilt) || !sf.shape?.length) return
     const b = new THREE.Box2().setFromPoints(sf.shape.flat().map(([x, z]) => new THREE.Vector2(x, z)))
     const c = b.getCenter(new THREE.Vector2())
     const p = new THREE.Vector3(c.x, sf.y + 0.5, c.y)
-    const k = boxes.findIndex((bx) => !!bx?.containsPoint(p))
+    const k = boxes.findIndex((bx, n) => !!bx?.containsPoint(p) && ((parts[n].userData.door as DoorMotion).kind === 'flap') === !!sf.tilt)
     if (k >= 0 && !m!.has(k)) m!.set(k, i)
   })
   return m

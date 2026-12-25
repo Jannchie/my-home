@@ -206,6 +206,7 @@ export type Poly = [number, number][]
  *   glass ：柜门是玻璃的，关着也看得见里面（展示柜、玻璃门食器棚）：仍按展示格对待
  *   slide ：抽屉格，打开时随抽屉往前（+z）拉出这么多 cm；里面的东西跟着抽屉走（cabinet.ts setOpen）
  *   slideX：往侧面拉的抽屉（床侧抽屉）：打开时沿 x 拉出这么多 cm（可以为负）
+ *   tilt  ：翻斗里的格：打开时绕 (y, z) 处的横轴往前翻 a 弧度，里面的东西跟着翻斗一起翻（three/tilt.ts，只影响画面，存档位置不变）
  */
 export interface SurfaceDef {
   y: number
@@ -216,6 +217,14 @@ export interface SurfaceDef {
   glass?: boolean
   slide?: number
   slideX?: number
+  tilt?: Tilt
+}
+
+/** 翻斗的转轴（素材局部坐标的 y、z，沿 x 方向）和开到底的角度（弧度，正角 = 往前翻） */
+export interface Tilt {
+  y: number
+  z: number
+  a: number
 }
 
 /** 素材的数据部分（不含模型构建）：平面图、一键布置的规则、素材库筛选只读这些 */

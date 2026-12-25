@@ -13,7 +13,7 @@
 import * as THREE from 'three'
 import { cached, cyl, gradientMap, rbox, shade, toon, useAnisotropy } from './toon'
 import { syncMatrix } from './matrices'
-import { G } from './geo'
+import { G, sideSlab } from './geo'
 
 export * from './assetMeta'
 import { rectPoly, type Poly, type SurfaceDef } from './assetMeta'
@@ -673,6 +673,69 @@ export function drawerBox(o: { x0: number; x1: number; y0: number; y1: number; z
   if (o.knob !== false) g.add(rbox(Math.min(10, w * 0.3), 1.2, 1.4, o.knob ?? '#c9ced6', { y: Math.max(1, h / 2 - 0.6), z: 0.7 }, 0.4))
   g.position.set((o.x0 + o.x1) / 2, o.y0 + gap, o.z)
   return movable(g, { kind: 'drawer', dz: o.pull ?? drawerPull(o.depth) })
+}
+
+// 翻斗：翻门背后的斗（斗底 + 两侧挡板 + 后沿），跟着门一起往前翻，鞋放在斗里
+
+/** 翻斗的几何，都是柜子坐标；关着时斗底是平的 */
+export interface FlipBin {
+  x0: number
+  x1: number
+  /** 铰链轴 */
+  hy: number
+  hz: number
+  /** 门板背面 */
+  front: number
+  /** 斗最多往后伸到哪（柜子背板前面） */
+  back: number
+  /** 斗底的顶面（东西站的高度） */
+  y: number
+  /** 上面那块隔板的底面：斗和斗里的东西翻的时候都不能扫到它 */
+  lid: number
+  /** 翻开的角度（弧度） */
+  a: number
+}
+const BIN_T = 0.8
+/** 斗的后沿离轴多远、里面放得下多高：后上角翻起来画的弧要在上面那块隔板以下。柜子很深时斗不做满，留出放得下鞋的高度 */
+function binSize(o: FlipBin) {
+  const r = o.lid - o.hy - 0.6
+  const up = o.y - o.hy
+  const reach = Math.min(o.hz - o.back, Math.sqrt(Math.max(1, r * r - (20 + up) ** 2)) + BIN_T)
+  return { r, reach, h: Math.floor((Math.sqrt(r * r - (reach - BIN_T) ** 2) - up) * 10) / 10 }
+}
+/** 翻斗的斗身（加进翻门的 Group：原点在铰链轴上，x 以 ox 为 0）；关严时不画 */
+export function flipBin(o: FlipBin, color: string, ox = (o.x0 + o.x1) / 2) {
+  const { r, reach } = binSize(o)
+  const g = innards(new THREE.Group())
+  const f = o.front - o.hz
+  const w = o.x1 - o.x0
+  const cx = (o.x0 + o.x1) / 2 - ox
+  const y0 = o.y - o.hy - BIN_T
+  const lip = 7
+  g.add(rbox(w - BIN_T * 2 + 0.2, BIN_T, reach + f - 0.2, color, { x: cx, y: y0, z: (f - reach + 0.2) / 2 }, 0.2))
+  g.add(rbox(w - BIN_T * 2 + 0.2, lip, BIN_T, color, { x: cx, y: y0 + 0.1, z: -reach + BIN_T / 2 }, 0.2))
+  const top = Math.min(r - 3, (o.lid - o.hy) * 0.8)
+  for (const s of [-1, 1])
+    g.add(
+      sideSlab(
+        [
+          [-reach, y0],
+          [f + 0.2, y0],
+          [f + 0.2, top],
+          [f - 5, top],
+          [-reach, y0 + lip + 0.3],
+        ],
+        BIN_T,
+        color,
+        cx + s * (w / 2 - BIN_T / 2),
+      ),
+    )
+  return g
+}
+/** 翻斗里的可摆放层（和 flipBin 同样的参数） */
+export function flipLevel(o: FlipBin): SurfaceDef {
+  const { reach, h } = binSize(o)
+  return { y: o.y, h, inside: true, shape: [rectPoly(o.x0 + BIN_T + 0.2, o.hz - reach + BIN_T + 0.2, o.x1 - BIN_T - 0.2, o.front - 0.2)], tilt: { y: o.hy, z: o.hz, a: o.a } }
 }
 
 /** 抽屉默认拉出多少 */

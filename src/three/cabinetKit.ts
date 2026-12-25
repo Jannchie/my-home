@@ -12,7 +12,7 @@
 
 import * as THREE from 'three'
 import { cyl, markMirror, rbox, shade, toon } from './toon'
-import { SWING_OPEN, carcass, doorRow, drawerBox, drawerLevel, flapDoor, hangingPipe, innards, movable, pipeHook, rectPoly, shelvesIn, slidingDoors, type SurfaceDef } from './kit'
+import { SWING_OPEN, carcass, doorRow, drawerBox, drawerLevel, flapDoor, flipBin, flipLevel, hangingPipe, innards, movable, pipeHook, rectPoly, shelvesIn, slidingDoors, type FlipBin, type SurfaceDef } from './kit'
 
 export type DoorStyle = 'flat' | 'frame' | 'louver' | 'glass' | 'fusuma' | 'mirror' | 'slat' | 'cane'
 
@@ -64,6 +64,26 @@ function floors(s: CabSpec) {
 function inner(s: CabSpec) {
   const t = s.t ?? 1.8
   return { x0: -s.w / 2 + t + 0.4, x1: s.w / 2 - t - 0.4, z0: -s.d / 2 + t + 0.4, z1: s.d / 2 - frontDepth(s) - 0.8 }
+}
+
+/** 翻斗段（flaps）第 k 个翻斗：铰链和 flapDoor 的一致（门板厚 DOOR_T、缝 0.3） */
+function flapBin(s: CabSpec, i: number, k: number): FlipBin {
+  const t = s.t ?? 1.8
+  const sec = s.sections[i]
+  const dw = s.w / (sec.n ?? 1)
+  const side = s.w / 2 - t - 0.3
+  const hz = s.d / 2 - DOOR_T / 2
+  return {
+    x0: Math.max(-side, -s.w / 2 + dw * k + 0.6),
+    x1: Math.min(side, -s.w / 2 + dw * (k + 1) - 0.6),
+    hy: (i === 0 ? (s.base ?? 0) : s.sections[i - 1].y1 + t / 2) + 0.3,
+    hz,
+    front: hz - DOOR_T / 2,
+    back: -s.d / 2 + t + 0.4,
+    y: floors(s)[i] + 1.1,
+    lid: sec.y1,
+    a: ((sec.flap ?? 35) * Math.PI) / 180,
+  }
 }
 
 /** 挂衣杆的进深位置 */
@@ -181,7 +201,12 @@ export function cabinetModel(s: CabSpec, p: string[]) {
     else if (sec.front === 'flaps') {
       const n = sec.n ?? 1
       const dw = s.w / n
-      for (let k = 0; k < n; k++) g.add(flapDoor({ x0: -s.w / 2 + dw * k, x1: -s.w / 2 + dw * (k + 1), y0, y1, z, color: door, hinge: 'bottom', knob: accent, angle: ((sec.flap ?? 35) * Math.PI) / 180 }))
+      for (let k = 0; k < n; k++) {
+        const bin = flapBin(s, i, k)
+        const flap = flapDoor({ x0: -s.w / 2 + dw * k, x1: -s.w / 2 + dw * (k + 1), y0, y1, z, color: door, hinge: 'bottom', knob: accent, angle: bin.a })
+        flap.add(flipBin(bin, inBody, flap.position.x))
+        g.add(flap)
+      }
     } else if (sec.front === 'drawers') {
       const n = sec.n ?? 1
       const rows = sec.rows ?? 1
@@ -219,6 +244,10 @@ export function cabinetSurfaces(s: CabSpec): SurfaceDef[] {
       const dw = s.w / n
       const dh = (y1 - y0) / rows
       for (let rr = 0; rr < rows; rr++) for (let k = 0; k < n; k++) out.push(drawerLevel({ x0: -s.w / 2 + dw * k, x1: -s.w / 2 + dw * (k + 1), y0: y0 + dh * rr, y1: y0 + dh * (rr + 1), z: s.d / 2, depth: s.d - frontDepth(s) - t - 1 }))
+      return
+    }
+    if (f.front === 'flaps') {
+      for (let k = 0; k < (f.n ?? 1); k++) out.push(flipLevel(flapBin(s, i, k)))
       return
     }
     const inside = f.front !== 'open'
