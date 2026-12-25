@@ -740,12 +740,14 @@ function poolTable([wood, felt, rail]: string[]) {
   for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) g.add(rbox(9, 62, 9, wood, { x: sx * 100, z: sz * 50 }, 1.5))
   g.add(rbox(226, 14, 126, wood, { y: 62 }, 2))
   g.add(rbox(206, 1, 106, felt, { y: 76 }, 0.3))
+  // 外圈一道木沿连着，里面的边库在四角和长边正中断开，露出袋口（以前边库整圈盖住了大半个袋口）
   for (const s of [-1, 1]) {
-    g.add(rbox(226, 5, 10, rail, { y: 76, z: s * 58 }, 1))
-    g.add(rbox(10, 5, 106, rail, { x: s * 108, y: 76 }, 1))
+    g.add(rbox(226, 5, 3.4, rail, { y: 76, z: s * 61.3 }, 0.8))
+    g.add(rbox(3.4, 5, 120, rail, { x: s * 111.3, y: 76 }, 0.8))
+    for (const sx of [-1, 1]) g.add(rbox(89, 4.7, 7.4, rail, { x: sx * 51.5, y: 76, z: s * 56.7 }, 1))
+    g.add(rbox(7.4, 4.7, 92, rail, { x: s * 106.7, y: 76 }, 1))
   }
-  // 袋口
-  for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) g.add(noOutline(cyl(4.2, 4.2, 0.6, '#1d1d1f', { x: sx * 103, y: 76.9, z: sz * 53 }, 16)))
+  for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) g.add(noOutline(cyl(7, 7, 0.6, '#1d1d1f', { x: sx * 103.5, y: 76.6, z: sz * (sx ? 53.5 : 55.5) }, 20)))
   // 三角摆好的球 + 母球
   const cols = ['#e3b549', '#3d6fb8', '#c8473a', '#6b4ea0', '#e2702f', '#2f8a5a', '#7a2e3a', '#26262a']
   let k = 0
