@@ -386,10 +386,19 @@ export class Decorator {
     }
     const all = bodies()
     // 立着的东西边上咬进设备（橱柜、洗面台…）、开着的门扇、窗框一两厘米的，也挪开；餐桌那一套里的椅子单独挪一点不要紧
+    // 桌子前面的椅子紧挨着桌沿：桌子单独挪会顶到椅子，就带着椅子一起挪
+    const shift = (v: Furniture) => {
+      if (this.nudge(v, clear)) return true
+      const def = ASSET_MAP.get(v.asset)
+      if (!def || !hasTag(def, 'table', 'desk')) return false
+      const near = grow(footprint(v.asset, v.x, v.y, v.rot), 5)
+      const seats = bodies().filter((b) => b.layer === 'floor' && hasTag(b.def, 'seat', 'dining-seat') && this.out.includes(b.f) && boxesOverlap(near, b.box))
+      return seats.length > 0 && this.nudge(v, clear, SHIFTS, seats.map((b) => b.f))
+    }
     const offSolid = (bs: Body[]) => {
       for (const b of bs) {
         const pinned = this.fixed.has(b.f.id)
-        if ((pinned && !hasTag(b.def, 'seat', 'dining-seat')) || !intoFixture(b) || this.nudge(b.f, clear)) continue
+        if ((pinned && !hasTag(b.def, 'seat', 'dining-seat')) || !intoFixture(b) || shift(b.f)) continue
         // 两头都卡死挪不开（橱柜和门扇之间的空当比它窄），又咬进去一公分以上：这里本来就放不下，换个地方
         if (!pinned && intoFixture(b, 1) && this.recipes.has(b.f.id) && this.out.includes(b.f)) this.relocate(b.f.id, (g) => !this.occ.audit(g, this.fixed).length && clear([g]))
       }
@@ -403,7 +412,7 @@ export class Decorator {
         // 动的是支撑链最底下那件：后摆的、不固定的先
         const roots = [a, b].map((x) => this.out.find((f) => f.id === rootOf(x.f))).filter((f): f is Furniture => !!f)
         const order = [...roots].sort((x, y) => Number(this.fixed.has(x.id)) - Number(this.fixed.has(y.id)))
-        if (order.some((v) => this.nudge(v, clear))) continue
+        if (order.some(shift)) continue
         // 椅子扶手、靠背顶在桌沿上：往后再拉开一些，不为这个把整套桌椅重摆
         const seat = [a, b].find((x) => hasTag(x.def, 'seat', 'dining-seat') && order.includes(x.f))
         if (seat && this.nudge(seat.f, clear, PULLS.map((k) => mul(frontDir(seat.f.rot), -k)).map((p) => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]))) continue
@@ -414,9 +423,10 @@ export class Decorator {
     offSolid(bodies())
   }
 
-  /** 一件东西连同上面的东西整个挪一点（1–4cm，壁挂的只沿墙挪），挪到不违规、ok 的地方；都不行就留在原处，返回 false */
-  private nudge(v: Furniture, ok: (tree: Furniture[]) => boolean, shifts: readonly (readonly [number, number])[] = SHIFTS): boolean {
-    const tree = this.out.filter((o) => o === v || this.occ.chainOf(o.id).has(v.id))
+  /** 一件东西连同上面的东西（和 along 里跟着走的几件）整个挪一点（1–4cm，壁挂的只沿墙挪），挪到不违规、ok 的地方；都不行就留在原处，返回 false */
+  private nudge(v: Furniture, ok: (tree: Furniture[]) => boolean, shifts: readonly (readonly [number, number])[] = SHIFTS, along: Furniture[] = []): boolean {
+    const movers = [v, ...along]
+    const tree = this.out.filter((o) => movers.some((m) => o === m || this.occ.chainOf(o.id).has(m.id)))
     const room = this.plan.rooms.find((r) => pointInPolygon(v, r.points))
     const def = ASSET_MAP.get(v.asset)
     if (!room || !def) return false
@@ -424,7 +434,8 @@ export class Decorator {
     const move = (dx: number, dy: number) => tree.forEach((o, i) => ((o.x = Math.round((from[i].x + dx) * 10) / 10), (o.y = Math.round((from[i].y + dy) * 10) / 10)))
     const side = toWorld({ x: 0, y: 0, rot: v.rot }, 1, 0)
     const ignore = new Set(tree.map((o) => o.id))
-    const before = this.occ.audit(v, this.fixed).length
+    const faults = () => movers.map((m) => this.occ.audit(m, this.fixed).length)
+    const before = faults()
     // 不挪进门扇扫过的范围（原来就占着的不管）
     const own = footprint(v.asset, v.x, v.y, v.rot)
     const swings = this.occ.zoneBoxes(room, [SWING_ZONES]).filter((b) => !boxesOverlap(b, own))
@@ -434,7 +445,7 @@ export class Decorator {
       if (def.mount !== undefined && Math.abs(dx * side.y - dy * side.x) > 0.1) continue
       move(dx, dy)
       const fp = footprint(v.asset, v.x, v.y, v.rot)
-      if (this.inside(grow(fp, pad), room) && !swings.some((b) => boxesOverlap(b, fp)) && this.occ.fits(v.asset, v.x, v.y, v.rot, v.z, { ignore }) && this.occ.audit(v, this.fixed).length <= before && ok(tree)) return true
+      if (this.inside(grow(fp, pad), room) && !swings.some((b) => boxesOverlap(b, fp)) && movers.every((m) => this.occ.fits(m.asset, m.x, m.y, m.rot, m.z, { ignore })) && along.every((m) => this.inside(footprint(m.asset, m.x, m.y, m.rot), room)) && faults().every((n, i) => n <= before[i]) && ok(tree)) return true
     }
     move(0, 0)
     return false
@@ -2806,7 +2817,14 @@ export class Decorator {
       return footprint(a, p.x, p.y, p.rot)
     }
     // boxesOverlap 有 0.5 的容差；要挪就挪到一点都不压（设备的实际模型还会再凸一点），所以试位置时补回来
-    const hit = (ps: [string, number][], k: number, pad = 0.5) => ps.some((p) => others.some((o) => boxesOverlap(grow(boxAt(p, k), pad), o)))
+    // 台面、把手比设备声明的占地还凸一点：按立体块再量一遍，咬进去超过 1 的也要让（-0.5 加上 boxesOverlap 自带的 0.5）
+    const solid = this.occ.fixtureBlocks.filter(([, , , id]) => id !== fx.id)
+    const hit = (ps: [string, number][], k: number, pad = 0.5) =>
+      ps.some((p) => {
+        const b = boxAt(p, k)
+        const h = ASSET_MAP.get(p[0])!.h
+        return others.some((o) => boxesOverlap(grow(b, pad), o)) || solid.some(([o, lo]) => lo < h && boxesOverlap(grow(b, -0.5), o))
+      })
     if (!hit(picks, 0, 0)) return
     const w = ASSET_MAP.get(picks[0][0])!.w
     const narrower = picks.length > 1 ? [] : this.find(kind, (a) => isMainAppliance(a, kind) && a.w < w).sort((a, b) => b.w - a.w)
