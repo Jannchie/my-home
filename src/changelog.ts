@@ -12,6 +12,36 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.27.0',
+    date: '2026-12-26',
+    notes: {
+      zh: [
+        '新增 98 件素材：沙发、电视柜、边桌、书桌椅、儿童床桌、灯具、地毯、餐具和收纳盒等，主要补给新中式、欧式古典、美式乡村、和风和工业风，这些风格的家里不再总是出现通用款',
+        '一键布置会留出走动的地方：床边、柜门前、书桌前和窗边基本都走得到，独栋里走不到的位置从 161 处降到 8 处（120 套统计）',
+        '柜门、抽屉前面会留出打开的空间，平开门打不开的衣柜会自动换成推拉门',
+        '翻斗鞋柜有了真正的翻斗，里面的鞋跟着一起翻出来；抽屉开着时转动、更换柜子或撤销，里面的东西也不会错位',
+        '保持布局只换家具风格后，摆件不再悬空，家具也不再嵌进墙、窗帘和旁边的东西',
+        '面数最多的一批素材减了面，青花瓷等贴图占用的显存更少；另外修正了一批旧素材露空、穿插和描边杂点的问题',
+      ],
+      ja: [
+        '素材を 98 点追加：ソファ、テレビ台、サイドテーブル、デスクと椅子、子ども用デスク、照明、ラグ、食器、収納ボックスなど。チャイニーズモダン、ヨーロピアンクラシック、アメリカンカントリー、和風、インダストリアルを中心に補い、どの家にも同じ汎用品が並ぶことが減りました',
+        '自動配置が人の通り道を残すようになりました：ベッド脇、収納の前、デスクの前、窓辺にほぼ必ず行けます。戸建て 120 軒で、行けない場所は 161 か所から 8 か所に減りました',
+        '収納の扉や引き出しの前に開くための空間を残します。開き戸が開かないクローゼットは自動で引き戸に替わります',
+        'フラップ式の靴箱に本物の受け皿がつき、中の靴も一緒に倒れて出てきます。引き出しを開けたまま収納を回したり、入れ替えたり、元に戻したりしても、中の物がずれません',
+        '配置はそのままで家具のスタイルを替えたあと、小物が宙に浮いたり、家具が壁やカーテン、隣の物にめり込んだりしなくなりました',
+        'ポリゴン数の多い素材を軽くし、染付などのテクスチャが使うメモリも減らしました。既存の素材のすき間、めり込み、輪郭の乱れも直しています',
+      ],
+      en: [
+        '98 new assets, including sofas, TV consoles, side tables, desks and chairs, desks for kids, lamps, rugs, tableware and storage boxes, mostly for the Chinese, classic, farmhouse, Japanese and industrial styles, so those homes rely far less on generic pieces',
+        'Auto layout now leaves room to walk: bedsides, cabinet fronts, desks and windows are almost always reachable. Across 120 houses, unreachable spots dropped from 161 to 8',
+        'Cabinet doors and drawers get space to open, and closets whose hinged doors would be blocked are swapped for sliding ones',
+        'Flip-down shoe cabinets have real bins that tip out with the shoes inside, and the contents of an open drawer stay in place when you turn or swap the cabinet or undo',
+        'Restyling furniture in place no longer leaves props floating or furniture sunk into walls, curtains or neighbours',
+        'The heaviest models use fewer triangles and painted textures such as porcelain take less memory; gaps, clipping and outline specks on a batch of older assets are fixed too',
+      ],
+    },
+  },
+  {
     version: '1.26.0',
     date: '2026-12-25',
     notes: {
