@@ -3,7 +3,9 @@
 // composer 按每格 2×2 个采样渲染（不开多重采样，四周各多一格的边），之后：
 //   PixelPass：每格在 4 个采样里挑一个代表色、在 OKLCh 里量化成色阶，写进一张按格存的历史图；
 //     挑之前先用深度把这一格重投影到上一帧，上一帧那一格的颜色和这次挑出的足够接近就沿用（时间上的滞回），
-//     挑色在两种颜色间来回跳、色带交界、抖动点都粘在表面上，镜头转动时不闪
+//     挑色在两种颜色间来回跳、色带交界、抖动点都粘在表面上，镜头转动时不闪；
+//     上一帧那一格不是同一处表面（离镜头的距离对不上：前面的东西挪开了、转过去了）就不沿用，
+//     镜头没动而场景变了时整张重挑（post.ts），都是为了不留残影
 //   → [显像管]
 //   → PixelUp：按整数设备像素一格放大上屏，加上亚格偏移
 // 漫游时镜头朝向按一格对应的视角吸附（snapView）：转头时画面内容整格整格地走，不在格子间爬动；
@@ -63,6 +65,7 @@ const OKLAB_GLSL = /* glsl */ `
  * 是这一格占多数的颜色，不会挑到边缘上的过渡色。
  * 沿用上一帧：按挑出的那个采样的深度重投影到上一帧，那一格的颜色离挑出的颜色在 KEEP 以内、
  * 或者（不是描边时）离这一格里至少两个采样都在 KEEP 以内，就原样沿用。KEEP 比半档亮度大一点，色带交界也有滞回。
+ * 历史图的 alpha 存那一格离镜头多远：和重投影算出的差得比这一格里的起伏还多，就是换了表面，不沿用。
  * 量化：亮度分 uLevels 档（交界处用 4×4 Bayer 抖动一点）；暗的档往冷（蓝紫）偏、亮的档往暖（黄）偏，
  * 像像素画的色阶；彩度按比例分档、色相分 36 格，近灰色收成纯灰
  */
@@ -74,6 +77,7 @@ const pickShader = /* glsl */ `
     uniform float uLevels;
     uniform float uHist;
     uniform mat4 uReproj;
+    uniform vec4 uInvW;
     ${OKLAB_GLSL}
     float bayer(ivec2 p) {
       int i = (p.x & 3) + (p.y & 3) * 4;
@@ -109,17 +113,30 @@ const pickShader = /* glsl */ `
         }
       }
       vec3 c = lab[pick];
+      // 四个采样离镜头多远（沿视线方向）
+      vec4 ndc[4];
+      float far[4];
+      float lo = 1e9;
+      float hiD = 0.0;
+      for (int i = 0; i < 4; i++) {
+        ndc[i] = vec4((vec2(at[i]) + 0.5) / uRes * 2.0 - 1.0, texelFetch(tDepth, at[i], 0).x * 2.0 - 1.0, 1.0);
+        far[i] = 1.0 / dot(uInvW, ndc[i]);
+        lo = min(lo, far[i]);
+        hiD = max(hiD, far[i]);
+      }
+      float dist = far[pick];
       if (uHist > 0.5) {
-        float z = texelFetch(tDepth, at[pick], 0).x;
-        vec4 pc = uReproj * vec4((vec2(at[pick]) + 0.5) / uRes * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+        vec4 pc = uReproj * ndc[pick];
         vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
         if (pc.w > 0.0 && all(greaterThanEqual(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
-          vec3 prev = texelFetch(tPrev, min(ivec2(puv * uRes) / 2, hi / 2), 0).rgb;
+          vec4 was = texelFetch(tPrev, min(ivec2(puv * uRes) / 2, hi / 2), 0);
+          vec3 prev = was.rgb;
+          bool same = abs(pc.w * dist - was.a) < dist * 0.01 + (hiD - lo) * 2.0;
           vec3 P = toOklab(prev);
           int n = 0;
           for (int k = 0; k < 4; k++) n += int(distance(lab[k], P) < KEEP);
-          if (distance(c, P) < KEEP || (!line && n >= 2)) {
-            gl_FragColor = vec4(prev, 1.0);
+          if (same && (distance(c, P) < KEEP || (!line && n >= 2))) {
+            gl_FragColor = vec4(prev, dist);
             return;
           }
         }
@@ -136,13 +153,13 @@ const pickShader = /* glsl */ `
       vec2 ab = vec2(cos(hq), sin(hq)) * Cq;
       // 色阶的冷暖：暗档偏蓝紫、亮档偏黄（OKLab 的 -b 是蓝、+b 是黄）
       ab += vec2(0.006, 0.02) * (L - 0.6);
-      gl_FragColor = vec4(clamp(fromOklab(vec3(L, ab)), 0.0, 1.0), 1.0);
+      gl_FragColor = vec4(clamp(fromOklab(vec3(L, ab)), 0.0, 1.0), dist);
     }`
 
 /** 按格的结果铺回 composer 缓冲（每格 2×2）：后面的显像管、上屏照常读 composer 缓冲 */
 const SPREAD = /* glsl */ `
     uniform sampler2D tDiffuse;
-    void main() { gl_FragColor = texelFetch(tDiffuse, ivec2(gl_FragCoord.xy) / 2, 0); }`
+    void main() { gl_FragColor = vec4(texelFetch(tDiffuse, ivec2(gl_FragCoord.xy) / 2, 0).rgb, 1.0); }`
 
 const inv = new THREE.Matrix4()
 
@@ -189,6 +206,7 @@ export class PixelPass extends Pass {
         uLevels: { value: 12 },
         uHist: { value: 0 },
         uReproj: { value: new THREE.Matrix4() },
+        uInvW: { value: new THREE.Vector4() },
       },
       vertexShader: VERT,
       fragmentShader: pickShader,
@@ -204,7 +222,7 @@ export class PixelPass extends Pass {
     return this.mat
   }
 
-  /** 历史作废（切换效果、尺寸变了），下一帧从头挑 */
+  /** 历史作废（切换效果、尺寸变了、镜头没动而场景变了），下一帧从头挑 */
   reset() {
     this.valid = false
   }
@@ -239,6 +257,8 @@ export class PixelPass extends Pass {
     u.tPrev.value = this.hist[1 - this.idx].texture
     u.uHist.value = this.valid && depth ? 1 : 0
     u.uReproj.value.multiplyMatrices(this.prevViewProj, inv.copy(this.viewProj).invert())
+    // 逆矩阵的最后一行点乘 NDC 坐标 = 1 / 离镜头的距离
+    u.uInvW.value.set(inv.elements[3], inv.elements[7], inv.elements[11], inv.elements[15])
     this.quad.material = this.mat
     renderer.setRenderTarget(cur)
     this.quad.render(renderer)

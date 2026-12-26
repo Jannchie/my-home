@@ -1780,9 +1780,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       // 镜头动了（漫游、转视角）：累积从头来
       camera.updateMatrixWorld()
       const now = performance.now()
-      if (!lastView.equals(camera.matrixWorld) || !lastProj.equals(camera.projectionMatrix)) {
+      const still = lastView.equals(camera.matrixWorld) && lastProj.equals(camera.projectionMatrix)
+      if (!still) {
         p.accum.frame = 0
         kickAdapt()
+      } else if (sceneChanged) {
+        // 像素风：镜头没动就不会闪，用不着沿用上一帧；沿用反而留下挪走的东西、变了的光照的残影
+        p.pixel.reset()
       }
       // 自动曝光：开的程度渐变；完全关着时测光那一遍跳过，再开时直接取当时的亮度
       const goal = adaptGoal()
@@ -1841,7 +1845,11 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
             giUniforms.giBand.value = cel ? 1 : 0
             // 地板倒映窗户：离镜头最近的几扇窗（anime.ts FLOOR_REFL）
             if (animeUniforms.uFloorRefl.value > 0) updateWindows()
-            if (gi?.step(giOn(), sceneVersion)) p.accum.frame = Math.min(p.accum.frame, ACCUM_SETTLE)
+            if (gi?.step(giOn(), sceneVersion)) {
+              p.accum.frame = Math.min(p.accum.frame, ACCUM_SETTLE)
+              // 间接光还在一批批更新：像素风也重新挑色
+              if (still) p.pixel.reset()
+            }
             // 倒影在最外层先画（reflectFrame.ts）；镜头已经抖过亚像素，和主画面一致
             prerenderReflections(renderer, scene, camera)
             // 发光标记只写进主画面（倒影、探针那几次渲染不要）
