@@ -74,17 +74,23 @@ export function inBounds(polys: Poly[], p: Vec) {
   return p.x >= Math.min(...xs) && p.x <= Math.max(...xs) && p.y >= Math.min(...zs) && p.y <= Math.max(...zs)
 }
 
-/** 离点最近的多边形（按到各条边的距离） */
-export function nearestPoly(polys: Poly[], p: Vec) {
+/** 点到多边形边线的距离 */
+function edgeDist(pl: Poly, p: Vec) {
   const segDist = (a: [number, number], b: [number, number]) => {
     const dx = b[0] - a[0]
     const dz = b[1] - a[1]
     const t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dz) / (dx * dx + dz * dz || 1)))
     return Math.hypot(p.x - a[0] - dx * t, p.y - a[1] - dz * t)
   }
-  const dist = (pl: Poly) => Math.min(...pl.map((q, i) => segDist(q, pl[(i + 1) % pl.length])))
-  return polys.reduce((best, pl) => (dist(pl) < dist(best) ? pl : best))
+  return Math.min(...pl.map((q, i) => segDist(q, pl[(i + 1) % pl.length])))
 }
+
+/** 离点最近的多边形（按到各条边的距离） */
+export function nearestPoly(polys: Poly[], p: Vec) {
+  return polys.reduce((best, pl) => (edgeDist(pl, p) < edgeDist(best, p) ? pl : best))
+}
+
+const onEdge = (polys: Poly[], p: Vec) => polys.some((pl) => edgeDist(pl, p) <= EDGE)
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Poly => [
   [x0, z0],
@@ -284,9 +290,12 @@ function stuckOn(sticks: Furniture[], f: Furniture): Furniture[] {
   })
 }
 
-/** o 直接摆在 f 的 l 这一层上：同一层楼（多层户型里上层同一位置的东西不算）、高度对得上（差 < 0.5）、中心落在这一层的区域里 */
+/** 摆放坐标取整到 0.1：挂杆的区域只有两三厘米宽，中心常常正好落在边线上，差这么多（cm）还算在里面 */
+const EDGE = 0.1
+
+/** o 直接摆在 f 的 l 这一层上：同一层楼（多层户型里上层同一位置的东西不算）、高度对得上（差 < 0.5）、中心落在这一层的区域里（含边线） */
 export function restsOn(f: Furniture, l: Level, o: Furniture) {
-  return o.id !== f.id && o.floor === f.floor && Math.abs((o.z ?? 0) - ((f.z ?? 0) + l.y)) < 0.5 && inPolys(f, l.polys, o)
+  return o.id !== f.id && o.floor === f.floor && Math.abs((o.z ?? 0) - ((f.z ?? 0) + l.y)) < 0.5 && (inPolys(f, l.polys, o) || onEdge(l.polys, toLocal(f, o)))
 }
 
 /** 可能摆在 f 的这几层上的候选：默认整个户型；shutAll 传按楼层 + 高度分好的桶 */

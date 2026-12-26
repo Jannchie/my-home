@@ -3,8 +3,9 @@ import { expect, test } from 'vitest'
 import { decorate } from '/src/decorate'
 import { generateHousehold } from '/src/household'
 import { generatePlan } from '/src/generate-region'
-import type { Region } from '/src/model'
+import type { Furniture, Region } from '/src/model'
 import { bodyOf, boxesOverlap, grow, Occupancy } from '/src/occupancy'
+import { levels, restsOn } from '/src/surface'
 import { modelsMeet } from '/src/three/meshclip'
 import { hasTag } from '/src/three/tags'
 
@@ -31,4 +32,14 @@ test('冰箱比冰箱位宽时，不咬进旁边橱柜凸出来的台面', () =>
   expect(fridges.length).toBeGreaterThan(0)
   // 再收 0.5，加上 boxesOverlap 自带的 0.5：咬进去 1cm 以内算贴着
   for (const b of fridges) expect(blocks.filter(([x, lo, hi]) => lo < b.hi && hi > b.lo && boxesOverlap(grow(b.box, -0.5), x))).toEqual([])
+})
+
+test('挂杆的区域只有几厘米宽：中心正好落在边线上的衣服也算挂在上面', () => {
+  const stand: Furniture = { id: 's', asset: 'va-lstand-bamboo', x: 1010, y: 980, rot: 180 }
+  const [bar] = levels(stand.asset)
+  const at = (y: number): Furniture => ({ id: 'j', asset: 'gm-jeans-s2-hanging', x: 1038.6, y, z: bar.y, rot: 180 })
+  expect(bar.kind).toBe('hook')
+  expect(restsOn(stand, bar, at(980))).toBe(true)
+  expect(restsOn(stand, bar, at(980.5))).toBe(true)
+  expect(restsOn(stand, bar, at(981.5))).toBe(false)
 })
