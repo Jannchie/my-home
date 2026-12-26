@@ -1784,10 +1784,13 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
       if (!still) {
         p.accum.frame = 0
         kickAdapt()
-      } else if (sceneChanged) {
-        // 像素风：镜头没动就不会闪，用不着沿用上一帧；沿用反而留下挪走的东西、变了的光照的残影
-        p.pixel.reset()
       }
+      // 像素风：画面内容变了、镜头没动时整张重新挑色。镜头不动就不会闪，用不着沿用上一帧，沿用反而留残影；
+      // 镜头在动时不能清（转动会闪）。自动曝光渐变不算：每次镜头停下都在变，清了会跳一下
+      const repick = () => {
+        if (still) p.pixel.reset()
+      }
+      if (sceneChanged) repick()
       // 自动曝光：开的程度渐变；完全关着时测光那一遍跳过，再开时直接取当时的亮度
       const goal = adaptGoal()
       const adt = adaptLast ? Math.min(0.1, (now - adaptLast) / 1000) : 0
@@ -1847,8 +1850,7 @@ export function attachPost(stage: Stage, opts: { quality?: RenderQuality } = {})
             if (animeUniforms.uFloorRefl.value > 0) updateWindows()
             if (gi?.step(giOn(), sceneVersion)) {
               p.accum.frame = Math.min(p.accum.frame, ACCUM_SETTLE)
-              // 间接光还在一批批更新：像素风也重新挑色
-              if (still) p.pixel.reset()
+              repick()
             }
             // 倒影在最外层先画（reflectFrame.ts）；镜头已经抖过亚像素，和主画面一致
             prerenderReflections(renderer, scene, camera)
