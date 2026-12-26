@@ -6,10 +6,9 @@ import { boxesOverlap } from '../src/occupancy'
 import { furnitureBox } from '../src/snap'
 import { openZone } from '../src/stow'
 import { ASSET_MAP } from '../src/three/assets'
-import { hasTag } from '../src/three/tags'
+import { isMovableSeat } from '../src/three/tags'
 import type { Region } from '../src/model'
-
-const OPTS = { type: 'random', style: 'random', corner: 'random', access: 'random', minArea: null, maxArea: null } as const
+import { JP_OPTS } from './helpers'
 
 describe('自动布置给柜门留开启空间', () => {
   it('开启范围按门扇真实伸出算；不能开的没有', () => {
@@ -27,13 +26,13 @@ describe('自动布置给柜门留开启空间', () => {
     let cabinets = 0
     for (const region of ['jp', 'cn', 'west'] as Region[])
       for (const seed of [10, 16, 40, 42, 58, 59]) {
-        const plan = generatePlan({ seed, ...OPTS, region }).plan
+        const plan = generatePlan({ seed, ...JP_OPTS, region }).plan
         const hh = generateHousehold(plan, seed)
         plan.household = hh
         const all = decorate(plan, seed, 'auto', hh)
         const solid = all.filter((f) => {
           const d = ASSET_MAP.get(f.asset)!
-          return !f.z && !d.mount && !d.stick && d.h > 8 && !hasTag(d, 'chair', 'stool', 'seat', 'floor-cushion')
+          return !f.z && !d.mount && !d.stick && d.h > 8 && !isMovableSeat(d)
         })
         for (const c of solid) {
           const z = openZone(c.asset, c)

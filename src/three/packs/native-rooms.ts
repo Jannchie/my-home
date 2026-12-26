@@ -7,40 +7,13 @@ import { paintMat, paintOn, rectPoly, type AssetDef, type SurfaceDef } from '../
 import { drawerLv, drawerOf, hollow } from '../cabinetKit'
 import { PI, UP, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, dist, ellipseRing, faceSlab, fitBuild, lathe, mesh, mirrorHalf, noOutline, outlineSlab, range, rod3, sideSlab, smooth, softLoft, taperRod3, tube, turn, type V2, type V3 } from '../geo'
 import { bough, dotAt, inCm, leaf, peony, through, type Bloom, type Ctx } from '../brush'
-import { tagMat } from '../mats'
+import { cloth, metal, tagMat, wooden } from '../mats'
 import { CL, CN, F, I, J, define, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
-const wooden = <T extends THREE.Object3D>(o: T) => tagMat(o, 'wood')
 
 /** 弯腿：一圈圈圆角方截面 [x, y, z, 半宽] 从下往上蒙起来，中心可以左右前后挪 */
-function limb(rings: [number, number, number, number][], color: string, e = 2.8, seg = 14) {
-  const pos: number[] = []
-  const idx: number[] = []
-  for (const [x, y, z, r] of rings)
-    for (const i of range(seg)) {
-      const a = (i / seg) * PI * 2
-      const [c, s] = [Math.cos(a), Math.sin(a)]
-      pos.push(x + r * Math.sign(c) * Math.abs(c) ** (2 / e), y, z + r * Math.sign(s) * Math.abs(s) ** (2 / e))
-    }
-  for (const k of range(rings.length - 1))
-    for (const i of range(seg)) {
-      const j = (i + 1) % seg
-      const [p, q, u, v] = [k * seg + i, k * seg + j, (k + 1) * seg + i, (k + 1) * seg + j]
-      idx.push(p, u, q, q, u, v)
-    }
-  for (const [k, up] of [[0, false], [rings.length - 1, true]] as const) {
-    const c = pos.length / 3
-    pos.push(rings[k][0], rings[k][1], rings[k][2])
-    for (const i of range(seg)) idx.push(c, ...(up ? [k * seg + ((i + 1) % seg), k * seg + i] : [k * seg + i, k * seg + ((i + 1) % seg)]))
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  geo.setIndex(idx)
-  geo.computeVertexNormals()
-  return mesh(geo, color)
-}
+const limb = (rings: [number, number, number, number][], color: string) =>
+  softLoft(rings.map(([x, y, z, r]) => [r, r, y, 2.8, x, z]), color, { bottom: true, top: true, seg: 14 })
 
 /** 沿曲线走的扁铁轮廓：宽 w，两头平 */
 function ribbon(pts: V2[], w: number): V2[] {
@@ -541,23 +514,22 @@ const WIRE_PALS: Pal[] = [
   ['industrial', ['#8a8f92', '#b9b2a2', '#a5603c']],
 ]
 
-const KID_DESK = { type: 'desk', tags: ['desk', 'for-kids', 'high-ok', 'multi-ok', 'table'] } as const
-const KID_CHAIR = { type: 'chair', tags: ['chair', 'for-kids', 'multi-ok', 'seat'] } as const
-const CLOSET_BOX = { type: 'storage-box', tags: ['high-ok', 'multi-ok', 'storage-box', 'closet-ok'] } as const
-const list = <T extends { tags: readonly string[] }>(o: T) => ({ ...o, tags: [...o.tags] }) as unknown as Partial<AssetDef>
+const KID_DESK: Partial<AssetDef> = { type: 'desk', tags: ['desk', 'for-kids', 'high-ok', 'multi-ok', 'table'] }
+const KID_CHAIR: Partial<AssetDef> = { type: 'chair', tags: ['chair', 'for-kids', 'multi-ok', 'seat'] }
+const CLOSET_BOX: Partial<AssetDef> = { type: 'storage-box', tags: ['high-ok', 'multi-ok', 'storage-box', 'closet-ok'] }
 
 const BD_SURFS: SurfaceDef[] = BD_DR.map(([a, b]) => drawerLv(a, b, 45, 9.2, 17.2, 31))
 const CD_SURFS: SurfaceDef[] = CD_DR.map(([a, b]) => drawerLv(a, b, 45.4, 8.6, 18.05, 31))
 const SD_SURFS: SurfaceDef[] = [{ y: 43.8, h: 10.6, shape: [rectPoly(-36, -17, 36, 18.4)] }]
 
 export const NATIVE_ROOMS: AssetDef[] = [
-  define('nr-kid-desk-bamboo', '竹节小书桌', 'kids', [BD.w, BD.d, BD.h], BAMBOO_PALS, bambooDesk, { ...list(KID_DESK), openable: true, mats: ['wood', 'wood', 'metal'], surface: BD.h, surfaces: BD_SURFS }),
-  define('nr-kid-chair-bamboo', '竹靠背小椅', 'kids', [32.6, 33, 61.2], CANE_PALS, fitBuild(bambooChair), { ...list(KID_CHAIR), mats: ['wood', 'wood', 'fabric'] }),
-  define('nr-kid-desk-cabriole', '弯腿小写字台', 'kids', [CD.w, CD.d, CD.h], CABRIOLE_PALS, cabrioleDesk, { ...list(KID_DESK), openable: true, mats: ['paint', 'metal', 'leather'], surface: CD.h, surfaces: CD_SURFS }),
-  define('nr-kid-chair-medallion', '圆背软包小椅', 'kids', [33.4, 35.2, 66], MEDALLION_PALS, fitBuild(medallionChair), { ...list(KID_CHAIR), mats: ['paint', 'fabric', 'metal'] }),
-  define('nr-kid-desk-school', '老式课桌', 'kids', [86, 48, 58.6], SCHOOL_PALS, schoolDesk, { ...list(KID_DESK), mats: ['wood', 'metal', 'metal'], surface: SD.h, surfaces: SD_SURFS }),
-  define('nr-kid-chair-heart', '心形靠背小木椅', 'kids', [35, 35, 61.5], HEART_PALS, fitBuild(heartChair), { ...list(KID_CHAIR), mats: ['wood', 'paint', 'paint'] }),
-  define('nr-box-trunk', '描金漆衣箱', 'storage', [42.2, 30.8, 24.6], TRUNK_PALS, fitBuild(giltTrunk), { prop: true, ...list(CLOSET_BOX), mats: ['plastic', 'metal', 'metal'] }),
-  define('nr-box-hat', '条纹帽盒', 'storage', [36.8, 36.8, 26], HATBOX_PALS, fitBuild(hatBox), { prop: true, ...list(CLOSET_BOX), mats: ['paper', 'paper', 'fabric'] }),
-  define('nr-box-wire', '衬布铁丝筐', 'storage', [43.2, 30.2, 26.4], WIRE_PALS, fitBuild(wireBin), { prop: true, ...list(CLOSET_BOX), mats: ['metal', 'fabric', 'fabric'] }),
+  define('nr-kid-desk-bamboo', '竹节小书桌', 'kids', [BD.w, BD.d, BD.h], BAMBOO_PALS, bambooDesk, { ...KID_DESK, openable: true, mats: ['wood', 'wood', 'metal'], surface: BD.h, surfaces: BD_SURFS }),
+  define('nr-kid-chair-bamboo', '竹靠背小椅', 'kids', [32.6, 33, 61.2], CANE_PALS, fitBuild(bambooChair), { ...KID_CHAIR, mats: ['wood', 'wood', 'fabric'] }),
+  define('nr-kid-desk-cabriole', '弯腿小写字台', 'kids', [CD.w, CD.d, CD.h], CABRIOLE_PALS, cabrioleDesk, { ...KID_DESK, openable: true, mats: ['paint', 'metal', 'leather'], surface: CD.h, surfaces: CD_SURFS }),
+  define('nr-kid-chair-medallion', '圆背软包小椅', 'kids', [33.4, 35.2, 66], MEDALLION_PALS, fitBuild(medallionChair), { ...KID_CHAIR, mats: ['paint', 'fabric', 'metal'] }),
+  define('nr-kid-desk-school', '老式课桌', 'kids', [86, 48, 58.6], SCHOOL_PALS, schoolDesk, { ...KID_DESK, mats: ['wood', 'metal', 'metal'], surface: SD.h, surfaces: SD_SURFS }),
+  define('nr-kid-chair-heart', '心形靠背小木椅', 'kids', [35, 35, 61.5], HEART_PALS, fitBuild(heartChair), { ...KID_CHAIR, mats: ['wood', 'paint', 'paint'] }),
+  define('nr-box-trunk', '描金漆衣箱', 'storage', [42.2, 30.8, 24.6], TRUNK_PALS, fitBuild(giltTrunk), { prop: true, ...CLOSET_BOX, mats: ['plastic', 'metal', 'metal'] }),
+  define('nr-box-hat', '条纹帽盒', 'storage', [36.8, 36.8, 26], HATBOX_PALS, fitBuild(hatBox), { prop: true, ...CLOSET_BOX, mats: ['paper', 'paper', 'fabric'] }),
+  define('nr-box-wire', '衬布铁丝筐', 'storage', [43.2, 30.2, 26.4], WIRE_PALS, fitBuild(wireBin), { prop: true, ...CLOSET_BOX, mats: ['metal', 'fabric', 'fabric'] }),
 ]

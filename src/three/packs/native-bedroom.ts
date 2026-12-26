@@ -8,11 +8,9 @@ import { duvet, pillowMesh } from '../bedding'
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
 import { PI, at, bakeMeshes, cornerRing, cylZ, ellipseRing, faceSlab, lathe, mirrorHalf, noOutline, outlineSlab, range, smooth, taperRod3, tube, turn, type V2, type V3 } from '../geo'
 import { inCm, through, type Ctx } from '../brush'
-import { tagMat } from '../mats'
+import { cloth, metal, tagMat } from '../mats'
 import { J, N, define, fronted, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
 
 // ---------- 床品 ----------
 

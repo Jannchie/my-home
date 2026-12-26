@@ -6,9 +6,9 @@ import { decorateHouse } from '/src/decorate'
 import { floorViews } from '/src/floors'
 import { generateHousehold } from '/src/household'
 import { generatePlan } from '/src/generate-region'
-import { pointInPolygon, type Region } from '/src/model'
-import { HouseNav, type NavGrid } from '/src/nav'
-import { roomDoors, unreachedUses, USE_R, USE_ROOMS, useSpots } from '/src/useSpots'
+import type { Region } from '/src/model'
+import { HouseNav } from '/src/nav'
+import { reachShare, roomDoors, STEP_OVER, unreachedUses, USE_ROOMS, useSpots } from '/src/useSpots'
 import { JP_OPTS, range } from './helpers'
 
 interface RoomCase {
@@ -20,23 +20,6 @@ interface RoomCase {
 }
 const rooms: RoomCase[] = []
 
-function openShare(g: NavGrid, points: { x: number; y: number }[], from: { x: number; y: number }[]) {
-  const reach = from.flatMap((p) => {
-    const at = g.nearest('pet', p, USE_R, 40)
-    return at ? [g.reach('pet', at, USE_R)] : []
-  })
-  let n = 0
-  let m = 0
-  for (let j = 0; j < g.ny; j++)
-    for (let i = 0; i < g.nx; i++) {
-      const p = g.center(i, j)
-      if (!pointInPolygon(p, points) || !g.canStand('pet', p, USE_R)) continue
-      n++
-      if (reach.some((ok) => ok(p))) m++
-    }
-  return n ? m / n : 1
-}
-
 beforeAll(() => {
   for (const region of ['jp', 'cn', 'west'] as Region[])
     for (const seed of range(1, 12)) {
@@ -44,7 +27,7 @@ beforeAll(() => {
       const hh = generateHousehold(plan, seed)
       plan.household = hh
       plan.furniture = decorateHouse(plan, seed, 'auto', hh)
-      const nav = new HouseNav(plan, { stepOver: 10 })
+      const nav = new HouseNav(plan, { stepOver: STEP_OVER })
       // 各层平面坐标是叠着的：门窗、家具都从这一层的 view 里取
       for (const { floor, view } of floorViews(plan))
         for (const room of view.rooms) {
@@ -54,7 +37,8 @@ beforeAll(() => {
           if (!from.length) continue
           const spots = useSpots(view, room)
           const miss = unreachedUses(g, from, spots).map((s) => `${s.kind} ${s.f?.asset ?? ''}`)
-          rooms.push({ key: `${region}#${seed} ${floor.id} ${room.name}`, spots: spots.length, miss, open: openShare(g, room.points, from) })
+          const { stand, reached } = reachShare(g, room, from)
+          rooms.push({ key: `${region}#${seed} ${floor.id} ${room.name}`, spots: spots.length, miss, open: stand ? reached / stand : 1 })
         }
     }
 }, 600_000)

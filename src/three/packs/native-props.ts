@@ -7,13 +7,9 @@ import { paintPanel, paintPlate, type AssetDef } from '../kit'
 import { PI, at, bakeMeshes, cappedTube, cornerRing, cylZ, ellipseRing, fitBuild, lathe, noOutline, outlineSlab, range, rod3, smooth, softLoft, tube, turn, type V2, type V3 } from '../geo'
 import { bough, dotAt, inCm, leaf, peony, plum, type Bloom } from '../brush'
 import { qinghua } from '../porcelain'
-import { tagMat } from '../mats'
+import { china, cloth, green, metal, tagMat } from '../mats'
 import { CL, CN, F, J, N, PROP, define, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const china = <T extends THREE.Object3D>(o: T) => tagMat(o, 'ceramic')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
-const green = <T extends THREE.Object3D>(o: T) => tagMat(o, 'plant')
 const UP_Z = new THREE.Vector3(0, 0, 1)
 /** 把朝 +z 做好的零件立到 (x, y, z)，正面转向 dir */
 function facing(o: THREE.Object3D, [x, y, z]: V3, dir: V3) {

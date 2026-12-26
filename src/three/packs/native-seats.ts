@@ -3,51 +3,16 @@
 
 import * as THREE from 'three'
 import { ball, box, cyl, rbox, shade, torus } from '../toon'
-import { paintMat, paintOn, type AssetDef } from '../kit'
-import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, fitBuild, lathe, mesh, noOutline, outlineSlab, range, sideSlab, smooth, strutBox, taperRod3, tube, turn, type V2, type V3 } from '../geo'
+import { paintMat, paintOn, projectUV, type AssetDef } from '../kit'
+import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, fitBuild, flipFaces, lathe, loftSolid, mesh, noOutline, outlineSlab, range, sideSlab, smooth, strutBox, superRing, taperRod3, tube, turn, type V2, type V3 } from '../geo'
 import { inCm, leaf, peony, through, type Bloom, type Ctx } from '../brush'
-import { tagMat } from '../mats'
+import { cloth, metal, tagMat } from '../mats'
 import { CL, I, J, N, define, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
-
-/** 一圈圈截面蒙成实体，两头封口；绕向按体积的正负自动纠正。flat：棱角分明的薄带子，按面算法线 */
-function hull(rings: V3[][], color: string, flat = false) {
-  const m = rings[0].length
-  const n = rings.length
-  const pos = rings.flat(2)
-  let idx: number[] = []
-  for (const i of range(n - 1)) for (const j of range(m)) {
-    const [a, b] = [i * m + j, i * m + ((j + 1) % m)]
-    idx.push(a, b, b + m, a, b + m, a + m)
-  }
-  for (const [k, up] of [[0, false], [n - 1, true]] as const) {
-    const base = pos.length / 3
-    const r = rings[k]
-    pos.push(...r.flat(), ...[0, 1, 2].map((q) => r.reduce((s, v) => s + v[q], 0) / m))
-    for (const j of range(m)) idx.push(...(up ? [base + m, base + j, base + ((j + 1) % m)] : [base + m, base + ((j + 1) % m), base + j]))
-  }
-  let vol = 0
-  const v = (i: number) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]
-  for (let i = 0; i < idx.length; i += 3) {
-    const [a, b, c] = [v(idx[i]), v(idx[i + 1]), v(idx[i + 2])]
-    vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
-  }
-  if (vol < 0) idx = idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])
-  let geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  geo.setIndex(idx)
-  if (flat) geo = geo.toNonIndexed()
-  geo.computeVertexNormals()
-  return mesh(geo, color)
-}
-/** 圆方截面：半宽 a、半高 b，e 越大越方 */
-const squircle = (a: number, b: number, e: number, n = 20): V2[] => range(n).map((i): V2 => { const t = (i / n) * PI * 2; const [c, s] = [Math.cos(t), Math.sin(t)]; return [a * Math.sign(c) * Math.abs(c) ** (2 / e), b * Math.sign(s) * Math.abs(s) ** (2 / e)] })
 /** 坐面轮廓：前宽后窄的圆方形；k 往里收多少 cm */
-const seatRing = (hw: number, zb: number, zf: number, k: number, n = 40): V2[] => squircle(hw - k, (zf - zb) / 2 - k, 3.4, n).map(([x, z]): V2 => [x * (1 + (z / (zf - zb)) * 0.14), z + (zf + zb) / 2])
+const seatRing = (hw: number, zb: number, zf: number, k: number, n = 40): V2[] => superRing(hw - k, (zf - zb) / 2 - k, 3.4, n).map(([x, z]): V2 => [x * (1 + (z / (zf - zb)) * 0.14), z + (zf + zb) / 2])
 /** 软坐垫：从下往上每圈 [往里收, 高] */
-const pad = (hw: number, zb: number, zf: number, prof: V2[], color: string, n = 40) => cloth(hull(prof.map(([k, y]) => seatRing(hw, zb, zf, k, n).map(([x, z]): V3 => [x, y, z])), color))
+const pad = (hw: number, zb: number, zf: number, prof: V2[], color: string, n = 40) => cloth(loftSolid(prof.map(([k, y]) => seatRing(hw, zb, zf, k, n).map(([x, z]): V3 => [x, y, z])), color))
 /** 沿坐面轮廓走一圈的滚边 */
 const piping = (hw: number, zb: number, zf: number, k: number, y: number, r: number, color: string) => cloth(tube(seatRing(hw, zb, zf, k, 28).map(([x, z]): V3 => [x, y, z]), r, color, { closed: true, seg: 56, radial: 6 }))
 
@@ -56,7 +21,7 @@ const piping = (hw: number, zb: number, zf: number, k: number, y: number, r: num
  * sect(t) 给 t（-1..1）处的截面 [半径, 高]
  */
 const bend = (a: number, zc: number, n: number, sect: (t: number) => V2[], color: string) =>
-  hull(range(n + 1).map((i) => { const t = (i / n) * 2 - 1; const q = t * a; return sect(t).map(([r, y]): V3 => [Math.sin(q) * r, y, zc - Math.cos(q) * r]) }), color)
+  loftSolid(range(n + 1).map((i) => { const t = (i / n) * 2 - 1; const q = t * a; return sect(t).map(([r, y]): V3 => [Math.sin(q) * r, y, zc - Math.cos(q) * r]) }), color)
 
 // ---------- 喫茶椅（复古）：细锥腿、丝绒圆坐垫，一道弯靠垫压着竖棱，背后一块曲木壳 ----------
 
@@ -78,7 +43,7 @@ function kissaChair(p: string[]) {
   g.add(cloth(bend(A, zc, 90, (t) => {
     const e = Math.max(0.04, (1 - Math.abs(t) ** 7) ** 0.5)
     const rib = Math.abs(Math.cos(t * PI * 4.5)) ** 0.45
-    return squircle((1.75 + 1.45 * rib) * e, (8.7 + 0.7 * rib) * e * (1 - 0.16 * t * t), 2.7, 16).map(([a, b]): V2 => [r0 + a, 67 + b])
+    return superRing((1.75 + 1.45 * rib) * e, (8.7 + 0.7 * rib) * e * (1 - 0.16 * t * t), 2.7, 16).map(([a, b]): V2 => [r0 + a, 67 + b])
   }, velvet)))
   // 曲木壳：贴着靠垫背面
   g.add(bend(A * 0.94, zc, 32, (t) => { const h = 7.6 * Math.max(0.12, (1 - Math.abs(t) ** 6) ** 0.5); return ([[21.4, -h], [23.6, -h + 0.5], [23.9, 0], [23.6, h - 0.5], [21.4, h]] as V2[]).map(([r, y]): V2 => [r, 67 + y]) }, wood))
@@ -209,7 +174,7 @@ function woven(U: number, V: number, r: number, nu: number, nv: number, b: numbe
   const pos = (n: number, half: number) => range(n).map((i) => ((i + 0.5) / n) * 2 * half - half)
   const [xs, ys] = [pos(nv, U - r - 0.3), pos(nu, V - r - 0.3)]
   const band = (path: V2[], c: number, along: 'x' | 'y', color: string) =>
-    hull(path.map(([s, z], i) => {
+    loftSolid(path.map(([s, z], i) => {
       const [p, q] = [path[Math.max(0, i - 1)], path[Math.min(path.length - 1, i + 1)]]
       const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
       const [ns, nz] = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]
@@ -325,8 +290,7 @@ function brocadePouf(p: string[]) {
   // 顶面团花
   const R = 27.6
   const topGeo = new THREE.LatheGeometry([[R, 36.78], [20, 38.32], [10, 39.12], [0.001, 39.32]].map(([r, y]) => new THREE.Vector2(r, y)), 56)
-  const [tp, tu] = [topGeo.getAttribute('position'), topGeo.getAttribute('uv')]
-  for (let i = 0; i < tp.count; i++) tu.setXY(i, 0.5 + tp.getX(i) / (2 * R), 0.5 - tp.getZ(i) / (2 * R))
+  projectUV(topGeo, R, 'y')
   g.add(cloth(paintOn(topGeo, paintMat(`ns-dun-top-${p.join('')}`, 768, 768, inCm(R * 2, (c, w) => {
     const o = w / 2
     c.fillStyle = ground
@@ -407,7 +371,7 @@ function tuftedPouf(p: string[]) {
   // 墩身：一圈竖褶，中间微鼓
   const n = 44
   const body: V3[][] = [[31.4, 8], [32.6, 13], [33, 21], [32.8, 29], [32, 33], [32.6, 34.6]].map(([r, y]) => range(n * 3).map((i): V3 => { const a = (i / (n * 3)) * PI * 2; const q = r + Math.cos(a * n) * 0.7; return [Math.cos(a) * q, y, Math.sin(a) * q] }))
-  g.add(cloth(hull(body, velvet)))
+  g.add(cloth(loftSolid(body, velvet)))
   g.add(lathe([[0.001, 3.8], [29, 3.8], [29.4, 9], [0.001, 9]], shade(trim, -0.12), 40), ...range(4).map((i) => { const a = PI / 4 + (i * PI) / 2; return cyl(2.6, 2, 4.2, '#4a3428', { x: Math.cos(a) * 21, z: Math.sin(a) * 21 }, 14) }))
   // 金穗带：顶沿一道、下摆一道；排须一根根垂到离地一指
   g.add(cloth(torus(32.9, 0.75, gold, { y: 34.7, rx: PI / 2 }, PI * 2, [8, 64])), cloth(torus(32.4, 0.95, gold, { y: 9.4, rx: PI / 2 }, PI * 2, [8, 64])))
@@ -450,7 +414,7 @@ function tickingPouf(p: string[]) {
     geo.computeVertexNormals()
     const nor = geo.getAttribute('normal')
     const c = Math.floor(nor.count / 2)
-    if (nor.getX(c) * out[0] + nor.getY(c) * out[1] + nor.getZ(c) * out[2] < 0) (geo.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])), geo.computeVertexNormals())
+    if (nor.getX(c) * out[0] + nor.getY(c) * out[1] + nor.getZ(c) * out[2] < 0) (geo.setIndex(flipFaces(idx)), geo.computeVertexNormals())
     const skin = paintOn(geo, mat)
     skin.castShadow = true
     return cloth(skin)

@@ -7,7 +7,7 @@ import { C, paintMat, paintOn, paintPanel, rectPoly, type AssetDef, type Surface
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
 import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, ellipseRing, faceSlab, fitBuild, kunmen, lathe, mirrorHalf, noOutline, outlineSlab, range, rod3, sideSlab, smooth, softLoft, tiltFrame, tube, turn, type V2, type V3 } from '../geo'
 import { dotAt, inCm, kiku, leaf, peony, through, type Bloom, type Ctx } from '../brush'
-import { tagMat } from '../mats'
+import { metal, tagMat, wooden } from '../mats'
 import { CL, CN, F, I, J, N, define, type Pal } from '../packkit'
 
 /** 如意云头：根在 (0, 0) 朝上，宽 w 高 h */
@@ -15,8 +15,6 @@ const ruyiHead = (w: number, h: number): V2[] =>
   mirrorHalf([[0, 0], [w * 0.14, 0], ...smooth([[w * 0.15, h * 0.1], [w * 0.3, h * 0.05], [w * 0.47, h * 0.17], [w * 0.5, h * 0.36], [w * 0.38, h * 0.5], [w * 0.31, h * 0.52]], 14), ...smooth([[w * 0.32, h * 0.66], [w * 0.22, h * 0.82], [w * 0.08, h * 0.9]], 8), [0, h]])
 /** 海棠形开光：四瓣 */
 const begonia = (rx: number, ry: number, cx: number, cy: number): V2[] => range(48).map((i): V2 => { const a = (i / 48) * PI * 2; const k = 0.86 + 0.14 * Math.abs(Math.sin(a * 2)) ** 0.6; return [cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k] })
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const wooden = <T extends THREE.Object3D>(o: T) => tagMat(o, 'wood')
 
 // ---------- 扣板空调（美式乡村）：一条条横扣板拼的面板，两头竖边带螺栓，顶上一道木檐 ----------
 

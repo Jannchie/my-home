@@ -23,6 +23,18 @@ export function tagMat<T extends THREE.Object3D>(o: T, mat: Mat): T {
   o.userData.mat = mat
   return o
 }
+const tagAs =
+  (mat: Mat) =>
+  <T extends THREE.Object3D>(o: T) =>
+    tagMat(o, mat)
+/** 素材包里常用的几种，直接套在零件外面 */
+export const metal = tagAs('metal')
+export const cloth = tagAs('fabric')
+export const wooden = tagAs('wood')
+export const china = tagAs('ceramic')
+export const hide = tagAs('leather')
+export const glassy = tagAs('glass')
+export const green = tagAs('plant')
 
 const hex = (c: string) => new THREE.Color(c).getHexString()
 

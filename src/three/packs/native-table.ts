@@ -6,15 +6,9 @@ import { ball, box, cyl, markMirror, puck, rbox, shade, torus } from '../toon'
 import { C, paintMat, paintOn, paintPanel, type AssetDef } from '../kit'
 import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, ellipseRing, faceSlab, fitBuild, lathe, mesh, mirrorHalf, noOutline, outlineSlab, poleNormals, range, rod3, smooth, tube, turn, type V2, type V3 } from '../geo'
 import { bough, dotAt, inCm, leaf, peony, plum, through, type Bloom } from '../brush'
-import { tagMat } from '../mats'
+import { china, cloth, glassy, green, metal, tagMat, wooden } from '../mats'
 import { CL, CN, F, I, J, N, PROP, define, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const china = <T extends THREE.Object3D>(o: T) => tagMat(o, 'ceramic')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
-const wooden = <T extends THREE.Object3D>(o: T) => tagMat(o, 'wood')
-const glassy = <T extends THREE.Object3D>(o: T) => tagMat(o, 'glass')
-const green = <T extends THREE.Object3D>(o: T) => tagMat(o, 'plant')
 const LEAF = '#6f8f5a'
 
 /**

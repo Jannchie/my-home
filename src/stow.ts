@@ -361,12 +361,12 @@ export function openReach(asset: string) {
   return { front: Math.max(0, open.max.z - def.d / 2), left: Math.max(0, -def.w / 2 - open.min.x), right: Math.max(0, open.max.x - def.w / 2) }
 }
 
-/** 柜子摆在 p 时门扇、抽屉打开要用的那块地方（柜子正面往前）；不能开的返回 null */
-export function openZone(asset: string, p: { x: number; y: number; rot: number }): Box | null {
+/** 柜子摆在 p 时门扇、抽屉打开要用的那块地方（柜子正面往前）；share：只要靠柜子这边的几成。不能开的返回 null */
+export function openZone(asset: string, p: { x: number; y: number; rot: number }, share = 1): Box | null {
   const r = openReach(asset)
   if (r.front < 3) return null
   const d = ASSET_MAP.get(asset)!
-  return bbox([-d.w / 2 + 2 - Math.max(0, r.left - 4), d.w / 2 - 2 + Math.max(0, r.right - 4)].flatMap((x) => [d.d / 2, d.d / 2 + r.front].map((z) => toWorld(p, x, z))))
+  return bbox([-d.w / 2 + 2 - Math.max(0, r.left - 4), d.w / 2 - 2 + Math.max(0, r.right - 4)].flatMap((x) => [d.d / 2, d.d / 2 + r.front * share].map((z) => toWorld(p, x, z))))
 }
 
 /**

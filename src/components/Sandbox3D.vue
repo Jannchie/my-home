@@ -388,10 +388,10 @@ const objs = new Map<string, { obj: THREE.Group; asset: string; key: string; ope
 
 /** 门、抽屉各自的开合（这次打开的沙盘里有效，不进存档）；抽屉拉开时里面的东西跟着挪 */
 const openers = new Openers(onDrawerPart)
-/** 跟着拉开的抽屉挪的东西：家具 id → 平面上的偏移、是哪件柜子的抽屉 */
-const drawerShift = new Map<string, { x: number; y: number; owner: string }>()
+/** 跟着拉开的抽屉挪的东西：家具 id → 平面上的偏移 */
+let drawerShift = new Map<string, { x: number; y: number }>()
 /** 跟着翻斗翻的东西：家具 id → 转轴、翻了多少（0..1）、是哪件柜子的翻斗 */
-const binTilt = new Map<string, { tilt: Tilt; k: number; owner: string }>()
+let binTilt = new Map<string, { tilt: Tilt; k: number; owner: string }>()
 /** 某个抽屉里的东西（家具 id:部件下标 → 那一格里的东西）：拉开 / 推回的动画每帧都要，户型变了（syncFurniture）就清掉 */
 const drawerItems = new Map<string, Furniture[]>()
 /** 收在柜子里的东西：柜子 id → 柜子本身、关着时藏起来的东西（家具 id），户型 / 家具变了（syncFurniture）重算；见 applyShut */
@@ -427,7 +427,7 @@ function onDrawerPart(id: string, part: number, v: number, base: number) {
   const { dx, dy } = slideOffset(f, 0, (v - base) * slide)
   for (const c of items) {
     if (Math.abs(dx) + Math.abs(dy) < 1e-3) drawerShift.delete(c.id)
-    else drawerShift.set(c.id, { x: dx, y: dy, owner: id })
+    else drawerShift.set(c.id, { x: dx, y: dy })
     const co = objs.get(c.id)
     if (co) placeShifted(co.obj, raw, c)
   }
@@ -544,15 +544,13 @@ function syncCarried(p: Plan) {
       const { dx, dy } = slideOffset(cab, 0, k * slide)
       for (const c of drawerContents(p, cab, i))
         if (tilt) bins.set(c.id, { tilt, k, owner: cab.id })
-        else shifts.set(c.id, { x: dx, y: dy, owner: cab.id })
+        else shifts.set(c.id, { x: dx, y: dy })
     }
   }
   const touched = new Set([...binTilt.keys(), ...bins.keys(), ...drawerShift.keys(), ...shifts.keys()])
   if (!touched.size) return
-  binTilt.clear()
-  drawerShift.clear()
-  for (const [id, t] of bins) binTilt.set(id, t)
-  for (const [id, t] of shifts) drawerShift.set(id, t)
+  binTilt = bins
+  drawerShift = shifts
   for (const f of p.furniture) {
     const o = touched.has(f.id) ? objs.get(f.id) : undefined
     // 柜子挪了：东西的签名没变也要跟着新的转轴重摆

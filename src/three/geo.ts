@@ -554,17 +554,17 @@ export function soft(color: string, f: SoftFn, opts: { wrinkle?: number; freq?: 
 
 /** 软面的一圈截面：[半宽, 半深, 高, 方圆程度（2 = 椭圆，越大越方）] */
 export type LoftRing = [number, number, number, number]
-/** 沿高度从下往上蒙出来的软面（袋子、衣身、袖子）：每圈一个圆角方截面；cap：底 / 顶要不要封上 */
-export function softLoft(rings: LoftRing[], color: string, cap: { bottom?: boolean; top?: boolean; seg?: number } = {}) {
+/** 沿高度从下往上蒙出来的软面（袋子、衣身、袖子）：每圈一个圆角方截面；每圈后面还可以给中心的 x、z（不给就在轴上）；cap：底 / 顶要不要封上 */
+export function softLoft(rings: [...LoftRing, cx?: number, cz?: number][], color: string, cap: { bottom?: boolean; top?: boolean; seg?: number } = {}) {
   const seg = cap.seg ?? 32
   const pos: number[] = []
   const idx: number[] = []
-  for (const [w, d, y, e] of rings)
+  for (const [w, d, y, e, cx = 0, cz = 0] of rings)
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * PI * 2
       const c = Math.cos(a)
       const s = Math.sin(a)
-      pos.push(w * Math.sign(c) * Math.abs(c) ** (2 / e), y, d * Math.sign(s) * Math.abs(s) ** (2 / e))
+      pos.push(cx + w * Math.sign(c) * Math.abs(c) ** (2 / e), y, cz + d * Math.sign(s) * Math.abs(s) ** (2 / e))
     }
   for (let k = 0; k + 1 < rings.length; k++)
     for (let i = 0; i < seg; i++) {
@@ -574,7 +574,7 @@ export function softLoft(rings: LoftRing[], color: string, cap: { bottom?: boole
     }
   const fan = (k: number, up: boolean) => {
     const c = pos.length / 3
-    pos.push(0, rings[k][2], 0)
+    pos.push(rings[k][4] ?? 0, rings[k][2], rings[k][5] ?? 0)
     for (let i = 0; i < seg; i++) {
       const [p, q] = [k * seg + i, k * seg + ((i + 1) % seg)]
       if (up) idx.push(c, q, p)
@@ -660,6 +660,10 @@ export const faceSlab = (pts: V2[], t: number, color: string, z = 0, holes: V2[]
 /** 圆 / 椭圆轮廓 */
 export const ellipseRing = (rx: number, ry: number, cx = 0, cy = 0, n = 48): V2[] => range(n).map((i): V2 => [cx + Math.cos((i / n) * PI * 2) * rx, cy + Math.sin((i / n) * PI * 2) * ry])
 
+/** 圆方轮廓：半宽 a、半高 b，e 越大越方（2 = 椭圆） */
+export const superRing = (a: number, b: number, e: number, n = 20): V2[] =>
+  range(n).map((i): V2 => { const t = (i / n) * PI * 2; const [c, s] = [Math.cos(t), Math.sin(t)]; return [a * Math.sign(c) * Math.abs(c) ** (2 / e), b * Math.sign(s) * Math.abs(s) ** (2 / e)] })
+
 /** 右半边轮廓镜像成整圈（从底边中间走到顶边中间），中线上的点不重复 */
 export const mirrorHalf = (r: V2[]): V2[] => [...r, ...[...r].reverse().filter(([x]) => x > 0.001).map(([x, y]): V2 => [-x, y])]
 
@@ -679,8 +683,8 @@ export function signedVolume(pos: number[], idx: number[]) {
 }
 /** 每个三角面翻个面 */
 export const flipFaces = (idx: number[]) => idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])
-/** 一圈圈截面（点数相同）蒙成实体，两头封口；绕向按体积正负自动纠正 */
-export function loftSolid(rings: V3[][], color: string) {
+/** 一圈圈截面（点数相同）蒙成实体，两头封口；绕向按体积正负自动纠正。flat：棱角分明的薄带子，按面算法线 */
+export function loftSolid(rings: V3[][], color: string, flat = false) {
   const m = rings[0].length
   const n = rings.length
   const pos = rings.flat(2)
@@ -694,9 +698,10 @@ export function loftSolid(rings: V3[][], color: string) {
     pos.push(...rings[k].flat(), ...[0, 1, 2].map((q) => rings[k].reduce((s, v) => s + v[q], 0) / m))
     for (const j of range(m)) idx.push(...(up ? [base + m, base + j, base + ((j + 1) % m)] : [base + m, base + ((j + 1) % m), base + j]))
   }
-  const geo = new THREE.BufferGeometry()
+  let geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   geo.setIndex(signedVolume(pos, idx) < 0 ? flipFaces(idx) : idx)
+  if (flat) geo = geo.toNonIndexed()
   geo.computeVertexNormals()
   return mesh(geo, color)
 }

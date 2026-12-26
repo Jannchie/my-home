@@ -4,19 +4,12 @@
 import * as THREE from 'three'
 import { ball, box, cyl, rbox, shade, torus } from '../toon'
 import { paintPanel, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
-import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, fitBuild, kunmen, lathe, loftSolid, mirrorHalf, noOutline, outlineSlab, range, rod3, sideSlab, smooth, strutBox, taperRod3, tube, turn, type V2, type V3 } from '../geo'
+import { PI, at, bakeMeshes, cappedTube, cornerRing, cylX, cylZ, fitBuild, kunmen, lathe, loftSolid, mirrorHalf, noOutline, outlineSlab, range, rod3, sideSlab, smooth, strutBox, superRing, taperRod3, tube, turn, type V2, type V3 } from '../geo'
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
 import { inCm, leaf, through, type Ctx } from '../brush'
-import { tagMat } from '../mats'
+import { china, cloth, green, hide, metal, tagMat } from '../mats'
 import { CL, CN, F, I, J, PROP, define, fronted, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
-const hide = <T extends THREE.Object3D>(o: T) => tagMat(o, 'leather')
-const china = <T extends THREE.Object3D>(o: T) => tagMat(o, 'ceramic')
-const quad = (x0: number, y0: number, x1: number, y1: number): V2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-/** 圆方截面：半宽 a、半高 b，e 越大越方 */
-const pillow = (a: number, b: number, e: number, n: number): V2[] => range(n).map((i): V2 => { const t = (i / n) * PI * 2; const [c, s] = [Math.cos(t), Math.sin(t)]; return [a * Math.sign(c) * Math.abs(c) ** (2 / e), b * Math.sign(s) * Math.abs(s) ** (2 / e)] })
 
 // ---------- 缝纫机铁脚书桌（工业）：两片铸铁花脚、铸铁踏板和飞轮，拼板桌面底下左右各吊一只小抽屉 ----------
 
@@ -161,7 +154,7 @@ function bentChair(p: string[]) {
   }
   g.add(rod3([-20.9, 17.6, 0], [20.9, 17.6, 0], 0.95, dk, 10))
   // 座框和坐垫
-  const seat = (k: number): V2[] => pillow(23.4 - k, 21.4 - k, 3.2, 44).map(([x, z]): V2 => [x * (1 + z * 0.0035), z])
+  const seat = (k: number): V2[] => superRing(23.4 - k, 21.4 - k, 3.2, 44).map(([x, z]): V2 => [x * (1 + z * 0.0035), z])
   g.add(outlineSlab(seat(0), 3.4, wood, { axis: 'y', at: 39.4, bevel: 0.9, seg: 2 }))
   g.add(cloth(loftSolid(([[1.6, 42.4], [0.7, 43], [0.4, 44.2], [0.9, 45.6], [2.4, 46.6], [6, 47.2], [12, 47.5]] as V2[]).map(([k, y]) => seat(k).map(([x, z]): V3 => [x, y, z])), indigo)))
   // 刺子绣：三圈针脚
@@ -191,7 +184,7 @@ function shellChair(p: string[]) {
   }
   g.add(lathe([[0.001, 8], [3.4, 8], [4.2, 9], [4.2, 17], [3, 18.4], [2.4, 20], [3, 21], [3, 22], [2, 23], [2, 36], [0.001, 36]], wood, 24), metal(torus(3.1, 0.45, gold, { y: 21.5, rx: PI / 2 }, PI * 2, [8, 26])))
   // 座圈、坐垫
-  const seat = (k: number): V2[] => pillow(25.6 - k, 24.6 - k, 2.7, 48).map(([x, z]): V2 => [x, z + 1])
+  const seat = (k: number): V2[] => superRing(25.6 - k, 24.6 - k, 2.7, 48).map(([x, z]): V2 => [x, z + 1])
   g.add(outlineSlab(seat(0), 5, wood, { axis: 'y', at: 34, bevel: 1.2, seg: 2 }), metal(cyl(9, 7, 2, gold, { y: 32.4 }, 24)))
   g.add(hide(loftSolid(([[2.4, 38.8], [1.4, 39.6], [1, 42], [1.5, 45], [3.2, 46.8], [7, 47.8], [14, 48.2]] as V2[]).map(([k, y]) => seat(k).map(([x, z]): V3 => [x, y, z])), skinC)))
   // 靠背：竖褶一鼓一鼓；背后高 88，到扶手前端降到 63
@@ -249,7 +242,7 @@ function moonShoeCabinet(p: string[]) {
     // 满月铜面叶：各扇上半轮，边上一圈凸线
     const half = (r: number): V2[] => range(23).map((i): V2 => { const a = -PI / 2 + (i / 22) * PI; return [s * (0.2 + Math.cos(a) * r), cy + Math.sin(a) * r] })
     g.add(swingDoor([
-      outlineSlab(quad(cx - dw / 2, ya, cx + dw / 2, yb), 1.6, wood, { at: z, bevel: 0.35, holes: [quad(cx - iw / 2, ya + 4, cx + iw / 2, yb - 4)] }),
+      outlineSlab(rectPoly(cx - dw / 2, ya, cx + dw / 2, yb), 1.6, wood, { at: z, bevel: 0.35, holes: [rectPoly(cx - iw / 2, ya + 4, cx + iw / 2, yb - 4)] }),
       rbox(iw + 1, ih + 1, 0.6, panel, { x: cx, y: ya + 3.5, z: z - 0.4 }, 0.05), ...bars,
       metal(outlineSlab(half(9.4), 0.5, brass, { at: z + 0.95, bevel: 0.12 })), metal(tube(half(8.2).map(([x, y]): V3 => [x, y, z + 1.2]), 0.28, brass, { seg: 32, radial: 6 })),
       metal(at(s * 2.8, cy, z + 1.2, ball(0.7, brass, { y: 2.2, z: 0.3 }, undefined, [10, 8]), outlineSlab(mirrorHalf([[0, -2.8], [1, -2.2], [1.1, -0.6], [0.5, 1.6], [0, 2.4]]), 0.4, brass, { at: 0.5, bevel: 0.12 }))),
@@ -302,7 +295,7 @@ function herbDrawers(p: string[]) {
     const fw = x1 - x0 - 0.5
     const ring = metal(at(cx, y + 3.4, zf + 1.2, cylZ(1.2, 0.4, brass, 0, 0.6, 0, 14), box(0.6, 0.6, 0.5, brass, { y: 0.7, z: 0.35 }), torus(1.15, 0.2, brass, { y: -0.2, z: 0.45 }, PI * 2, [4, 14])))
     const tag = tagMat(paintPanel(5, 5.6, `nv-herb-${k}`, inCm(5, (c, a, b) => herbTag(c, a, b, k, dk)), { x: cx, y: y + 6, z: zf + 1.3 }), 'paper')
-    g.add(drawerOf([rbox(fw, step - 1.3, 1.6, front, { x: cx, y: y + 0.2, z: zf + 0.4 }, 0.4), metal(outlineSlab(cornerRing(5.8, 6.4, 0.5, cx, y + 8.8, 2), 0.3, brass, { at: zf + 1.24, bevel: 0.08, holes: [quad(cx - 2.4, y + 6.1, cx + 2.4, y + 11.5)] })), tag, ring], x0, x1, y, step - 0.9, zf - 0.4, 23, inn))
+    g.add(drawerOf([rbox(fw, step - 1.3, 1.6, front, { x: cx, y: y + 0.2, z: zf + 0.4 }, 0.4), metal(outlineSlab(cornerRing(5.8, 6.4, 0.5, cx, y + 8.8, 2), 0.3, brass, { at: zf + 1.24, bevel: 0.08, holes: [rectPoly(cx - 2.4, y + 6.1, cx + 2.4, y + 11.5)] })), tag, ring], x0, x1, y, step - 0.9, zf - 0.4, 23, inn))
   }
   return g
 }
@@ -415,7 +408,7 @@ function yarnCrate(p: string[]) {
       if (i === 1) g.add(tagMat(paintPanel(W - 1.4, 5.2, `nv-flock-${wood}`, flock, { y: y + 0.4, z: s * (D / 2 + 0.05), ry: s > 0 ? 0 : PI, hd: 1024 }), 'wood'))
     }
     // 端板：挖一只提手孔
-    g.add(turn(at(s * (W / 2 - 1.1), 0, 0, outlineSlab(quad(-D / 2 + 1.35, 1, D / 2 - 1.35, 21.4), 1.6, wood, { bevel: 0.25, holes: [cornerRing(9.4, 3, 1.45, 0, 16.4, 6)] })), 0, PI / 2))
+    g.add(turn(at(s * (W / 2 - 1.1), 0, 0, outlineSlab(rectPoly(-D / 2 + 1.35, 1, D / 2 - 1.35, 21.4), 1.6, wood, { bevel: 0.25, holes: [cornerRing(9.4, 3, 1.45, 0, 16.4, 6)] })), 0, PI / 2))
     for (const z of [-1, 1]) g.add(rbox(2, 18.6, 2, dk, { x: s * (W / 2 - 2.8), y: 1.6, z: z * (D / 2 - 2.2) }, 0.3), metal(bakeMeshes([3.8, 10.4, 17].map((y) => ball(0.36, '#6b6660', { x: s * (W / 2 - 2.8), y, z: z * (D / 2 + 0.02) }, [1, 1, 0.5], [6, 4])), '#6b6660')))
   }
   g.add(...range(4).map((i) => rbox(W - 2, 1.2, 6.2, dk, { y: 0.4, z: (i - 1.5) * 6.7 }, 0.25)), cloth(rbox(W - 6.4, 9, D - 5.6, shade(c0, -0.06), { y: 1.5 }, 1.4)))
@@ -480,7 +473,6 @@ function marbledBoxes(p: string[]) {
 function urnRoses(p: string[]) {
   const [glaze, petal, gold] = p
   const g = new THREE.Group()
-  const green = (o: THREE.Object3D) => tagMat(o, 'plant')
   g.add(china(rbox(6.6, 1.2, 6.6, glaze, {}, 0.2)), china(lathe([[0.001, 1], [2.9, 1], [2.9, 1.7], [1.7, 2.6], [1.2, 3.8], [1.6, 4.8], ...smooth([[2.4, 5.4], [4.2, 7.6], [4.9, 10.6], [4.7, 13], [3.7, 14.8], [3, 16.2], [3.3, 17.6], [4.3, 18.6]], 18), [4.2, 18.9], [3.8, 18.7], [2.7, 17.4], [2.5, 16.4], [0.001, 16]], glaze, 28)))
   for (const [r, y, t] of [[2.95, 1.35, 0.16], [1.24, 3.8, 0.2], [4.86, 11.8, 0.16], [3.05, 16.1, 0.18], [4.28, 18.75, 0.2]]) g.add(metal(torus(r, t, gold, { y, rx: PI / 2 }, PI * 2, [4, 24])))
   // 花环：腹上四段垂下来的金链，挂点一朵小金花

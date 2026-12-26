@@ -25,9 +25,9 @@ export function tiltWithBin(obj: THREE.Object3D, cab: THREE.Object3D, t: Tilt, k
   if (!obj.matrixAutoUpdate) syncMatrix(obj)
 }
 
-/** 这件柜子各个翻斗里的东西：[surfaces 下标, 转轴, 东西（连同摆在它们上面的）] */
-export function binContents(plan: Pick<Plan, 'furniture'>, cab: Furniture): [number, Tilt, Furniture[]][] {
-  return (ASSET_MAP.get(cab.asset)?.surfaces ?? []).flatMap((s, i) => (s.tilt ? [[i, s.tilt, drawerContents(plan, cab, i)] as [number, Tilt, Furniture[]]] : []))
+/** 这件柜子各个翻斗里的东西：[转轴, 东西（连同摆在它们上面的）] */
+export function binContents(plan: Pick<Plan, 'furniture'>, cab: Furniture): [Tilt, Furniture[]][] {
+  return (ASSET_MAP.get(cab.asset)?.surfaces ?? []).flatMap((s, i) => (s.tilt ? [[s.tilt, drawerContents(plan, cab, i)] as [Tilt, Furniture[]]] : []))
 }
 
 /** 整户摆好之后：开着的翻斗柜里的东西一起翻过去（缩略图、宣传片这类一次摆好的场景用；沙盘里单独开合见 Sandbox3D） */
@@ -35,7 +35,7 @@ export function tiltOpenBins(plan: Pick<Plan, 'furniture'>, objOf: (id: string) 
   for (const cab of plan.furniture) {
     const c = cab.open && objOf(cab.id)
     if (!c) continue
-    for (const [, t, items] of binContents(plan, cab))
+    for (const [t, items] of binContents(plan, cab))
       for (const f of items) {
         const o = objOf(f.id)
         if (o) tiltWithBin(o, c, t, 1)

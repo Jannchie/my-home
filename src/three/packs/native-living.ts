@@ -5,18 +5,15 @@ import * as THREE from 'three'
 import { ball, box, cyl, rbox, shade, torus } from '../toon'
 import { paintMat, paintOn, paintPanel, paintRound, rectPoly, type AssetDef, type SurfaceDef } from '../kit'
 import { PI, at, bakeMeshes, cappedTube, clearMat, cornerRing, cylX, cylZ, faceSlab, fitBuild, fitWall, lathe, litOutlined, mesh, noOutline, outlineSlab, range, rod3, smooth, strutBox, taperRod3, tube, turn, type V2, type V3 } from '../geo'
-import { bough, goldfish, inCm, leaf, peony, plum, through, type Bloom, type Ctx } from '../brush'
+import { bough, circle, goldfish, inCm, leaf, peony, plum, through, type Bloom, type Ctx } from '../brush'
 import { slideDoor } from '../cabinetKit'
-import { tagMat } from '../mats'
+import { cloth, metal, tagMat } from '../mats'
 import { CL, CN, F, I, J, define, hookRing, type Build, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
 /** 蝴蝶结的一只环：扁长的带圈，带子有宽度 */
 const loop = (r: number, a: number, color: string) => { const m = torus(r, r * 0.17, color, {}, PI * 2, [6, 20]); m.scale.set(1.25, 0.74, 2.6); m.rotation.z = a; return m }
 /** 壁挂件：背面贴墙，最低点落在 mount */
 const hung = (build: (p: string[]) => THREE.Object3D, mount: number, d: number): Build => (p) => fitWall(build(p), mount, d)
-const disc = (c: Ctx, x: number, y: number, r: number) => (c.beginPath(), c.arc(x, y, r, 0, PI * 2))
 
 // ---------- 花砖茶几（复古）：柚木框里嵌 36 块釉面砖，每四块拼出一朵大花，底下一层木条搁架 ----------
 
@@ -63,7 +60,7 @@ function tileTable(p: string[]) {
       // 八片花瓣：四片正对砖角、四片压着砖缝；外圈一道圆环和邻居的相接
       c.strokeStyle = petal
       c.lineWidth = 1.1
-      disc(c, 0, 0, m / 2 - 0.9)
+      circle(c, 0, 0, m / 2 - 0.9)
       c.stroke()
       for (const k of range(8)) {
         c.save()
@@ -84,10 +81,10 @@ function tileTable(p: string[]) {
         c.restore()
       }
       c.fillStyle = core
-      disc(c, 0, 0, 2.7)
+      circle(c, 0, 0, 2.7)
       c.fill()
       c.fillStyle = shade(core, -0.16)
-      disc(c, 0, 0, 1.1)
+      circle(c, 0, 0, 1.1)
       c.fill()
       c.restore()
     }
@@ -205,7 +202,7 @@ function laceTable(p: string[]) {
         c.beginPath()
         c.arc(0, 0, Math.hypot(x1 - x0, y1 - y0) / n / 2, PI, PI * 2)
         c.stroke()
-        disc(c, 0, -1.1, 0.5)
+        circle(c, 0, -1.1, 0.5)
         c.fill()
         c.restore()
       }
@@ -217,9 +214,9 @@ function laceTable(p: string[]) {
     // 四角各一朵小花
     for (const [x, y] of [[13.6, 13.6], [a - 13.6, 13.6], [13.6, b - 13.6], [a - 13.6, b - 13.6]]) {
       c.fillStyle = line
-      for (const k of range(5)) { const t = (k / 5) * PI * 2 - PI / 2; disc(c, x + Math.cos(t) * 1.7, y + Math.sin(t) * 1.7, 1.25); c.fill() }
+      for (const k of range(5)) { const t = (k / 5) * PI * 2 - PI / 2; circle(c, x + Math.cos(t) * 1.7, y + Math.sin(t) * 1.7, 1.25); c.fill() }
       c.fillStyle = gold
-      disc(c, x, y, 1)
+      circle(c, x, y, 1)
       c.fill()
     }
   }), { rx: -PI / 2, hd: 1024 })
@@ -373,7 +370,7 @@ function fanPair(p: string[]) {
     const o = w / 2
     // 圆月
     c.fillStyle = shade(silk, 0.1)
-    disc(c, o + 4.4, o - 4.4, 7.4)
+    circle(c, o + 4.4, o - 4.4, 7.4)
     c.fill()
     c.strokeStyle = shade(silk, -0.14)
     c.lineWidth = 0.14
@@ -384,14 +381,14 @@ function fanPair(p: string[]) {
     const b: Bloom = { petal: red, deep: shade(red, -0.12), line: shade(red, -0.2), core: '#f2d27a' }
     for (const [x, y, r, a] of [[-6.4, -6.2, 2.4, 0.3], [-3.4, -1, 2.7, 1.1], [-8.6, 4.4, 2.3, 0.6], [2.2, 4.2, 2.5, 2], [7.6, -2.6, 2.3, 0.2], [9, 4, 2, 1.5], [-1.8, 7, 1.8, 0.8]]) plum(c, o + x, o + y, r, b, a)
     c.fillStyle = red
-    for (const [x, y, r] of [[-7.6, -9.6, 0.9], [-11.8, 3, 0.8], [6.2, -6.4, 0.8], [-5.6, 5.4, 0.7]]) (disc(c, o + x, o + y, r), c.fill())
+    for (const [x, y, r] of [[-7.6, -9.6, 0.9], [-11.8, 3, 0.8], [6.2, -6.4, 0.8], [-5.6, 5.4, 0.7]]) (circle(c, o + x, o + y, r), c.fill())
   })
   fan(18.4, 50.6, -0.1, 'fish', (c, w) => {
     const o = w / 2
     // 荷叶：两片大的压着边，叶脉放射
     for (const [x, y, r] of [[-9.6, 8.6, 9], [10.4, -10, 7]]) {
       c.fillStyle = leafC
-      disc(c, o + x, o + y, r)
+      circle(c, o + x, o + y, r)
       c.fill()
       c.strokeStyle = shade(leafC, 0.16)
       c.lineWidth = 0.22
@@ -423,16 +420,16 @@ function papercutFrame(p: string[]) {
     // 团花外沿：一圈小圆齿
     const R = 22.4
     c.fillStyle = red
-    disc(c, o, o, R)
+    circle(c, o, o, R)
     c.fill()
-    for (const k of range(36)) { const a = (k / 36) * PI * 2; disc(c, o + Math.cos(a) * R, o + Math.sin(a) * R, 1.5); c.fill() }
+    for (const k of range(36)) { const a = (k / 36) * PI * 2; circle(c, o + Math.cos(a) * R, o + Math.sin(a) * R, 1.5); c.fill() }
     const cut = (f: () => void) => { c.fillStyle = paper; f(); c.fill() }
     /** 月牙：剪纸最常用的一剪 */
     const moon = (x: number, y: number, a: number, l: number, t: number) => cut(() => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(-l / 2, 0); c.quadraticCurveTo(0, -t * 1.6, l / 2, 0); c.quadraticCurveTo(0, -t * 0.3, -l / 2, 0); c.closePath(); c.restore() })
     for (const k of range(36)) { const a = ((k + 0.5) / 36) * PI * 2; moon(o + Math.cos(a) * (R - 1.6), o + Math.sin(a) * (R - 1.6), a + PI / 2, 2.8, 0.9) }
     // 环和芯之间镂空一圈
     c.fillStyle = paper
-    disc(c, o, o, R - 3.6)
+    circle(c, o, o, R - 3.6)
     c.fill()
     for (const s of [-1, 1]) {
       c.save()
@@ -464,9 +461,9 @@ function papercutFrame(p: string[]) {
       c.fill()
       c.fillRect(13.6, 13, 3, 1.2)
       // 眼、鳃、鳞、鳍纹
-      cut(() => disc(c, 8.3, -10.6, 1.15))
+      cut(() => circle(c, 8.3, -10.6, 1.15))
       c.fillStyle = red
-      disc(c, 8.3, -10.6, 0.5)
+      circle(c, 8.3, -10.6, 0.5)
       c.fill()
       moon(9.8, -7.2, 0.5, 5.4, 1.1)
       for (const [x, y] of [[10, -3.8], [13.2, -4.8], [11.4, -1], [14, -1.8], [11.4, 2], [13.6, 1.4], [10.8, 5]]) moon(x, y, 0.2, 2.5, 0.95)
@@ -528,7 +525,7 @@ function papercutFrame(p: string[]) {
       c.quadraticCurveTo(6.6, 6.6, 2.2, 6.8)
       c.quadraticCurveTo(2.6, 9.4, 0, 11)
       c.fill()
-      cut(() => disc(c, 3.2, 3.2, 1.1))
+      cut(() => circle(c, 3.2, 3.2, 1.1))
       moon(6.6, 0.9, 0, 3, -0.7)
       moon(0.9, 6.6, PI / 2, 3, 0.7)
       c.restore()
@@ -726,12 +723,12 @@ function gearPrint(p: string[]) {
       for (const i of range(n)) for (const [t, rr] of [[-0.27, r - q], [-0.15, r + q], [0.15, r + q], [0.27, r - q]]) { const e = off + ((i + t) / n) * PI * 2; c[i || t > -0.27 ? 'lineTo' : 'moveTo'](x + Math.cos(e) * rr, y + Math.sin(e) * rr) }
       c.closePath()
       c.stroke()
-      for (const rr of [r * 0.78, r * 0.3, r * 0.15]) (disc(c, x, y, rr), c.stroke())
+      for (const rr of [r * 0.78, r * 0.3, r * 0.15]) (circle(c, x, y, rr), c.stroke())
       for (const i of range(k)) for (const e of [-0.13, 0.13]) { const t = off + (i / k) * PI * 2; seg(x + Math.cos(t + e * 2) * r * 0.3, y + Math.sin(t + e * 2) * r * 0.3, x + Math.cos(t + e) * r * 0.78, y + Math.sin(t + e) * r * 0.78) }
       // 分度圆和中心线：点划线
       c.lineWidth = 0.13
       c.setLineDash([1.6, 0.5, 0.3, 0.5])
-      disc(c, x, y, r)
+      circle(c, x, y, r)
       c.stroke()
       seg(x - r - 2.6, y, x + r + 2.6, y, [1.6, 0.5, 0.3, 0.5])
       seg(x, y - r - 2.6, x, y + r + 2.6, [1.6, 0.5, 0.3, 0.5])

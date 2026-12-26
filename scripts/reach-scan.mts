@@ -8,18 +8,18 @@ import { decorateHouse } from '/src/decorate'
 import { floorViews } from '/src/floors'
 import { generateHousehold } from '/src/household'
 import { generatePlan } from '/src/generate-region'
-import { pointInPolygon, type Region } from '/src/model'
+import type { Region } from '/src/model'
 import { HouseNav } from '/src/nav'
 import { ASSET_MAP } from '/src/three/assets'
 import { hasTag } from '/src/three/tags'
-import { roomDoors, unreachedUses, USE_R, USE_ROOMS, useSpots } from '/src/useSpots'
+import { reachShare, roomDoors, STEP_OVER, unreachedUses, USE_ROOMS, useSpots } from '/src/useSpots'
+import { JP_OPTS } from '../test/helpers'
 
 const argv = process.argv.slice(2)
 const arg = (k: string) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : undefined)
 const [s0, s1 = s0] = (arg('--seeds') ?? '1-40').split('-').map(Number)
 const regions = (arg('--regions') ?? 'jp,cn,west').split(',') as Region[]
 const kinds = (arg('--kinds') ?? 'flat,house').split(',')
-const OPTS = { type: 'random', style: 'random', corner: 'random', access: 'random', minArea: null, maxArea: null } as const
 
 for (const kind of kinds) {
   const total: Record<string, [number, number]> = { bed: [0, 0], cabinet: [0, 0], desk: [0, 0], sash: [0, 0] }
@@ -32,7 +32,7 @@ for (const kind of kinds) {
   const lines: string[] = []
   for (const region of regions)
     for (let seed = s0; seed <= s1; seed++) {
-      const plan = generatePlan({ seed, ...OPTS, region, ...(kind === 'house' ? { dwelling: 'house' as const } : {}) }).plan
+      const plan = generatePlan({ seed, ...JP_OPTS, region, ...(kind === 'house' ? { dwelling: 'house' as const } : {}) }).plan
       const hh = generateHousehold(plan, seed)
       plan.household = hh
       const t = performance.now()
@@ -46,7 +46,7 @@ for (const kind of kinds) {
         if (d.prop || f.z) continue
         for (const k of ['wardrobe', 'dresser', 'desk', 'seat'] as const) if (hasTag(d, k)) count[k]++
       }
-      const nav = new HouseNav(plan, { stepOver: 10 })
+      const nav = new HouseNav(plan, { stepOver: STEP_OVER })
       // 各层平面坐标是叠着的：门窗、家具都从这一层的 view 里取
       for (const { floor, view } of floorViews(plan)) {
         const g = nav.grid(floor.id)
@@ -59,19 +59,7 @@ for (const kind of kinds) {
           rooms++
           for (const s of spots) total[s.kind][1]++
           for (const s of miss) total[s.kind][0]++
-          const starts = from.flatMap((p) => {
-            const at = g.nearest('pet', p, USE_R, 40)
-            return at ? [g.reach('pet', at, USE_R)] : []
-          })
-          let n = 0
-          let m = 0
-          for (let j = 0; j < g.ny; j++)
-            for (let i = 0; i < g.nx; i++) {
-              const p = g.center(i, j)
-              if (!g.canStand('pet', p, USE_R) || !pointInPolygon(p, room.points)) continue
-              n++
-              if (starts.some((ok) => ok(p))) m++
-            }
+          const { stand: n, reached: m } = reachShare(g, room, from)
           cells += n
           reached += m
           if (n && m < n * 0.6) split++

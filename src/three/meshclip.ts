@@ -29,16 +29,30 @@ export function soupOfObject(root: THREE.Object3D, skip?: (m: THREE.Mesh) => boo
   return new Float32Array(out)
 }
 
+/** 最多缓存多少个数（约 100MB）：换风格会挨个试候选款、调过尺寸的款，不设上限会一直涨 */
+const SOUP_BUDGET = 25e6
 const soups = new Map<string, Soup>()
+let soupSize = 0
 /** 素材的三角面（局部坐标）；open：柜门 / 抽屉打开的样子；firm：不算被子（压得下去的部分，见 bedding.ts dentDuvets） */
 export function soupOf(asset: string, open = false, firm = false): Soup {
   const key = `${asset}${open ? '|open' : ''}${firm ? '|firm' : ''}`
   let s = soups.get(key)
-  if (s) return s
+  if (s) {
+    // 用过的挪到队尾：腾地方时先扔最久没用的
+    soups.delete(key)
+    soups.set(key, s)
+    return s
+  }
   const def = ASSET_MAP.get(asset)!
   const g = geometryOnly(() => def.build(def.palettes[0] ?? []))
   if (open) poseDoors(g, true)
   soups.set(key, (s = soupOfObject(g, firm ? (m) => !!m.userData.duvet : undefined)))
+  soupSize += s.length
+  for (const [k, old] of soups) {
+    if (soupSize <= SOUP_BUDGET || old === s) break
+    soups.delete(k)
+    soupSize -= old.length
+  }
   return s
 }
 

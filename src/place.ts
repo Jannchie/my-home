@@ -243,6 +243,9 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
   const corners = reflexCorners(room, ctx)
 
   const all = edgesOf(room.points)
+  const halves: ReturnType<typeof wallHalf>[] = []
+  /** 第 i 条边的墙半厚：自己用一次，左右两条邻边也要问 */
+  const halfOf = (i: number) => (halves[i] ??= wallHalf(ctx, room, all[i]))
   const edges = all
     .map((e, i) => ({ i, e }))
     .filter(({ e }) => isAxisEdge(e) && (spec.edges !== 'inner' || e.out.y > -0.5))
@@ -263,13 +266,14 @@ export function placeCandidates(room: Room, ctx: PlaceCtx, spec: PlaceSpec): Fix
     const mid = add(e.a, mul(e.dir, e.length / 2))
     const inset = wallThicknessAt(ctx, mid, e.out, room) / 2
     // 家具（kind = ps）按背后那一截墙的实际厚度让；设备仍按边中点算——同一个种子的户型不能变
-    const halfOver = spec.kind === 'ps' ? wallHalf(ctx, room, e) : null
+    const halfOver = spec.kind === 'ps' ? halfOf(i) : null
     const sideHalf = (k: -1 | 1) => {
-      const n = all[(i + k + all.length) % all.length]
+      const at = (i + k + all.length) % all.length
+      const n = all[at]
       // 阴角：那面墙往外拐，不在这一头挡着（reflexCorners 管）
       if ((n.out.x * e.dir.x + n.out.y * e.dir.y) * k < 0.99) return 0
       const end = Math.min(n.length, inset + spec.depth)
-      return k > 0 ? wallHalf(ctx, room, n)(0, end) : wallHalf(ctx, room, n)(n.length - end, n.length)
+      return k > 0 ? halfOf(at)(0, end) : halfOf(at)(n.length - end, n.length)
     }
     // 两端让出相邻墙的半厚（按两端各自的墙厚）。探点往房间里挪一点，不落在这条边的延长线上
     // （延长线正好是隔壁房间的边界时会误判成隔墙：L 形 / 凹口旁的房间，端头那面其实是外墙）

@@ -8,10 +8,10 @@ import { bodyOf, boxesOverlap, grow, Occupancy } from '/src/occupancy'
 import { levels, restsOn } from '/src/surface'
 import { modelsMeet } from '/src/three/meshclip'
 import { hasTag } from '/src/three/tags'
+import { JP_OPTS } from './helpers'
 
-const OPTS = { type: 'random', style: 'random', corner: 'random', access: 'random', minArea: null, maxArea: null } as const
 function home(region: Region, seed: number) {
-  const plan = generatePlan({ seed, ...OPTS, region }).plan
+  const plan = generatePlan({ seed, ...JP_OPTS, region }).plan
   plan.furniture = decorate(plan, seed, 'auto', generateHousehold(plan, seed))
   return plan
 }

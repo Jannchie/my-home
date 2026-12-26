@@ -87,38 +87,38 @@ class Site {
     })
   }
 
-  /** f 现在和哪些东西冲突：占用表的校验、墙、挡住的窗，加上包围盒碰到的那些按真实三角面比 */
-  clashes(f: Furniture, room: Room | undefined, kids: Furniture[]) {
-    const out = new Set<string>()
+  /**
+   * f 现在和哪些东西冲突：占用表的校验、墙、挡住的窗，加上包围盒碰到的那些按真实三角面比。
+   * 一条一条给出来，要建模型的排在后面：试候选款时碰到第一条新冲突就停，多数不用建模型
+   */
+  *clashes(f: Furniture, room: Room | undefined, kids: Furniture[]): Generator<string> {
     const me = bodyOf(f)
-    if (!me) return out
+    if (!me) return
     const own = new Set([f.id, ...propsOn(this.view, f).map((o) => o.id)])
-    for (const c of this.occ.audit(f)) out.add(`${c.reason}|${c.a === f.id ? (c.b ?? '') : c.a}`)
+    for (const c of this.occ.audit(f)) yield `${c.reason}|${c.a === f.id ? (c.b ?? '') : c.a}`
     const v = this.occ.canPlace(f.asset, f.x, f.y, f.rot, f.z, { parent: this.parentOf.get(f.id), ignore: own, walls: true })
-    if (!v.ok) out.add(`${v.reason}|${v.with ?? ''}`)
+    if (!v.ok) yield `${v.reason}|${v.with ?? ''}`
+    // 比原来高的不挡到窗前；窗框也比墙面凸一点
+    for (const [i, [b, lo]] of this.occ.windowFrames.entries()) if (me.hi > lo + 2 && me.layer === 'floor' && boxesOverlap(grow(b, 8), me.box)) yield `window|${i}`
+    const kid = new Set(kids.map((o) => o.id))
+    const near: Body[] = []
+    for (const o of this.occ.bodies()) {
+      if (o.f === f || o.def.stick) continue
+      // 毯子和别的薄垫、底板很矮的东西不叠着（会被淹掉）；家具压在毯子上是正常的
+      if (Math.max(me.lo, o.lo) < 0.5 && Math.min(me.def.h, o.def.h) <= FLAT && Math.max(me.def.h, o.def.h) <= LOW && boxesOverlap(me.box, o.box)) yield `rug|${o.f.id}`
+      if (hasTag(o.def, 'rug') || hasTag(me.def, 'rug') || !touching(me, o)) continue
+      if (!own.has(o.f.id) || kid.has(o.f.id)) near.push(o)
+    }
     // 墙：咬进去多深分档记（一档一条，越深条数越多），原来就贴着、挨着墙的不能换成咬得更深的
     if (room && me.layer !== 'hang') {
       const box = modelBox(f)
       for (const k of WALL_STEPS) {
         if (boxInsideWalls(grow(box, k), room, this.view)) break
-        out.add(`wall|${k}`)
+        yield `wall|${k}`
       }
     }
-    // 比原来高的不挡到窗前；窗框也比墙面凸一点
-    this.occ.windowFrames.forEach(([b, lo], i) => {
-      if (me.hi > lo + 2 && me.layer === 'floor' && boxesOverlap(grow(b, 8), me.box)) out.add(`window|${i}`)
-    })
-    const kid = new Set(kids.map((o) => o.id))
-    for (const o of this.occ.bodies()) {
-      if (o.f === f || o.def.stick) continue
-      // 毯子和别的薄垫、底板很矮的东西不叠着（会被淹掉）；家具压在毯子上是正常的
-      if (Math.max(me.lo, o.lo) < 0.5 && Math.min(me.def.h, o.def.h) <= FLAT && Math.max(me.def.h, o.def.h) <= LOW && boxesOverlap(me.box, o.box)) out.add(`rug|${o.f.id}`)
-      if (hasTag(o.def, 'rug') || hasTag(me.def, 'rug') || !touching(me, o)) continue
-      if (own.has(o.f.id) && !kid.has(o.f.id)) continue
-      // 床上的东西压进被子里，不算
-      if (modelsMeet(o.f, f, 0.8, kid.has(o.f.id))) out.add(`body|${o.f.id}`)
-    }
-    return out
+    // 床上的东西压进被子里，不算
+    for (const o of near) if (modelsMeet(o.f, f, 0.8, kid.has(o.f.id))) yield `body|${o.f.id}`
   }
 }
 
@@ -180,7 +180,7 @@ export function restyleFurniture(plan: Plan, styleOf: (f: Furniture) => StyleTag
 
 /** 给 f 找一款适合 style、换上去放得住的；找到就把副本里的 f 换掉 */
 function swapFor(work: Plan, site: Site, f: Furniture, def: AssetMeta, style: StyleTag, rand: () => number): AssetMeta | null {
-  const room = roomAt(work, f, isMultiFloor(work) ? (f.floor ?? null) : undefined)
+  const room = furnitureRoom(work, f)
   // 侧面贴着东西的（冰箱门上的冰箱贴、便签）：换了门面就贴不住了
   if (carriedBy(work, f).some((o) => ASSET_MAP.get(o.asset)?.stick)) return null
   const kids = site.kids(f)
@@ -193,11 +193,12 @@ function swapFor(work: Plan, site: Site, f: Furniture, def: AssetMeta, style: St
     if (!site.holds(f, b, kids)) return false
     // 毯子不能更厚：压在上面的矮家具会被淹掉
     if (hasTag(def, 'rug') && b.h > def.h) return false
-    before ??= site.clashes(f, room, kids)
+    before ??= new Set(site.clashes(f, room, kids))
     f.asset = b.id
-    const bad = [...site.clashes(f, room, kids)].some((k) => !before!.has(k))
+    let ok = true
+    for (const k of site.clashes(f, room, kids)) if (!(ok = before.has(k))) break
     f.asset = old
-    return !bad
+    return ok
   }
   const ok: AssetMeta[] = []
   for (const b of alts) {

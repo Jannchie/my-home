@@ -5,8 +5,6 @@
 import type { StyleTag } from './kit'
 import { mix } from './shade'
 
-export { mix }
-
 export type ArtKind = 'painting' | 'photo' | 'poster' | 'scroll' | 'kids'
 export type Rand = () => number
 type G = CanvasRenderingContext2D

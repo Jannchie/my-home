@@ -406,6 +406,9 @@ export function hasTag(d: Pick<AssetMeta, 'tags'> | undefined | null, ...ts: Tag
   return false
 }
 
+/** 挪开就行的坐具：摆在柜门、抽屉前面不算挡着 */
+export const isMovableSeat = (d: Pick<AssetMeta, 'tags'> | undefined | null) => hasTag(d, 'chair', 'stool', 'seat', 'floor-cushion')
+
 /** 全部标签都有 */
 export function hasAllTags(d: Pick<AssetMeta, 'tags'> | undefined | null, ...ts: Tag[]): boolean {
   const own = d?.tags

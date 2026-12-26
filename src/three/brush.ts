@@ -40,6 +40,9 @@ function turned(g: Ctx, x: number, y: number, a: number, draw: () => void) {
   g.restore()
 }
 
+/** 圆形路径（只描路径，填色、描边自己来） */
+export const circle = (g: Ctx, x: number, y: number, r: number) => (g.beginPath(), g.arc(x, y, r, 0, Math.PI * 2))
+
 /** 过各点中点的平滑曲线 */
 export function through(g: Ctx, pts: V2[]) {
   g.beginPath()

@@ -114,7 +114,7 @@ function settled(plan: Parameters<typeof placeFurniture>[1]) {
   }
   /** 开着的翻斗柜里的东西跟着翻斗翻：家具 id → [柜子, 转轴] */
   const bins = new Map<string, [Furniture, Tilt]>()
-  for (const cab of plan.furniture) if (cab.open) for (const [, t, items] of binContents(plan, cab)) for (const c of items) bins.set(c.id, [cab, t])
+  for (const cab of plan.furniture) if (cab.open) for (const [t, items] of binContents(plan, cab)) for (const c of items) bins.set(c.id, [cab, t])
   return { soups, sink, bins }
 }
 const duvetful = new Map<string, boolean>()
@@ -359,7 +359,7 @@ function scan(plan: Plan, where: string) {
       // 挡得住门的：房子的固定部分和别的大件；椅子、摆件、毯子挪开就行，不算
       const near = list.filter((b) => {
         const d = ASSET_MAP.get(b.f.asset)!
-        return !own.has(b.f.id) && !d.prop && !d.stick && !d.actor && d.form !== 'hanging' && !hasTag(d, 'chair', 'stool', 'seat', 'floor-cushion') && layerOf(d, b.f.z) !== 'flat'
+        return !own.has(b.f.id) && !d.prop && !d.stick && !d.actor && d.form !== 'hanging' && !isMovableSeat(d) && layerOf(d, b.f.z) !== 'flat'
       })
       const o = new THREE.Object3D()
       placeFurniture(o, plan, a.f)

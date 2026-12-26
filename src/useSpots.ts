@@ -30,10 +30,19 @@ export const USE_NEAR = 15
 /** 人站在家具跟前，离家具边多远 */
 const STAND = 25
 
+/** 比这矮的落地东西（体重秤、拖鞋、地垫）一步跨过去，不算障碍 */
+export const STEP_OVER = 10
+
 /** 落地、占地的一件（摆件、壁挂、贴附的不算） */
 const onFloor = (f: Furniture) => {
   const d = ASSET_MAP.get(f.asset)
   return !!d && !d.prop && !f.z && !d.mount && !d.stick
+}
+
+/** 绕着走的一件：站在地上，又高得跨不过去 */
+export const blocksWalking = (f: Furniture) => {
+  const d = ASSET_MAP.get(f.asset)
+  return !!d && !f.z && !d.mount && !d.stick && d.h >= STEP_OVER
 }
 
 /** 一件家具的使用位置；没有要走到跟前的用法时返回 null */
@@ -42,11 +51,16 @@ export function useSpotOf(f: Furniture, inRoom: Furniture[]): UseSpot | null {
   if (!d || !onFloor(f)) return null
   if (hasTag(d, 'bed') && !hasTag(d, 'crib')) {
     // 下床的那一条：靠床头、中间、靠床尾三处
-    const at = bedSides(f).flatMap((b) => [0.2, 0.5, 0.8].map((t) => ({ x: b.x1 - b.x0 > b.y1 - b.y0 ? b.x0 + (b.x1 - b.x0) * t : (b.x0 + b.x1) / 2, y: b.x1 - b.x0 > b.y1 - b.y0 ? (b.y0 + b.y1) / 2 : b.y0 + (b.y1 - b.y0) * t })))
+    const at = bedSides(f).flatMap((b) => {
+      const long = b.x1 - b.x0 > b.y1 - b.y0
+      return [0.2, 0.5, 0.8].map((t) => (long ? { x: b.x0 + (b.x1 - b.x0) * t, y: (b.y0 + b.y1) / 2 } : { x: (b.x0 + b.x1) / 2, y: b.y0 + (b.y1 - b.y0) * t }))
+    })
     if (!isDoubleBed(f.asset)) at.push(toWorld(f, 0, d.d / 2 + STAND))
     return { kind: 'bed', f, at }
   }
-  if (hasTag(d, 'wardrobe', 'dresser') && d.openable) return { kind: 'cabinet', f, at: [0, -0.25, 0.25].map((k) => toWorld(f, d.w * k, d.d / 2 + STAND)) }
+  // 正面跟前：中间、偏左、偏右三处
+  const front = () => [0, -0.25, 0.25].map((k) => toWorld(f, d.w * k, d.d / 2 + STAND))
+  if (hasTag(d, 'wardrobe', 'dresser') && d.openable) return { kind: 'cabinet', f, at: front() }
   if (hasTag(d, 'desk')) {
     // 有椅子：走到椅子旁边或后面就能坐下；没有椅子：桌子正面
     const chair = inRoom.find((o) => {
@@ -54,7 +68,7 @@ export function useSpotOf(f: Furniture, inRoom: Furniture[]): UseSpot | null {
       const p = toLocal(f, o)
       return Math.abs(p.x) < d.w / 2 && p.y > 0 && p.y < d.d / 2 + 60
     })
-    if (!chair) return { kind: 'desk', f, at: [0, -0.25, 0.25].map((k) => toWorld(f, d.w * k, d.d / 2 + STAND)) }
+    if (!chair) return { kind: 'desk', f, at: front() }
     const c = ASSET_MAP.get(chair.asset)!
     return { kind: 'desk', f, at: [toWorld(chair, c.w / 2 + STAND, 0), toWorld(chair, -c.w / 2 - STAND, 0), toWorld(chair, 0, -c.d / 2 - STAND)] }
   }
@@ -92,23 +106,41 @@ export function roomDoors(plan: Plan, room: Room): Vec[] {
   )
 }
 
-/** 从 from（任何一处）出发走不到的使用位置 */
-export function unreachedUses(g: NavGrid, from: Vec[], spots: UseSpot[], r = USE_R): UseSpot[] {
+/** 从 from 任何一处出发，走不走得到某一点 */
+function reachFrom(g: NavGrid, from: Vec[], r: number): (p: Vec) => boolean {
   const reach = from.flatMap((p) => {
     const at = g.nearest('pet', p, r, 40)
     return at ? [g.reach('pet', at, r)] : []
   })
+  return (p) => reach.some((ok) => ok(p))
+}
+
+/** 房间里能站的格子数、其中从 from 走得到的格子数 */
+export function reachShare(g: NavGrid, room: Room, from: Vec[], r = USE_R): { stand: number; reached: number } {
+  const ok = reachFrom(g, from, r)
+  let stand = 0
+  let reached = 0
+  for (let j = 0; j < g.ny; j++)
+    for (let i = 0; i < g.nx; i++) {
+      const p = g.center(i, j)
+      if (!g.canStand('pet', p, r) || !pointInPolygon(p, room.points)) continue
+      stand++
+      if (ok(p)) reached++
+    }
+  return { stand, reached }
+}
+
+/** 从 from（任何一处）出发走不到的使用位置 */
+export function unreachedUses(g: NavGrid, from: Vec[], spots: UseSpot[], r = USE_R): UseSpot[] {
+  const ok = reachFrom(g, from, r)
   return spots.filter(
     (s) =>
       !s.at.some((p) => {
         const q = g.nearest('pet', p, r, USE_NEAR)
-        return !!q && reach.some((ok) => ok(q))
+        return !!q && ok(q)
       }),
   )
 }
-
-/** 比这矮的落地东西（体重秤、拖鞋、地垫）一步跨过去，不算障碍 */
-const STEP_OVER = 10
 
 /**
  * 只看一个房间的小格子：布置时每试一个位置都要问一遍「还走不走得到」，整层的 NavGrid 太慢。
@@ -149,6 +181,19 @@ export class UseGrid {
     return { x: this.x0 + (i + 0.5) * 10, y: this.y0 + (j + 0.5) * 10 }
   }
 
+  /** 落在这块格子里的落地家具：接连试很多种摆法时先筛一遍，不用每次从整层里挑 */
+  around(furniture: readonly Furniture[]): Furniture[] {
+    return furniture.filter((f) => this.boxOf(f))
+  }
+
+  /** 落地家具的占地；壁挂、摆在别的东西上、够不着这块格子的返回 null */
+  private boxOf(f: Furniture): Box | null {
+    const d = ASSET_MAP.get(f.asset)
+    if (!d || f.z || d.mount || d.stick) return null
+    const b = furnitureBox(f.asset, f.x, f.y, f.rot)
+    return b.x1 < this.x0 || b.y1 < this.y0 || b.x0 > this.x0 + this.nx * 10 || b.y0 > this.y0 + this.ny * 10 ? null : b
+  }
+
   /** 摆着这些家具时，走不到的使用位置 */
   misses(furniture: readonly Furniture[]): UseSpot[] {
     if (!this.from.length) return []
@@ -156,12 +201,10 @@ export class UseGrid {
     const open = this.bare.slice()
     const mine: Furniture[] = []
     for (const f of furniture) {
-      const d = ASSET_MAP.get(f.asset)
-      if (!d || f.z || d.mount || d.stick) continue
-      const b: Box = furnitureBox(f.asset, f.x, f.y, f.rot)
-      if (b.x1 < this.x0 || b.y1 < this.y0 || b.x0 > this.x0 + nx * 10 || b.y0 > this.y0 + ny * 10) continue
+      const b = this.boxOf(f)
+      if (!b) continue
       if (pointInPolygon(f, this.room.points)) mine.push(f)
-      if (d.h < STEP_OVER) continue
+      if (!blocksWalking(f)) continue
       // 和盒子有重叠的格子都算占用（同 NavGrid.box）
       const i1 = Math.min(nx - 1, Math.ceil((b.x1 - this.x0) / 10) - 1)
       const j1 = Math.min(ny - 1, Math.ceil((b.y1 - this.y0) / 10) - 1)

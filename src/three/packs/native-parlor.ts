@@ -7,13 +7,10 @@ import { paintMat, paintOn, paintPanel, projectUV, rectPoly, type AssetDef, type
 import { PI, at, bakeMeshes, cornerRing, cylX, cylZ, ellipseRing, fitBuild, flipFaces, kunmen, lathe, loftSolid, mesh, mirrorHalf, outlineSlab, range, sideSlab, signedVolume, smooth, strutBox, tube, turn, type V2, type V3 } from '../geo'
 import { pillowMesh } from '../bedding'
 import { drawerLv, drawerOf, hollow, swingDoor } from '../cabinetKit'
-import { goldfish, inCm, leaf, peony, through, type Ctx } from '../brush'
-import { tagMat } from '../mats'
+import { circle, goldfish, inCm, leaf, peony, through, type Ctx } from '../brush'
+import { cloth, metal, tagMat } from '../mats'
 import { CL, CN, F, I, J, define, fronted, type Pal } from '../packkit'
 
-const metal = <T extends THREE.Object3D>(o: T) => tagMat(o, 'metal')
-const cloth = <T extends THREE.Object3D>(o: T) => tagMat(o, 'fabric')
-const spot = (c: Ctx, x: number, y: number, r: number) => (c.beginPath(), c.arc(x, y, r, 0, PI * 2))
 
 /** 软垫的横截面 [z, y]：圆角矩形，顶面多几个点好鼓起来 */
 function padRing(d: number, h: number, r: number, k: number): V2[] {
@@ -83,8 +80,6 @@ function cushion(w: number, h: number, d: number, bands: [number, string][], o: 
 }
 /** 靠垫：竖起来往后仰 lean，下沿中点在 (x, y, z) */
 const backPad = (w: number, h: number, t: number, bands: [number, string][], x: number, y: number, z: number, lean: number) => at(x, y, z, turn(at(0, 0, 0, cushion(w, t, h, bands, { r: 3, crown: 1.4 }).translateZ(-h / 2)), PI / 2 - lean))
-
-const box4 = (x0: number, y0: number, x1: number, y1: number): V2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
 // ---------- 云石罗汉榻（新中式）：三面围屏一高两低，屏心嵌着水墨山水似的云石，鼓腿马蹄足，软垫配两只圆枕 ----------
 
@@ -251,7 +246,7 @@ function sunburstTv(p: string[]) {
     const [dw, dh] = [b - a, H - 1]
     const z = zf + 0.5
     const parts: THREE.Object3D[] = [
-      outlineSlab(box4(cx - dw / 2, cy - dh / 2, cx + dw / 2, cy + dh / 2), 1.8, paint, { at: z, bevel: 0.4, holes: [ellipseRing(15.4, 12.6, cx, cy, 44)] }),
+      outlineSlab(rectPoly(cx - dw / 2, cy - dh / 2, cx + dw / 2, cy + dh / 2), 1.8, paint, { at: z, bevel: 0.4, holes: [ellipseRing(15.4, 12.6, cx, cy, 44)] }),
       rbox(33, 27.4, 0.8, dk, { x: cx, y: cy - 13.7, z: z - 0.4 }, 0.1),
       bakeMeshes(range(36).map((i) => { const q = (i / 36) * PI * 2; const [ex, ey] = [Math.cos(q) * 15.6, Math.sin(q) * 12.8]; const L = Math.hypot(ex, ey) - 2; const t = Math.atan2(ey, ex); const m = cyl(0.62, 0.16, L, paint, { rz: t - PI / 2 }, 6); m.scale.z = 0.8; m.position.set(cx + Math.cos(t) * (2 + L / 2), cy + Math.sin(t) * (2 + L / 2), z + 0.1); return m }), paint),
       metal(tube(ellipseRing(15.6, 12.8, cx, cy, 36).map(([x, y]): V3 => [x, y, z + 1]), 0.5, gold, { closed: true, seg: 44, radial: 5 })),
@@ -332,9 +327,9 @@ function altarConsole(p: string[]) {
       g.add(outlineSlab(head, 1.5, wood, { at: b * 11.4, bevel: 0.3 }), metal(cylZ(0.8, 0.5, brass, x, top - 8.4, b * 12.25, 14)))
     }
     // 挡板：圆开光
-    g.add(turn(at(x, 0, 0, outlineSlab(box4(-8.4, 3.6, 8.4, top - 2.8), 1.4, panel, { holes: [ellipseRing(5.8, 5.8, 0, top - 22, 28), cornerRing(10, 26, 2.4, 0, 24, 5)] })), 0, PI / 2))
+    g.add(turn(at(x, 0, 0, outlineSlab(rectPoly(-8.4, 3.6, 8.4, top - 2.8), 1.4, panel, { holes: [ellipseRing(5.8, 5.8, 0, top - 22, 28), cornerRing(10, 26, 2.4, 0, 24, 5)] })), 0, PI / 2))
   }
-  g.add(outlineSlab(box4(-(lx - 14.6), top - 5.6, lx - 14.6, top - 3), 1.4, wood, { at: 11.4, bevel: 0.3 }), outlineSlab(box4(-(lx - 14.6), top - 5.6, lx - 14.6, top - 3), 1.4, wood, { at: -11.4, bevel: 0.3 }))
+  g.add(outlineSlab(rectPoly(-(lx - 14.6), top - 5.6, lx - 14.6, top - 3), 1.4, wood, { at: 11.4, bevel: 0.3 }), outlineSlab(rectPoly(-(lx - 14.6), top - 5.6, lx - 14.6, top - 3), 1.4, wood, { at: -11.4, bevel: 0.3 }))
   g.add(...[-1, 1].map((b) => rbox(lx * 2 - 3, 2.4, 2, dk, { y: 17.4, z: b * 9.6 }, 0.5)), rbox(lx * 2 - 1.8, 1.4, 18.4, panel, { y: 18.8 }, 0.2))
   return g
 }
@@ -482,7 +477,7 @@ function lotusRug(p: string[]) {
       c.lineWidth = 0.9
       for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, 3.6); c.bezierCurveTo(s * 6.4, 4, s * 7, -2.4, s * 3.4, -2.6); c.bezierCurveTo(s * 1.2, -2.4, s * 1.8, 0.6, s * 3.4, 0.2); c.stroke() }
       c.fillStyle = col
-      spot(c, 0, -3.4, 1.1)
+      circle(c, 0, -3.4, 1.1)
       c.fill()
       c.restore()
     }
@@ -490,10 +485,10 @@ function lotusRug(p: string[]) {
     petals(8, 22, 51, 9, petal, 0, gold)
     petals(8, 16, 36, 7, shade(petal, 0.16), 0.5, shade(petal, -0.16))
     c.fillStyle = gold
-    spot(c, 0, 0, 20.6)
+    circle(c, 0, 0, 20.6)
     c.fill()
     c.fillStyle = ground
-    spot(c, 0, 0, 19.6)
+    circle(c, 0, 0, 19.6)
     c.fill()
     for (const i of range(5)) { const a = (i / 5) * PI * 2 + 0.3; leaf(c, Math.cos(a) * 11, Math.sin(a) * 11, a, 9, shade(deep, 0.1), gold, 0.36) }
     peony(c, 0, 0, 13, { petal, deep: shade(petal, -0.14), line: shade(petal, -0.26), core: gold }, 0.2)
