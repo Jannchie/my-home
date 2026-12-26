@@ -4035,7 +4035,8 @@ export class Decorator {
       const clear = (row.z ?? 0) - 0.5 - rd.h - 3
       const fit = cands.filter((a) => a.h <= clear && a.w <= rd.w).sort((a, b) => b.h - a.h)
       if (!fit.length || this.rand() < 0.25) continue
-      const a = fit[Math.floor(this.rand() * Math.min(2, fit.length))]
+      // 尽量用满高度：和第二高的差不到 4 的都算，里面偏向当前风格的（只取最高两款的话，每个衣帽间都是同一两种箱子）
+      const a = this.styledPick(fit.filter((x) => x.h > fit[Math.min(1, fit.length - 1)].h - 4))
       const lr = toLocalXY(owner, row)
       const n = Math.max(1, Math.floor((rd.w - 2) / (a.w + 2)))
       for (let i = 0; i < n; i++) {
@@ -5409,9 +5410,7 @@ const DRESS: Record<string, Dress | ((def: AssetMeta) => Dress)> = {
     [{ tag: 'makeup-mirror' }, -0.2, -0.12],
     ['prop-perfume', 0.25, 0.05],
   ],
-  // 入口 / 走廊的窄边桌：钥匙盘、花
   'tbl-console': CONSOLE,
-  'sw-cl-console': CONSOLE,
 }
 /** 素材包里新加的桌柜：按标签套用 */
 function dressFor(def: AssetMeta): Dress | null {
@@ -5420,6 +5419,8 @@ function dressFor(def: AssetMeta): Dress | null {
   if (def.category === 'study' && hasTag(def, 'table')) return DESK
   if (def.category === 'dining' && hasTag(def, 'table')) return DINING
   if (hasTag(def, 'coffee-table')) return COFFEE
+  // 入口 / 走廊的窄边桌：钥匙盘、花
+  if (def.category === 'entrance' && hasTag(def, 'table')) return CONSOLE
   // 玄关的矮鞋柜：台面上放钥匙盘、花
   if (hasTag(def, 'shoe-storage') && def.surface && def.surface >= 80 && def.surface <= 125) return DRESS['shoe-cabinet'] as Dress
   return null
