@@ -12,6 +12,15 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.27.1',
+    date: '2026-12-26',
+    notes: {
+      zh: ['像素画面里挪走家具、拉动抽屉后，原来的位置不再留下淡淡的印子'],
+      ja: ['ピクセル表示で家具を動かしたり引き出しを開け閉めしたりしたあと、元の場所に薄い跡が残らなくなりました'],
+      en: ['In the pixel look, moving furniture or drawers no longer leaves faint marks where they used to be'],
+    },
+  },
+  {
     version: '1.27.0',
     date: '2026-12-26',
     notes: {
