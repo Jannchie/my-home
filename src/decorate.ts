@@ -1003,7 +1003,9 @@ export class Decorator {
       const main = this.style
       this.aside(() => {
         this.style = this.styleFor(room)
-        const fits = sliding.map((d) => ASSET_MAP.get(resizedId(ASSET_MAP.get(baseAssetId(d.id))!, def.w, def.d))).filter((d): d is AssetMeta => !!d && Math.abs(d.w - def.w) <= 1 && Math.abs(d.d - def.d) <= 1)
+        // 每个系列拿宽度最接近的那一档来改；深度差得多的不改（往浅里压，里面挂的衣服会顶到门）
+        const near = [...new Set(sliding.map((d) => d.series))].map((k) => sliding.filter((d) => d.series === k).sort((a, b) => Math.abs(a.w - def.w) - Math.abs(b.w - def.w))[0])
+        const fits = near.filter((d) => Math.abs(d.d - def.d) <= 4).map((d) => ASSET_MAP.get(resizedId(ASSET_MAP.get(baseAssetId(d.id))!, def.w, def.d))).filter((d): d is AssetMeta => !!d && Math.abs(d.w - def.w) <= 1 && Math.abs(d.d - def.d) <= 1)
         const styled = fits.filter((d) => d.styles?.includes(this.style))
         const to = this.pick(styled.length ? styled : fits.filter((d) => d.series === 'cb-closet-sliding'))
         if (!to) return
